@@ -1,11 +1,11 @@
-# Builds a release of Scarlett: dist\ScarlettSetup-<version>-<arch>.exe, one file that installs everything.
+# Builds a release of Scarlett: dist\ScarlettForkSetup-<version>-<arch>.exe, one file that installs everything.
 # Inside it: signed MSIX packages for the app and the Command Center widget, their framework dependencies and the
 # public signing certificate (see Installer\).
 #
 #   powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-Platform x64]
 #
 # Needs Windows with the .NET 9 SDK and Visual Studio (or Build Tools) with the UWP workload.
-# Signing uses a self-signed code-signing certificate "CN=ScarlettDev" (the Publisher in both manifests)
+# Signing uses a self-signed code-signing certificate "CN=Rage212 Scarlett" (the Publisher in both manifests)
 # from your user certificate store; it is created on first run. Keep it: back it up with
 #   Export-PfxCertificate -Cert Cert:\CurrentUser\My\<thumbprint> -FilePath ScarlettDev.pfx -Password (Read-Host -AsSecureString)
 # and never commit the .pfx. Users trust only the public .cer that ships inside the installer.
@@ -14,7 +14,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
-$publisher = 'CN=ScarlettDev'
+$publisher = 'CN=Rage212 Scarlett'
 
 # ── Version (from the app manifest) ─────────────────────────────────────────
 [xml]$manifest = Get-Content (Join-Path $root 'Scarlett\Package.appxmanifest')
@@ -43,7 +43,7 @@ $cert = Get-ChildItem Cert:\CurrentUser\My -CodeSigningCert |
     Sort-Object NotAfter | Select-Object -Last 1
 if (-not $cert -and $env:CI) {
     # A new certificate would change the publisher, and Windows couldn't update existing installs.
-    throw "No $publisher signing certificate in Cert:\CurrentUser\My. Releases built on GitHub import it from the SIGNING_PFX_BASE64 secret."
+    throw "No $publisher signing certificate in Cert:\CurrentUser\My. Releases built on GitHub import it from the FORK_SIGNING_PFX_BASE64 secret."
 }
 if (-not $cert) {
     Write-Host "==> Creating signing certificate $publisher (back it up, see the top of this script)"
@@ -80,13 +80,13 @@ Invoke-Build (Join-Path $root 'ScarlettWidget\ScarlettWidget.csproj') (Join-Path
 
 # ── Collect ─────────────────────────────────────────────────────────────────
 function Find-Package([string]$dir, [string]$pattern) {
-    $found = Get-ChildItem $dir -Recurse -Filter $pattern | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
+    $found = Get-ChildItem $dir -Recurse -File | Where-Object { $_.Name -match $pattern } | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
         Sort-Object LastWriteTime | Select-Object -Last 1
     if (-not $found) { throw "No package matching $pattern in $dir" }
     $found
 }
-Copy-Item (Find-Package (Join-Path $work 'app') "Scarlett_*_$arch.msix").FullName (Join-Path $out "Scarlett_${short}_$arch.msix")
-Copy-Item (Find-Package (Join-Path $work 'widget') "ScarlettWidget_*_$arch.msix").FullName (Join-Path $out "ScarlettWidget_${short}_$arch.msix")
+Copy-Item (Find-Package (Join-Path $work 'app') "^(Rage212\.Scarlett|Scarlett)_.*_$arch\.msix$").FullName (Join-Path $out "Scarlett_${short}_$arch.msix")
+Copy-Item (Find-Package (Join-Path $work 'widget') "^(Rage212\.ScarlettWidget|ScarlettWidget)_.*_$arch\.msix$").FullName (Join-Path $out "ScarlettWidget_${short}_$arch.msix")
 
 # Framework packages both need (Windows App Runtime, VC libs, .NET Native): only this architecture.
 Get-ChildItem $work -Recurse -Include *.appx, *.msix |
@@ -104,9 +104,16 @@ $payload = Join-Path $work 'payload.zip'
 $setupOut = Join-Path $work 'setup'
 & dotnet build (Join-Path $root 'Installer\ScarlettSetup.csproj') -c Release -nologo -v:minimal "-p:Payload=$payload" "-p:Version=$short" -o $setupOut
 if ($LASTEXITCODE -ne 0) { throw 'Build failed: Installer\ScarlettSetup.csproj' }
-$exe = Join-Path $dist "ScarlettSetup-$short-$arch.exe"
+$exe = Join-Path $dist "ScarlettForkSetup-$short-$arch.exe"
 Remove-Item $exe -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $setupOut 'ScarlettSetup.exe') $exe
+$kitBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+$signTool = Get-ChildItem $kitBin -Directory | Sort-Object Name -Descending |
+    ForEach-Object { Join-Path $_.FullName 'x64\signtool.exe' } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $signTool) { throw 'SignTool was not found in the Windows SDK.' }
+& $signTool sign /fd SHA256 /sha1 $cert.Thumbprint $exe
+if ($LASTEXITCODE -ne 0) { throw 'Signing Scarlett Fork Setup failed.' }
 
 # The app package on its own too, for reinstalling just Scarlett while testing (leaves the widget and its Game Bar pin alone).
 Copy-Item (Join-Path $out "Scarlett_${short}_$arch.msix") (Join-Path $dist "Scarlett_${short}_$arch.msix") -Force

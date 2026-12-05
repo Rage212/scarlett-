@@ -24,8 +24,8 @@
         <!-- Header: name, APU power, battery -->
         <Grid Height="52" Padding="18,0" BorderBrush="#12FFFFFF" BorderThickness="0,0,0,1">
             <StackPanel Orientation="Horizontal" Spacing="9" VerticalAlignment="Center">
-                <FontIcon Glyph="&#xF0E2;" FontSize="16"/>
-                <TextBlock Text="Command Center" FontSize="15" FontWeight="Bold"/>
+                <FontIcon x:Name="HeaderIcon" Glyph="&#xF0E2;" FontSize="16"/>
+                <TextBlock x:Name="HeaderTitle" Text="Command Center" FontSize="15" FontWeight="Bold"/>
             </StackPanel>
             <TextBlock x:Name="Status" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="13" Foreground="#C4CAC6"/>
         </Grid>
@@ -43,7 +43,7 @@
         <!-- Option sheet (opens from a tile or row with ›) -->
         <Grid x:Name="SheetHost" Grid.RowSpan="3" Visibility="Collapsed">
             <Border x:Name="SheetScrim" Background="#99000000"/>
-            <Border VerticalAlignment="Bottom" MaxHeight="560" Background="#FF232625" CornerRadius="16,16,0,0" BorderBrush="#1AFFFFFF" BorderThickness="0,1,0,0">
+            <Border x:Name="SheetSurface" VerticalAlignment="Bottom" MaxHeight="560" Background="#FF232625" CornerRadius="16,16,0,0" BorderBrush="#1AFFFFFF" BorderThickness="0,1,0,0">
                 <ScrollViewer VerticalScrollBarVisibility="Hidden" XYFocusKeyboardNavigation="Enabled">
                     <StackPanel x:Name="Sheet" Padding="18" Spacing="16"/>
                 </ScrollViewer>

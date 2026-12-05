@@ -121,9 +121,9 @@ namespace Scarlett.Pages
                 var o = _picker[i];
                 bool focus = i == _pickerIndex;
                 var g = new Grid();
-                g.Children.Add(new TextBlock { Text = o.Label, FontSize = 17, FontWeight = o.Current ? FontWeights.Bold : FontWeights.Normal, Foreground = focus ? Brush(0xFF, 0x11, 0x11, 0x11) : Brush(0xFF, 0xEC, 0xEE, 0xED) });
-                if (o.Current) g.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 16, HorizontalAlignment = HorizontalAlignment.Right, Foreground = focus ? Brush(0xFF, 0x11, 0x11, 0x11) : Brush(0xFF, 0x84, 0xE0, 0x8C) });
-                var row = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(16, 11, 16, 11), Background = focus ? Brush(0xFF, 0xFF, 0xFF, 0xFF) : Brush(0x0F, 0xFF, 0xFF, 0xFF), Child = g };
+                g.Children.Add(new TextBlock { Text = o.Label, FontSize = 17, FontWeight = o.Current ? FontWeights.Bold : FontWeights.Normal, Foreground = focus ? Appearance.ButtonText(0xFF111111) : Brush(0xFF, 0xEC, 0xEE, 0xED) });
+                if (o.Current) g.Children.Add(new FontIcon { Glyph = "\uE73E", FontSize = 16, HorizontalAlignment = HorizontalAlignment.Right, Foreground = focus ? Appearance.ButtonText(0xFF111111) : Brush(0xFF, 0x84, 0xE0, 0x8C) });
+                var row = new Border { CornerRadius = new CornerRadius(9), Padding = new Thickness(16, 11, 16, 11), Background = focus ? Appearance.Brush(ThemeRole.Button, 0xFFFFFFFF) : Brush(0x0F, 0xFF, 0xFF, 0xFF), Child = g };
                 int idx = i;
                 row.Tapped += (_, _) => { _pickerIndex = idx; PickerInput(PadButton.A); };
                 _pickerList.Children.Add(row);
@@ -587,8 +587,8 @@ namespace Scarlett.Pages
 
         private Border DialogButton(string key, string label, bool primary, Color? color = null)
         {
-            var bg = color is Color c ? new SolidColorBrush(c) : primary ? Brush(0xFF, 0xFF, 0xFF, 0xFF) : Brush(0x1A, 0xFF, 0xFF, 0xFF);
-            var fg = primary && color == null ? Brush(0xFF, 0x11, 0x11, 0x11) : Brush(0xFF, 0xFF, 0xFF, 0xFF);
+            var bg = color is Color c ? new SolidColorBrush(c) : primary ? Appearance.Brush(ThemeRole.Button, 0xFFFFFFFF) : Brush(0x1A, 0xFF, 0xFF, 0xFF);
+            var fg = primary && color == null ? Appearance.ButtonText(0xFF111111) : Brush(0xFF, 0xFF, 0xFF, 0xFF);
             return new Border
             {
                 Background = bg, CornerRadius = new CornerRadius(10), Padding = new Thickness(16, 10, 18, 10),
@@ -730,7 +730,7 @@ namespace Scarlett.Pages
                 }
                 // White ring, or green on white buttons (a white ring wouldn't show there).
                 bool white = _menuItems[i].El.Background is SolidColorBrush sb && sb.Color.R == 0xFF && sb.Color.G == 0xFF && sb.Color.A == 0xFF;
-                _menuItems[i].El.BorderBrush = !on ? Brush(0, 0, 0, 0) : white ? Brush(0xFF, 0x84, 0xE0, 0x8C) : Brush(0xFF, 0xFF, 0xFF, 0xFF);
+                _menuItems[i].El.BorderBrush = !on ? Brush(0, 0, 0, 0) : Appearance.Brush(ThemeRole.Focus, white ? 0xFF84E08C : 0xFFFFFFFF);
             }
             if (_menuCloseHint != null)
                 _menuCloseHint.Visibility = _menuFocus >= 0 && _menuFocus < _menuItems.Count && _menuItems[_menuFocus].Close != null ? Visibility.Visible : Visibility.Collapsed;
@@ -990,7 +990,17 @@ namespace Scarlett.Pages
 
         // ── Building ────────────────────────────────────────────────────
 
-        private static SolidColorBrush Brush(byte a, byte r, byte g, byte b) => new(Color.FromArgb(a, r, g, b));
+        private static SolidColorBrush Brush(byte a, byte r, byte g, byte b)
+        {
+            var color = Color.FromArgb(a, r, g, b);
+            if (a >= 180 && r < 40 && g < 40 && b < 40 && (r != 0 || g != 0 || b != 0))
+                return Appearance.FromColor(ThemeRole.Panel, color);
+            if (a == 255 && r >= 143 && g >= 143 && b >= 143 && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) < 22)
+                return Appearance.FromColor(ThemeRole.Text, color);
+            if (a == 255 && r == 0x84 && g == 0xE0 && b == 0x8C)
+                return Appearance.FromColor(ThemeRole.Accent, color);
+            return new SolidColorBrush(color);
+        }
 
         /// <summary>LB / RB beside the tabs: an outlined rounded box, as on Home.</summary>
         private static Border TabGlyph(string key) => new()
@@ -1232,7 +1242,7 @@ namespace Scarlett.Pages
             };
             foreach (var d in defs)
             {
-                var fg = d.Main ? Brush(0xFF, 0x0B, 0x1A, 0x0C) : Brush(0xFF, 0xFF, 0xFF, 0xFF);
+                var fg = d.Main ? Appearance.ButtonText(0xFF0B1A0C) : Brush(0xFF, 0xFF, 0xFF, 0xFF);
                 FrameworkElement icon = d.Glyph.Length == 1 && char.IsLetter(d.Glyph[0])
                     ? new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(11), BorderThickness = new Thickness(1.5), BorderBrush = fg,
                         Child = new TextBlock { Text = d.Glyph, FontSize = 10.5, FontWeight = FontWeights.Bold, Foreground = fg, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight } }
@@ -1240,7 +1250,7 @@ namespace Scarlett.Pages
                 var btn = new Border
                 {
                     Height = 44, CornerRadius = new CornerRadius(9), Padding = new Thickness(14, 0, 18, 0),
-                    Background = d.Main ? Brush(0xFF, 0x84, 0xE0, 0x8C) : Brush(0xB8, 0x3C, 0x42, 0x3F),
+                    Background = d.Main ? Appearance.Brush(ThemeRole.Button, 0xFF84E08C) : Brush(0xB8, 0x3C, 0x42, 0x3F),
                     Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9, VerticalAlignment = VerticalAlignment.Center,
                         Children = { icon, new TextBlock { Text = d.Label, FontSize = 15.5, FontWeight = FontWeights.Bold, Foreground = fg, VerticalAlignment = VerticalAlignment.Center } } },
                 };

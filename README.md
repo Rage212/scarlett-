@@ -142,7 +142,7 @@ device's own software. Their own setups are planned for a future update.
 
 ## Install
 
-1. Download **`ScarlettSetup-<version>-x64.exe`** from the [latest release](https://github.com/Eltarras/scarlett/releases/latest).
+1. Download **`ScarlettForkSetup-<version>-x64.exe`** from the [fork releases](https://github.com/Rage212/scarlett-/releases).
 2. Run the installer and choose **Install**. Setup installs Scarlett, the Scarlett Command Center widget
    and any missing runtime dependencies. Windows may ask for administrator approval to trust Scarlett's
    package signing certificate. If SmartScreen shows **Windows protected your PC**, choose **More info → Run anyway**.
@@ -213,7 +213,7 @@ For remote development, configure an SSH host named `ally` or set `ALLY_HOST`. R
 1. Set the same version in `Scarlett\Package.appxmanifest` and `ScarlettWidget\Package.appxmanifest` (for example
    `0.2.0.0`), and add a `## 0.2.0 (date)` section to `CHANGELOG.md`.
 2. Push an annotated tag: `git tag -a v0.2.0 -m "Scarlett 0.2.0" && git push origin v0.2.0`. The
-   [Release workflow](.github/workflows/release.yml) builds and signs `ScarlettSetup-<version>-x64.exe` on GitHub,
+   [Release workflow](.github/workflows/release.yml) builds and signs `ScarlettForkSetup-<version>-x64.exe` on GitHub,
    then publishes the release as the latest, with that changelog section as its notes. Scarlett uses the tag,
    installer filename and SHA-256 digest reported by GitHub to deliver updates.
 3. Every release must be signed with the same `CN=ScarlettDev` certificate so Windows can upgrade existing
@@ -227,7 +227,7 @@ import the release certificate first if you have it).
 ## Troubleshooting
 
 - If an installer **older than 0.1.3** fails at the **Scarlett** step with "invalid catalog" or `0x80073CF6`,
-  download the [latest release](https://github.com/Eltarras/scarlett/releases/latest). If you need the older
+  download the [fork releases](https://github.com/Rage212/scarlett-/releases). If you need the older
   installer, turn on Developer Mode (Settings → System → For developers) and run setup again.
 - Use **Settings → About → Recent log** to read or copy the latest log entries. **Settings → Updates → Repair Scarlett** downloads the latest verified installer when a compatible release is available.
 - To switch back to the Xbox home screen, go to **Gaming → Xbox mode → Choose home app** in Windows Settings

@@ -41,6 +41,7 @@ namespace ScarlettWidget
         private XboxGameBarWidget _widget;
         private JsonObject _state;
         private string _layoutKey;
+        private string _appearanceKey;
         private string _sheet;
         private readonly Dictionary<Button, string> _tileSheets = new Dictionary<Button, string>();
 
@@ -57,6 +58,7 @@ namespace ScarlettWidget
         private static readonly SolidColorBrush White = Rgba(0xFF, 0xFF, 0xFF, 0xFF);
         private static readonly SolidColorBrush Text = Rgba(0xFF, 0xEC, 0xEE, 0xED);
         private static readonly SolidColorBrush Ink = Rgba(0xFF, 0x11, 0x11, 0x11);
+        private static readonly SolidColorBrush FocusRing = Rgba(255, 255, 255, 255);
         private static readonly SolidColorBrush Clear = Rgba(0, 0, 0, 0);
 
         public MainPage()
@@ -80,6 +82,40 @@ namespace ScarlettWidget
         protected override void OnNavigatedTo(NavigationEventArgs e) => _widget = e.Parameter as XboxGameBarWidget;
 
         private static SolidColorBrush Rgba(byte a, byte r, byte g, byte b) => new SolidColorBrush(Color.FromArgb(a, r, g, b));
+
+        private void ApplyAppearance(JsonObject palette)
+        {
+            string key = palette?.Stringify() ?? "";
+            if (key == _appearanceKey) return;
+            _appearanceKey = key;
+
+            Color Read(string name, byte a, byte r, byte g, byte b)
+            {
+                int? rgb = palette?.Int(name);
+                return rgb.HasValue && rgb.Value >= 0 && rgb.Value <= 0xFFFFFF
+                    ? Color.FromArgb(255, (byte)(rgb.Value >> 16), (byte)(rgb.Value >> 8), (byte)rgb.Value)
+                    : Color.FromArgb(a, r, g, b);
+            }
+
+            Muted.Color = Read("text", 255, 163, 171, 166);
+            Soft.Color = Read("text", 255, 196, 202, 198);
+            Caption.Color = Read("text", 255, 143, 152, 146);
+            Text.Color = Read("text", 255, 236, 238, 237);
+            CardBack.Color = Read("card", 15, 255, 255, 255);
+            TileBack.Color = Read("card", 18, 255, 255, 255);
+            ActionBack.Color = Read("card", 31, 255, 255, 255);
+            ChipBack.Color = Read("card", 20, 255, 255, 255);
+            Cover.Color = Read("card", 255, 42, 46, 44);
+            Surface.Color = Read("background", 255, 20, 23, 22);
+            White.Color = Read("button", 255, 255, 255, 255);
+            Ink.Color = Read("buttonText", 255, 17, 17, 17);
+            FocusRing.Color = Read("focus", 255, 255, 255, 255);
+            Root.Background = new SolidColorBrush(Read("background", 242, 20, 23, 22));
+            SheetSurface.Background = new SolidColorBrush(Read("panel", 255, 35, 38, 37));
+            HeaderTitle.Foreground = Text;
+            HeaderIcon.Foreground = new SolidColorBrush(Read("accent", 255, 255, 255, 255));
+            Status.Foreground = Soft;
+        }
 
         // ── Input ───────────────────────────────────────────────────────
 
@@ -128,6 +164,7 @@ namespace ScarlettWidget
             if (Window.Current == null || Window.Current.Visible) Bridge.Heartbeat();
             var s = Bridge.ReadState();
             _state = s;
+            if (s != null) ApplyAppearance(s.Obj("appearance"));
 
             var game = s?.Obj("game");
             string key = s == null ? "none" : (s.Bool("supported") == false ? "unsupported" : (s.Bool("scarlett") == true ? "scarlett" : "ac") + "|" + (game?.Str("key") ?? ""));
@@ -387,7 +424,7 @@ namespace ScarlettWidget
         private static T Ring<T>(T c) where T : Control
         {
             c.UseSystemFocusVisuals = true;
-            c.FocusVisualPrimaryBrush = White;
+            c.FocusVisualPrimaryBrush = FocusRing;
             c.FocusVisualPrimaryThickness = new Thickness(3);
             c.FocusVisualSecondaryThickness = new Thickness(0);
             c.FocusVisualMargin = new Thickness(-3);

@@ -839,7 +839,7 @@ namespace Scarlett.Pages
             });
         }
 
-        private void EditText(string title, string hint, string? current, Action<string?> save)
+        private void EditText(string title, string hint, string? current, Action<string?> save, Func<string?, bool>? validate = null)
         {
             var box = new TextBox
             {
@@ -865,7 +865,9 @@ namespace Scarlett.Pages
                     } },
                 new PadRow { Label = L10n.Get("Save"), Glyph = "\uE74E", Invoke = () =>
                     {
-                        save(SettingsStore.Clean(box.Text));
+                        var value = SettingsStore.Clean(box.Text);
+                        if (validate?.Invoke(value) == false) return;
+                        save(value);
                         p.Back?.Invoke();
                         ShowToast(L10n.Get("Saved"));
                     } },

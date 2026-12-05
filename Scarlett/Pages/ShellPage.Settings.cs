@@ -369,6 +369,7 @@ namespace Scarlett.Pages
                             ScheduleLivingRoomPowerHandBack();
                         } },
                 }),
+                new("Themes and Appearance", "\uE790", AppearanceRows()),
                 new(L10n.Get("Controller"), "\uE7FC", ControllerSettingsRows()),
                 new(L10n.Get("System"), "\uE713", SystemRows()),
                 new(L10n.Get("Updates"), "\uE895", new PadRow[]
@@ -377,6 +378,11 @@ namespace Scarlett.Pages
                     new() { Label = L10n.Get("CheckForUpdates"), Glyph = "\uE895", Value = () => UpdateCheck.StatusText,
                         Detail = L10n.Get("CheckForUpdatesDescription"),
                         Invoke = CheckForUpdate },
+                    new() { Label = "Update channel", Glyph = "\uE895",
+                        Detail = "Stable uses regular fork releases. Experimental also includes prereleases.",
+                        Value = () => d.ExperimentalUpdates ? "Experimental" : "Stable",
+                        Adjust = dir => { d.ExperimentalUpdates = !d.ExperimentalUpdates; Save(); _ = AnnounceUpdateAsync(); } },
+                    new() { Label = "Release notes", Glyph = "\uE8A5", Invoke = ShowForkReleaseNotes },
                     new() { Label = "Repair Scarlett", Glyph = "\uE90F", Invoke = RepairScarlett },
                     new() { Label = L10n.Get("UpdateMessages"), Glyph = "\uEA8F",
                         Detail = L10n.Get("UpdateMessagesDescription"),
@@ -400,7 +406,7 @@ namespace Scarlett.Pages
 
             var panel = new PadPanel(PanelSide.Full, "", L10n.Get("Settings"))
             {
-                Background = new SolidColorBrush(ColorHelper.FromArgb(255, 17, 20, 18)),
+                Background = Appearance.Brush(ThemeRole.Background, 0xFF111412),
                 Padding = new Thickness(30, 24, 30, 20),
             };
             var settings = new SettingsView(panel, categories.Where(category => category.Rows.Count != 0).ToArray());

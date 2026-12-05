@@ -78,8 +78,8 @@ namespace Scarlett.Services.Power
         {
             get
             {
-                try { return "ScarlettWidget_" + Windows.ApplicationModel.Package.Current.Id.PublisherId; }
-                catch { return "ScarlettWidget_33vtajdqryaqa"; }
+                try { return "Rage212.ScarlettWidget_" + Windows.ApplicationModel.Package.Current.Id.PublisherId; }
+                catch { return "Rage212.ScarlettWidget_mt2c4tj1hzty2"; }
             }
         }
 

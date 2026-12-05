@@ -28,7 +28,7 @@
         <Style x:Key="GlyphText" TargetType="TextBlock">
             <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="Foreground" Value="{StaticResource AppearanceTextFFFFFFFF}"/>
             <Setter Property="HorizontalAlignment" Value="Center"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <!-- Center the letters themselves, not the line box (which leaves room for descenders and sits them high). -->
@@ -49,7 +49,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid x:Name="Root" Background="#0D0F0E">
+    <Grid x:Name="Root" Background="{StaticResource AppearanceBackgroundFF0D0F0E}">
 
         <!-- ── Backdrops ───────────────────────────────────────────── -->
         <Grid x:Name="HomeBackdrop">
@@ -85,7 +85,7 @@
                 </Rectangle.Fill>
             </Rectangle>
         </Grid>
-        <Grid x:Name="PlainBackdrop" Background="#16181A" Opacity="0"/>
+        <Grid x:Name="PlainBackdrop" Background="{StaticResource AppearancePanelFF16181A}" Opacity="0"/>
 
         <!-- ── Home ────────────────────────────────────────────────── -->
         <Grid x:Name="HomeView">
@@ -113,7 +113,7 @@
             </StackPanel>
             <StackPanel x:Name="HeroPanel" Margin="64,124,0,0" Width="700" HorizontalAlignment="Left" VerticalAlignment="Top" Spacing="12">
                 <Border x:Name="HeroSourcePill" CornerRadius="11" Background="#73000000" Padding="9,0" Height="22" HorizontalAlignment="Left">
-                    <TextBlock x:Name="HeroSource" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="#E7E7E7"/>
+                    <TextBlock x:Name="HeroSource" FontSize="11" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{StaticResource AppearanceTextFFE7E7E7}"/>
                 </Border>
                 <Grid x:Name="HeroLogoBox" Height="120" HorizontalAlignment="Left">
                     <Image x:Name="HeroLogo" MaxWidth="420" MaxHeight="120" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Bottom" Opacity="0"/>
@@ -164,7 +164,7 @@
                     </Grid.Clip>
                     <Canvas x:Name="RowCanvas"/>
                     <Canvas x:Name="RowLabels" IsHitTestVisible="False">
-                        <Border x:Name="RowRing" BorderBrush="White" BorderThickness="3" CornerRadius="13" Canvas.ZIndex="10"/>
+                        <Border x:Name="RowRing" BorderBrush="{StaticResource AppearanceFocusFFFFFFFF}" BorderThickness="3" CornerRadius="13" Canvas.ZIndex="10"/>
                     </Canvas>
                 </Grid>
             </StackPanel>
@@ -244,7 +244,7 @@
             <controls:CoverGrid x:Name="GpSearchResults" Grid.Row="1" Visibility="Collapsed"/>
             <StackPanel x:Name="GpLoading" Grid.ColumnSpan="2" Grid.RowSpan="2" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Visibility="Collapsed" IsHitTestVisible="False">
-                <ProgressRing x:Name="GpLoadingSpinner" Width="44" Height="44" Foreground="White"/>
+                <ProgressRing x:Name="GpLoadingSpinner" Width="44" Height="44" Foreground="{StaticResource AppearanceTextFFFFFFFF}"/>
                 <TextBlock x:Name="GpLoadingText" x:Uid="ShellPageGpLoadingText" FontSize="16" Foreground="{StaticResource Muted}" HorizontalAlignment="Center"/>
             </StackPanel>
         </Grid>
@@ -348,7 +348,7 @@
         <StackPanel x:Name="FooterHints" Orientation="Horizontal" Spacing="22" Height="48" Padding="40,0" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
 
         <!-- ── Game page: one page for every game (play / install / buy / download / loading) ── -->
-        <Grid x:Name="GamePageOverlay" Background="#0D0F0E" Opacity="0" IsHitTestVisible="False" RequestedTheme="Dark">
+        <Grid x:Name="GamePageOverlay" Background="{StaticResource AppearanceBackgroundFF0D0F0E}" Opacity="0" IsHitTestVisible="False" RequestedTheme="Dark">
             <Image x:Name="GpArt" Stretch="UniformToFill"/>
             <Rectangle>
                 <Rectangle.Fill>
@@ -384,7 +384,7 @@
                     <Image x:Name="GpLogo" MaxWidth="460" MaxHeight="130" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed"/>
                     <TextBlock x:Name="GpTitle" FontSize="56" FontWeight="ExtraBold" TextWrapping="WrapWholeWords" MaxLines="2" CharacterSpacing="-20" VerticalAlignment="Bottom"/>
                 </Grid>
-                <TextBlock x:Name="GpStatus" FontSize="16" Foreground="#E4E4E4" TextWrapping="WrapWholeWords"/>
+                <TextBlock x:Name="GpStatus" FontSize="16" Foreground="{StaticResource AppearanceTextFFE4E4E4}" TextWrapping="WrapWholeWords"/>
             </StackPanel>
 
             <!-- Main actions: one main button, the store picker, more -->
@@ -413,7 +413,7 @@
                     <TextBlock x:Name="GpDlTitle" FontSize="15" FontWeight="Bold"/>
                     <TextBlock x:Name="GpDlDetail" FontSize="15" Foreground="{StaticResource Muted}" HorizontalAlignment="Right"/>
                 </Grid>
-                <ProgressBar x:Name="GpDlBar" Height="8" Minimum="0" Maximum="1" Foreground="White" Background="#33FFFFFF"/>
+                <ProgressBar x:Name="GpDlBar" Height="8" Minimum="0" Maximum="1" Foreground="{StaticResource AppearanceTextFFFFFFFF}" Background="#33FFFFFF"/>
                 <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,4,0,0">
                     <Border x:Name="GpDlPause" Height="44" Padding="18,0" CornerRadius="10" Background="#24FFFFFF" BorderThickness="3" BorderBrush="Transparent" Tapped="GpDlPause_Tapped">
                         <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
@@ -433,8 +433,8 @@
             <!-- Launching: the page becomes the loading screen -->
             <StackPanel x:Name="GpLaunch" Margin="72,0,72,76" Width="660" HorizontalAlignment="Left" VerticalAlignment="Bottom" Spacing="12" Visibility="Collapsed">
                 <TextBlock x:Name="GpStageText" FontSize="18" FontWeight="Bold"/>
-                <ProgressBar x:Name="GpStageBar" Height="6" Minimum="0" Maximum="1" Foreground="White" Background="#33FFFFFF"/>
-                <Border x:Name="GpPromptCard" Visibility="Collapsed" Margin="0,8,0,0" Background="#F2181B1A" CornerRadius="12" Padding="22,18"
+                <ProgressBar x:Name="GpStageBar" Height="6" Minimum="0" Maximum="1" Foreground="{StaticResource AppearanceTextFFFFFFFF}" Background="#33FFFFFF"/>
+                <Border x:Name="GpPromptCard" Visibility="Collapsed" Margin="0,8,0,0" Background="{StaticResource AppearancePanelF2181B1A}" CornerRadius="12" Padding="22,18"
                         BorderBrush="#33FFFFFF" BorderThickness="1">
                     <StackPanel Spacing="10">
                         <TextBlock x:Name="GpPromptOwner" FontSize="13" Foreground="{StaticResource Muted}"/>
@@ -453,15 +453,15 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
                 <StackPanel Spacing="8">
-                    <TextBlock x:Uid="ShellPageABOUT" FontSize="12" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#9AA39D"/>
+                    <TextBlock x:Uid="ShellPageABOUT" FontSize="12" FontWeight="SemiBold" CharacterSpacing="60" Foreground="{StaticResource AppearanceTextFF9AA39D}"/>
                     <Border x:Name="GpDescFrame" Height="118" CornerRadius="8" BorderThickness="2" BorderBrush="Transparent" Padding="8,4">
                         <ScrollViewer x:Name="GpDescScroll" VerticalScrollBarVisibility="Hidden">
-                            <TextBlock x:Name="GpDesc" FontSize="14" TextWrapping="WrapWholeWords" Foreground="#DCDCDC" LineHeight="21"/>
+                            <TextBlock x:Name="GpDesc" FontSize="14" TextWrapping="WrapWholeWords" Foreground="{StaticResource AppearanceTextFFDCDCDC}" LineHeight="21"/>
                         </ScrollViewer>
                     </Border>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Bottom">
-                    <TextBlock x:Name="GpMediaLabel" x:Uid="ShellPageGpMediaLabel" FontSize="12" FontWeight="SemiBold" CharacterSpacing="60" Foreground="#9AA39D"/>
+                    <TextBlock x:Name="GpMediaLabel" x:Uid="ShellPageGpMediaLabel" FontSize="12" FontWeight="SemiBold" CharacterSpacing="60" Foreground="{StaticResource AppearanceTextFF9AA39D}"/>
                     <ScrollViewer HorizontalScrollMode="Enabled" HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled">
                         <StackPanel x:Name="GpMedia" Orientation="Horizontal" Spacing="10" Padding="2,4"/>
                     </ScrollViewer>
@@ -498,19 +498,19 @@
         <!-- ── Guided tour (ShellPage.Onboarding.cs): dims everything but the part being explained ── -->
         <Grid x:Name="WelcomeTour" Visibility="Collapsed">
             <Path x:Name="TourDim" Fill="#B3060807" IsHitTestVisible="False"/>
-            <Border x:Name="TourRing" BorderBrush="White" BorderThickness="3" CornerRadius="14" IsHitTestVisible="False"
+            <Border x:Name="TourRing" BorderBrush="{StaticResource AppearanceFocusFFFFFFFF}" BorderThickness="3" CornerRadius="14" IsHitTestVisible="False"
                     HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed"/>
             <Border x:Name="WelcomeTourMenuHost" IsHitTestVisible="False"/>
             <Border x:Name="TourCard" Width="580" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,64"
-                    Background="#F5141917" BorderBrush="#5A665F" BorderThickness="1" CornerRadius="16" Padding="26,20,26,18">
+                    Background="{StaticResource AppearancePanelF5141917}" BorderBrush="#5A665F" BorderThickness="1" CornerRadius="16" Padding="26,20,26,18">
                 <StackPanel Spacing="9">
                     <Grid>
-                        <TextBlock x:Name="WelcomeTourCount" Foreground="#A9B7AE" FontSize="12" FontWeight="SemiBold" CharacterSpacing="80" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="WelcomeTourCount" Foreground="{StaticResource AppearanceTextFFA9B7AE}" FontSize="12" FontWeight="SemiBold" CharacterSpacing="80" VerticalAlignment="Center"/>
                         <Button x:Name="WelcomeTourSkip" Click="WelcomeTourSkip_Click" x:Uid="ShellPageWelcomeTourSkip" Padding="10,3" FontSize="12"
-                                HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Foreground="#A9B7AE" IsTabStop="False"/>
+                                HorizontalAlignment="Right" Background="Transparent" BorderThickness="0" Foreground="{StaticResource AppearanceTextFFA9B7AE}" IsTabStop="False"/>
                     </Grid>
                     <TextBlock x:Name="WelcomeTourTitle" FontSize="25" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock x:Name="WelcomeTourBody" FontSize="15.5" Foreground="#DEE5DF" TextWrapping="Wrap" LineHeight="22"/>
+                    <TextBlock x:Name="WelcomeTourBody" FontSize="15.5" Foreground="{StaticResource AppearanceTextFFDEE5DF}" TextWrapping="Wrap" LineHeight="22"/>
                     <Border x:Name="TourPrompt" Background="#26FFFFFF" CornerRadius="10" Padding="14,10" Margin="0,4,0,0" HorizontalAlignment="Left">
                         <StackPanel x:Name="TourPromptRow" Orientation="Horizontal" Spacing="10"/>
                     </Border>
@@ -521,7 +521,7 @@
                             <ColumnDefinition/>
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource RoundGlyph}"><TextBlock Text="B" Style="{StaticResource GlyphText}"/></Border>
-                        <TextBlock Grid.Column="1" x:Uid="ShellPageHoldToSkipTheTour" FontSize="13" Foreground="#A9B7AE" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" x:Uid="ShellPageHoldToSkipTheTour" FontSize="13" Foreground="{StaticResource AppearanceTextFFA9B7AE}" VerticalAlignment="Center"/>
                         <Grid Grid.Column="2" Height="4" VerticalAlignment="Center" Margin="6,0,0,0">
                             <Border Background="#1FFFFFFF" CornerRadius="2"/>
                             <Border x:Name="TourSkipBar" Background="White" CornerRadius="2" HorizontalAlignment="Left" Width="0"/>
@@ -533,9 +533,9 @@
 
         <!-- ── Toast ───────────────────────────────────────────────── -->
         <Border x:Name="Toast" Opacity="0" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Background="#E6141716" CornerRadius="12" Padding="28,18">
+                Background="{StaticResource AppearanceBackgroundE6141716}" CornerRadius="12" Padding="28,18">
             <StackPanel Orientation="Horizontal" Spacing="14">
-                <ProgressRing x:Name="ToastSpinner" Width="22" Height="22" Foreground="White"/>
+                <ProgressRing x:Name="ToastSpinner" Width="22" Height="22" Foreground="{StaticResource AppearanceTextFFFFFFFF}"/>
                 <TextBlock x:Name="ToastText" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
         </Border>

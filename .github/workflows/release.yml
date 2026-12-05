@@ -2,8 +2,8 @@
 # Without the signing secrets it skips, and releases are published locally with scripts/package.ps1.
 #
 # Needs two repository secrets (Settings > Secrets and variables > Actions):
-#   SIGNING_PFX_BASE64    the CN=ScarlettDev code-signing certificate, exported as .pfx and base64-encoded
-#   SIGNING_PFX_PASSWORD  the password the .pfx was exported with
+#   FORK_SIGNING_PFX_BASE64    the CN=Rage212 Scarlett code-signing certificate, exported as .pfx and base64-encoded
+#   FORK_SIGNING_PFX_PASSWORD  the password the .pfx was exported with
 # Every release must be signed with that same certificate, or Windows can't update existing installs in place.
 name: Release
 
@@ -32,12 +32,12 @@ jobs:
       tag: ${{ steps.publish.outputs.tag }}
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      HAS_SIGNING: ${{ secrets.SIGNING_PFX_BASE64 != '' }}
+      HAS_SIGNING: ${{ secrets.FORK_SIGNING_PFX_BASE64 != '' }}
     steps:
       # Without the certificate, releases are built and published locally with scripts/package.ps1.
       - name: Skip when the signing certificate isn't set up
         if: env.HAS_SIGNING != 'true'
-        run: echo "::notice::No SIGNING_PFX_BASE64 secret, so nothing to build here. Publish this release with scripts/package.ps1."
+        run: echo "::notice::No FORK_SIGNING_PFX_BASE64 secret, so nothing to build here. Publish this release with scripts/package.ps1."
 
       - uses: actions/checkout@v4
         if: env.HAS_SIGNING == 'true'
@@ -65,15 +65,15 @@ jobs:
         if: env.HAS_SIGNING == 'true'
         shell: pwsh
         env:
-          PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
-          PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+          PFX: ${{ secrets.FORK_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.FORK_SIGNING_PFX_PASSWORD }}
         run: |
           $path = Join-Path $env:RUNNER_TEMP 'signing.pfx'
           [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
           try {
             $password = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
             $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $password
-            if ($cert.Subject -ne 'CN=ScarlettDev') { throw "The certificate is for $($cert.Subject), not CN=ScarlettDev." }
+            if ($cert.Subject -ne 'CN=Rage212 Scarlett') { throw "The certificate is for $($cert.Subject), not CN=Rage212 Scarlett." }
             Write-Host "Signing certificate $($cert.Thumbprint), valid until $($cert.NotAfter.ToString('yyyy-MM-dd'))"
           } finally { Remove-Item $path -Force }
 
@@ -101,7 +101,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $exe = "dist\ScarlettSetup-$env:VERSION-x64.exe"
+          $exe = "dist\ScarlettForkSetup-$env:VERSION-x64.exe"
           $wasDraft = gh release view $env:TAG --json isDraft --jq .isDraft 2>$null
           $existed = $LASTEXITCODE -eq 0
           if ($existed) {
@@ -116,14 +116,3 @@ jobs:
             "published=true" >> $env:GITHUB_OUTPUT
             "tag=$env:TAG" >> $env:GITHUB_OUTPUT
           }
-
-  notify-discord:
-    needs: release
-    if: needs.release.outputs.published == 'true'
-    permissions:
-      contents: read
-    uses: ./.github/workflows/discord-release-notes.yml
-    with:
-      release_tag: ${{ needs.release.outputs.tag }}
-    secrets:
-      DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}

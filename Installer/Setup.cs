@@ -34,7 +34,7 @@ namespace ScarlettSetup
     /// </summary>
     public sealed class Setup
     {
-        public const string FamilyName = "Scarlett_yzt3y8c8yzts0";
+        public const string FamilyName = "Rage212.Scarlett_mt2c4tj1hzty2";
         /// <summary>Scarlett's package needs Windows 11 24H2 build 26100.7019 (its manifest MinVersion) or any later build.</summary>
         public const int MinimumBuild = 26100, MinimumUpdate = 7019;
         private const int HandheldDeviceForm = 46;
@@ -141,7 +141,7 @@ namespace ScarlettSetup
                     using (StartElevatedHelper())
                     {
                         InstallFrameworks();
-                        WasUpdate = InstalledVersion("Scarlett") != null;
+                        WasUpdate = InstalledVersion("Rage212.Scarlett") != null;
                         InstallPackage(App, "Scarlett_*.msix");
                     }
                     InstallPackage(Widget, "ScarlettWidget_*.msix");
@@ -338,7 +338,10 @@ namespace ScarlettSetup
             {
                 var entry = zip.GetEntry("Scarlett.cer") ?? throw new SetupException("The installer is missing its signing certificate.");
                 using (var certificate = entry.Open()) certificate.CopyTo(bytes);
-                return new X509Certificate2(bytes.ToArray());
+                var result = new X509Certificate2(bytes.ToArray());
+                if (result.Subject == "CN=Rage212 Scarlett") return result;
+                result.Dispose();
+                throw new SetupException("The installer certificate does not match the Scarlett Fork publisher.");
             }
         }
 
@@ -391,6 +394,9 @@ namespace ScarlettSetup
             string file = Directory.GetFiles(_work, pattern).FirstOrDefault();
             if (file == null) throw new SetupException($"The installer is missing {pattern}. Download it again.");
             var id = ReadIdentity(file);
+            string expectedName = step == App ? "Rage212.Scarlett" : "Rage212.ScarlettWidget";
+            if (id.Name != expectedName || id.Publisher != "CN=Rage212 Scarlett")
+                throw new SetupException($"The installer contains an unexpected {step.Title} package identity.");
             Version before = InstalledVersion(id.Name);
             if (before != null && IsDeveloperBuild(id.Name))
                 throw new SetupException($"A developer build of {step.Title} is installed. Remove it first (Settings › Apps), then run setup again.");
@@ -434,7 +440,7 @@ namespace ScarlettSetup
             Changed?.Invoke();
         }
 
-        private sealed class Identity { public string Name; public Version Version; public string Architecture; }
+        private sealed class Identity { public string Name; public Version Version; public string Architecture; public string Publisher; }
 
         private static Identity ReadIdentity(string package)
         {
@@ -449,6 +455,7 @@ namespace ScarlettSetup
                     Name = identity.GetAttribute("Name"),
                     Version = Version.Parse(identity.GetAttribute("Version")),
                     Architecture = identity.GetAttribute("ProcessorArchitecture"),
+                    Publisher = identity.GetAttribute("Publisher"),
                 };
             }
         }
@@ -524,7 +531,7 @@ namespace ScarlettSetup
         /// Scarlett sets this event once its window is on screen (see Scarlett's App.SignalSetupShown), so setup can stay
         /// in front until then instead of dropping the user back to whatever was behind it.
         /// </summary>
-        private const string ShownEventName = @"Local\Scarlett.Shown";
+        private const string ShownEventName = @"Local\ScarlettFork.Shown";
 
         [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);

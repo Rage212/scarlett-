@@ -1,3 +1,4 @@
+using Scarlett.Models;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -19,7 +20,7 @@ namespace Scarlett.Controls
             public double ScrollOffset { get; set; }
         }
 
-        private static readonly SolidColorBrush Surface = Brush(26, 29, 27);
+        private static readonly SolidColorBrush Surface = Appearance.Brush(ThemeRole.Panel, 0xFF1A1D1B);
         private static readonly SolidColorBrush Divider = Brush(44, 49, 45);
         private readonly PadList _rail = new();
         private readonly Grid _pages = new();
@@ -278,7 +279,7 @@ namespace Scarlett.Controls
             FontSize = size,
             FontWeight = dim ? FontWeights.Normal : FontWeights.SemiBold,
             Opacity = dim ? 0.75 : 1,
-            Foreground = new SolidColorBrush(dark ? Colors.Black : Colors.White),
+            Foreground = dark ? Appearance.ButtonText(0xFF000000) : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF),
             TextWrapping = TextWrapping.Wrap,
         };
 

@@ -1,3 +1,4 @@
+using Scarlett.Models;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -53,7 +54,7 @@ namespace Scarlett.Controls
         {
             CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(ColorHelper.FromArgb(0x26, 255, 255, 255)),
-            BorderBrush = new SolidColorBrush(Colors.White),
+            BorderBrush = Appearance.Brush(ThemeRole.Focus, 0xFFFFFFFF),
             BorderThickness = new Thickness(2),
             VerticalAlignment = VerticalAlignment.Top,
             Height = RowHeight,
@@ -92,8 +93,8 @@ namespace Scarlett.Controls
         {
             _highlight.Opacity = focused || rail ? 1 : 0;
             _highlight.BorderThickness = focused ? new Thickness(2) : new Thickness(2, 0, 0, 0);
-            _highlight.BorderBrush = new SolidColorBrush(focused && !_editingValue
-                ? Colors.White : ColorHelper.FromArgb(255, 115, 189, 131));
+            _highlight.BorderBrush = Appearance.Brush(ThemeRole.Focus,
+                focused && !_editingValue ? 0xFFFFFFFF : 0xFF73BD83);
         }
 
         internal void SetValueEditing(bool editing)
@@ -143,6 +144,7 @@ namespace Scarlett.Controls
                 el = new TextBlock
                 {
                     Text = r.Label,
+                    Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF),
                     FontSize = 13,
                     FontWeight = FontWeights.SemiBold,
                     Opacity = 0.6,
@@ -167,9 +169,9 @@ namespace Scarlett.Controls
                 if (r.Glyph != null)
                     grid.Children.Add(new FontIcon { Glyph = r.Glyph, FontSize = 18, VerticalAlignment = VerticalAlignment.Center });
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-                text.Children.Add(new TextBlock { Text = r.Label, FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new TextBlock { Text = r.Label, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
                 if (showDetail)
-                    text.Children.Add(new TextBlock { Text = r.Detail, FontSize = 12, Opacity = 0.65, TextTrimming = TextTrimming.CharacterEllipsis });
+                    text.Children.Add(new TextBlock { Text = r.Detail, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 12, Opacity = 0.65, TextTrimming = TextTrimming.CharacterEllipsis });
                 SetColumn(text, 1);
                 grid.Children.Add(text);
                 if (r.Value != null || r.Adjust != null || r.OpensPage)
@@ -204,7 +206,7 @@ namespace Scarlett.Controls
                 el = _settingsRows
                     ? new Border
                     {
-                        Background = new SolidColorBrush(ColorHelper.FromArgb(255, 29, 33, 30)),
+                        Background = Appearance.Brush(ThemeRole.Card, 0xFF1D211E),
                         CornerRadius = new CornerRadius(8),
                         Child = grid,
                     }

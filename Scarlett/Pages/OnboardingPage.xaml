@@ -21,7 +21,7 @@
 
             <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock x:Name="ProgressText" FontSize="13" FontWeight="SemiBold"
-                           CharacterSpacing="90" Foreground="#C3CCC6" VerticalAlignment="Center"/>
+                           CharacterSpacing="90" Foreground="{StaticResource AppearanceTextFFC3CCC6}" VerticalAlignment="Center"/>
                 <StackPanel x:Name="ProgressBars" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center"/>
             </StackPanel>
 
@@ -36,7 +36,7 @@
                     <ColumnDefinition/>
                 </Grid.ColumnDefinitions>
                 <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="10"/>
-                <TextBlock Grid.Column="1" x:Name="Hint" TextWrapping="Wrap" Foreground="#CCD3CE"
+                <TextBlock Grid.Column="1" x:Name="Hint" TextWrapping="Wrap" Foreground="{StaticResource AppearanceTextFFCCD3CE}"
                            HorizontalAlignment="Right" VerticalAlignment="Center"/>
             </Grid>
         </Grid>

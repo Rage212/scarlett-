@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       enhanced_sleep_installer:
-        description: Build Enhanced Sleep v0.1 Experimental
+        description: Build Scarlett Fork experimental installer
         type: boolean
         default: false
 
@@ -55,13 +55,13 @@ jobs:
         if: env.PACKAGE_EXPERIMENT == 'true'
         shell: powershell
         env:
-          PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
-          PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+          PFX: ${{ secrets.FORK_SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.FORK_SIGNING_PFX_PASSWORD }}
         run: |
           if (-not $env:PFX) {
-            $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=ScarlettDev' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
+            $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Rage212 Scarlett' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
                 -FriendlyName 'Scarlett Enhanced Sleep experimental build' -KeyExportPolicy NonExportable -KeyUsage DigitalSignature `
-                -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(90) `
+                -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(1) `
                 -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
             "EXPERIMENTAL_SIGNER=$($cert.Thumbprint)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             Write-Host '::notice::Using a temporary self-signed certificate for this experimental installer.'
@@ -75,8 +75,8 @@ jobs:
               $password = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
             }
             $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $password
-            if (-not ($cert | Where-Object { $_.Subject -eq 'CN=ScarlettDev' -and $_.HasPrivateKey })) {
-              throw 'The PFX must contain the CN=ScarlettDev signing certificate and its private key.'
+            if (-not ($cert | Where-Object { $_.Subject -eq 'CN=Rage212 Scarlett' -and $_.HasPrivateKey })) {
+              throw 'The PFX must contain the CN=Rage212 Scarlett signing certificate and its private key.'
             }
           } finally {
             Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -92,8 +92,8 @@ jobs:
           $version = ([version]$manifest.Package.Identity.Version).ToString(3)
           $stage = Join-Path $env:RUNNER_TEMP 'enhanced-sleep'
           New-Item -ItemType Directory -Path $stage | Out-Null
-          $installer = Join-Path $stage 'ScarlettSetup-Enhanced-Sleep-v0.1-Experimental-x64.exe'
-          Copy-Item -LiteralPath "dist\ScarlettSetup-$version-x64.exe" -Destination $installer
+          $installer = Join-Path $stage "ScarlettForkSetup-$version-x64.exe"
+          Copy-Item -LiteralPath "dist\ScarlettForkSetup-$version-x64.exe" -Destination $installer
           Copy-Item -LiteralPath 'docs\enhanced-sleep-testing.md' -Destination $stage
           if ($env:EXPERIMENTAL_SIGNER) {
             "The packages use a temporary self-signed test certificate. Certificate thumbprint: $env:EXPERIMENTAL_SIGNER" |
@@ -107,7 +107,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@v4
         with:
-          name: Enhanced Sleep v0.1 Experimental - Windows 11 x64
+          name: Scarlett Fork Experimental - Windows 11 x64
           path: ${{ runner.temp }}/enhanced-sleep/
           if-no-files-found: error
           retention-days: 14
@@ -118,4 +118,35 @@ jobs:
         env:
           ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
         run: |
-          "[Download Enhanced Sleep v0.1 Experimental for Windows 11 x64]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
+          "[Download Scarlett Fork Experimental for Windows 11 x64]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
+
+  publish-experimental:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Scarlett Fork Experimental - Windows 11 x64
+          path: release-files
+
+      - name: Publish the verified experimental build
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $installer = Get-ChildItem release-files -Filter 'ScarlettForkSetup-*-x64.exe'
+          if (@($installer).Count -ne 1 -or $installer.Name -notmatch '^ScarlettForkSetup-(\d+\.\d+\.\d+)-x64\.exe$') {
+            throw 'Expected exactly one versioned x64 installer.'
+          }
+          $tag = "v$($Matches[1])-experimental"
+          $expected = ((Get-Content release-files/SHA256SUMS.txt -Raw).Trim() -split '\s+')[0]
+          if ((Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash -ne $expected) {
+            throw 'The installer checksum does not match the build.'
+          }
+          gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --latest=false `
+            --title "Scarlett Fork $tag" --notes "Experimental Windows 11 x64 build with live colourways, JSON theme exchange and independent fork updates. Includes Enhanced Sleep and Console Mode. Hardware validation is pending." `
+            $installer.FullName release-files/SHA256SUMS.txt release-files/enhanced-sleep-testing.md
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to publish the experimental release.' }

@@ -297,6 +297,7 @@ namespace Scarlett.Services
                     var state = new JsonObject
                     {
                         ["v"] = 1,
+                        ["appearance"] = Appearance.WidgetPalette(),
                         ["scarlett"] = PowerService.ScarlettControl,
                         ["supported"] = PowerService.Supported,
                         ["maxW"] = PowerService.MaxWatts,

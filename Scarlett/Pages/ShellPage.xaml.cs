@@ -258,7 +258,22 @@ namespace Scarlett.Pages
                     L10n.Get("DownloadAndInstall"), () => InstallUpdate(release));
         }
 
-        private async void InstallUpdate(UpdateCheck.Release release)
+        private void ShowForkReleaseNotes()
+        {
+            if (UpdateCheck.AvailableRelease is not { } release)
+            {
+                ShowToast("Check for updates to see release notes for an available version.");
+                return;
+            }
+
+            var panel = new PadPanel(PanelSide.Full, "Release notes", $"Scarlett {release.Version}", settingsRows: true);
+            var notes = release.Notes.Length == 0 ? "No release notes were supplied." : release.Notes;
+            panel.List.SetRows(notes.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => new PadRow { Label = line, PreviewDetail = line }).ToArray());
+            PushSettingsPage(panel, $"Scarlett {release.Version}");
+        }
+
+        private async void InstallUpdate(ForkRelease release)
         {
             if (_updating) return;
             _updating = true;
@@ -575,7 +590,7 @@ namespace Scarlett.Pages
             for (int gi = 0; gi < _recent.Count; gi++)
             {
                 var game = _recent[gi];
-                var surface = new SolidColorBrush(ColorHelper.FromArgb(255, 0x2A, 0x2E, 0x31));
+                var surface = Appearance.Brush(ThemeRole.Card, 0xFF2A2E31);
                 var root = new Grid
                 {
                     CornerRadius = new CornerRadius(9),
@@ -718,7 +733,9 @@ namespace Scarlett.Pages
             bool onGame = HeroGame != null;
             HeroSourcePill.Visibility = SettingsStore.Data.MinimalHomeUi ? Visibility.Collapsed : Visibility.Visible;
             PlayLabel.Text = onGame ? L10n.Get("Play") : L10n.Get("OpenLibrary");
-            PlayButton.Background = new SolidColorBrush(ColorHelper.FromArgb(255, 0xF2, 0xF2, 0xF2));
+            PlayButton.Background = Appearance.Brush(ThemeRole.Button, 0xFFF2F2F2);
+            PlayLabel.Foreground = Appearance.ButtonText(0xFF0D0F0E);
+            PlayGlyph.Foreground = Appearance.ButtonText(0xFF0D0F0E);
             OptionsButton.Visibility = onGame ? Visibility.Visible : Visibility.Collapsed;
             if (!onGame)
             {

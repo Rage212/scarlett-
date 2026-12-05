@@ -6,7 +6,7 @@
   xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
   IgnorableNamespaces="uap uap3 mp">
 
-  <Identity Name="ScarlettWidget" Publisher="CN=ScarlettDev" Version="0.1.10.0" />
+  <Identity Name="Rage212.ScarlettWidget" Publisher="CN=Rage212 Scarlett" Version="0.2.0.0" />
   <mp:PhoneIdentity PhoneProductId="6c1f0a52-8f2e-4a3b-9d71-2b5e8c4f1a90" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
@@ -25,7 +25,7 @@
 
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="ScarlettWidget.App">
-      <uap:VisualElements DisplayName="Scarlett Command Center" Description="Scarlett device controls for Game Bar"
+      <uap:VisualElements DisplayName="Scarlett Fork Command Center" Description="Scarlett device controls for Game Bar"
         BackgroundColor="transparent" Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
         AppListEntry="none">
       </uap:VisualElements>
@@ -34,7 +34,7 @@
           <uap:Protocol Name="ms-gamebarwidget" />
         </uap:Extension>
         <uap3:Extension Category="windows.appExtension">
-          <uap3:AppExtension Name="microsoft.gameBarUIExtension" Id="CommandCenter" DisplayName="Scarlett Command Center"
+          <uap3:AppExtension Name="microsoft.gameBarUIExtension" Id="CommandCenter" DisplayName="Scarlett Fork Command Center"
             Description="Performance, metrics, display, controller and system controls" PublicFolder="GameBar">
             <uap3:Properties>
               <GameBarWidget Type="Standard">

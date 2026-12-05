@@ -7,8 +7,8 @@
     xmlns:controls="using:Scarlett.Controls"
     Title="Scarlett">
 
-    <controls:InterfaceScaleHost Background="#1A1B1E">
-        <Grid Background="#1A1B1E" RequestedTheme="Dark">
+    <controls:InterfaceScaleHost Background="{StaticResource AppearancePanelFF1A1B1E}">
+        <Grid Background="{StaticResource AppearancePanelFF1A1B1E}" RequestedTheme="Dark">
             <pages:ShellPage x:Name="ShellPageControl" Visibility="Collapsed"/>
             <pages:SetupPage x:Name="SetupPageControl" Visibility="Collapsed"/>
             <pages:OnboardingPage x:Name="OnboardingPageControl" Visibility="Collapsed"/>

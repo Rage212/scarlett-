@@ -10,7 +10,7 @@ namespace Scarlett
 {
     /// <summary>
     /// Entry point. Keeps Scarlett to a single instance: a second launch (Game Bar's Home or Library
-    /// button, a scarlett:// link, Windows relaunching the home app) is handed to the running instance.
+    /// button, a scarlett-fork:// link, Windows relaunching the home app) is handed to the running instance.
     /// </summary>
     public static class Program
     {
@@ -20,11 +20,7 @@ namespace Scarlett
         public static int Main(string[] args)
         {
             WinRT.ComWrappersSupport.InitializeComWrappers();
-            AppLanguage.Capture();
-            DevPreview.Load();
-
             var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
-            if (activation.Kind == ExtendedActivationKind.StartupTask && !DeviceProfile.IsLivingRoom) return 0;
             var request = Request.From(activation);
             DebugLogger.Log($"=== Start: {activation.Kind}, tab={request.Tab ?? "-"}, link={request.FromLink} ===");
 
@@ -43,6 +39,11 @@ namespace Scarlett
                 }
                 Environment.Exit(0);
             }
+
+            ForkMigration.Run();
+            AppLanguage.Capture();
+            DevPreview.Load();
+            if (activation.Kind == ExtendedActivationKind.StartupTask && !DeviceProfile.IsLivingRoom) return 0;
 
             primary.Activated += (_, redirected) =>
             {
@@ -64,7 +65,7 @@ namespace Scarlett
             return 0;
         }
 
-        /// <summary>What a launch asks for: a tab to open, and whether it came from a scarlett:// link.</summary>
+        /// <summary>What a launch asks for: a tab to open, and whether it came from a scarlett-fork:// link.</summary>
         private readonly record struct Request(string? Tab, bool FromLink)
         {
             public static Request From(AppActivationArguments activation)
@@ -73,7 +74,7 @@ namespace Scarlett
                     return default;
 
                 var uri = protocol.Uri;
-                if (uri.Scheme.Equals("scarlett", StringComparison.OrdinalIgnoreCase))
+                if (uri.Scheme.Equals("scarlett-fork", StringComparison.OrdinalIgnoreCase))
                     return new Request(null, FromLink: true);
 
                 // Game Bar's Home and Library buttons.

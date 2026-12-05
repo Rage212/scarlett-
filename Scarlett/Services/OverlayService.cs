@@ -379,7 +379,8 @@ namespace Scarlett.Services
             using var gfx = Graphics.FromImage(bmp);
             gfx.SmoothingMode = SmoothingMode.AntiAlias;
             gfx.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using (var bg = new SolidBrush(Color.FromArgb(150, 0, 0, 0)))
+            using (var bg = new SolidBrush(Appearance.Palette is { } palette
+                ? Color.FromArgb(unchecked((int)(0xFF000000u | palette.Panel))) : Color.FromArgb(150, 0, 0, 0)))
             using (var path = Rounded(new RectangleF(0, 0, bmp.Width, bmp.Height), 8 * scale))
                 gfx.FillPath(bg, path);
             foreach (var dr in draws) dr(gfx);
@@ -388,7 +389,8 @@ namespace Scarlett.Services
 
         private static void Text(Graphics g, string s, Font f, Color c, float x, float y)
         {
-            using var b = new SolidBrush(c);
+            using var b = new SolidBrush(Appearance.Palette is { } palette
+                ? Color.FromArgb(unchecked((int)(0xFF000000u | palette.Text))) : c);
             g.DrawString(s, f, b, x, y, StringFormat.GenericTypographic);
         }
 

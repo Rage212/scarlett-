@@ -16,11 +16,14 @@ namespace Scarlett
         private static DispatcherQueue? _ui;
         private readonly bool _openedFromLink;
 
-        /// <param name="openedFromLink">Opened through a scarlett:// link: show Scarlett where it is instead of switching to Xbox mode.</param>
+        /// <param name="openedFromLink">Opened through a scarlett-fork:// link: show Scarlett where it is instead of switching to Xbox mode.</param>
         public App(bool openedFromLink = false)
         {
             _openedFromLink = openedFromLink;
             InitializeComponent();
+            Appearance.RegisterResources(Resources, AppearanceResources.Entries);
+            var appearance = SettingsStore.Data;
+            Appearance.Apply(appearance.Colourway, appearance.CustomThemeJson);
 
             // Log crashes, and keep running when the error is recoverable.
             UnhandledException += (_, e) => { DebugLogger.Log($"[CRASH] {e.Exception}"); e.Handled = true; };
@@ -91,7 +94,7 @@ namespace Scarlett
         {
             try
             {
-                if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\Scarlett.Shown", out var shown))
+                if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\ScarlettFork.Shown", out var shown))
                     using (shown) shown.Set();
             }
             catch (Exception ex) { DebugLogger.Log($"[App] setup signal failed: {ex.Message}"); }
@@ -123,7 +126,7 @@ namespace Scarlett
             catch { return false; }
         }
 
-        /// <summary>A scarlett:// link while running: show the launcher and come to the front.</summary>
+        /// <summary>A scarlett-fork:// link while running: show the launcher and come to the front.</summary>
         public static void ShowFromLink() => OnUi(w => { w.ShowShell(); TakeForeground(w); });
 
         /// <summary>Game Bar Home / Library (or Windows relaunching the home app) while running: show that tab.</summary>

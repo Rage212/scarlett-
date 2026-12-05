@@ -56,7 +56,7 @@ namespace Scarlett.Pages
             {
                 if (_updating) return;
                 _updating = true;
-                UpdateCheck.Release? release = null;
+                ForkRelease? release = null;
                 try
                 {
                     ShowToast("Checking for a repair installer…", spinner: true, ms: 15000);

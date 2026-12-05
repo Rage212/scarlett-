@@ -3,6 +3,11 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.0 (2026-12-05)
+
+- Add live colourways, custom palettes, and validated JSON theme import and export.
+- Add stable and experimental updates from the Rage212 fork using separately signed packages.
+
 ## 0.1.9 (2026-12-05)
 
 - **Living-room PCs.** Scarlett runs full-screen on a TV or monitor with an Xbox-compatible controller or a

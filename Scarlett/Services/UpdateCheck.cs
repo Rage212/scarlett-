@@ -1,7 +1,6 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
@@ -17,21 +16,22 @@ namespace Scarlett.Services
     /// </summary>
     public static class UpdateCheck
     {
-        private const string Repository = "Eltarras/scarlett";
-        public const string ReleasesPage = "https://github.com/" + Repository + "/releases/latest";
+        private const string Repository = ForkRelease.Repository;
+        public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
 
         private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
         private static readonly HttpClient Http = CreateClient();
         private static readonly SemaphoreSlim OneAtATime = new(1, 1);
+        private static readonly SemaphoreSlim InstallGate = new(1, 1);
         private static DateTime _lastCheck = DateTime.MinValue;
 
         public enum State { NotChecked, UpToDate, Available, MissingInstaller, Failed }
 
         public static State Status { get; private set; } = State.NotChecked;
 
-        internal sealed record Release(Version Version, Uri InstallerUrl, byte[] Sha256, long Size);
-
-        internal static Release? AvailableRelease { get; private set; }
+        private static bool? _checkedExperimental;
+        internal static ForkRelease? AvailableRelease => _checkedExperimental == SettingsStore.Data.ExperimentalUpdates ? _available : null;
+        private static ForkRelease? _available;
 
         public static Version Installed
         {
@@ -54,15 +54,16 @@ namespace Scarlett.Services
         /// <summary>Returns the current status, asking GitHub first if the last check is old (or force is set).</summary>
         public static async Task<State> CheckAsync(bool force = false)
         {
-            if (!force && DateTime.UtcNow - _lastCheck < Interval) return Status;
+            if (!force && _checkedExperimental == SettingsStore.Data.ExperimentalUpdates && DateTime.UtcNow - _lastCheck < Interval) return Status;
             await OneAtATime.WaitAsync();
             try
             {
-                if (!force && DateTime.UtcNow - _lastCheck < Interval) return Status;
+                if (!force && _checkedExperimental == SettingsStore.Data.ExperimentalUpdates && DateTime.UtcNow - _lastCheck < Interval) return Status;
                 _lastCheck = DateTime.UtcNow;
-                AvailableRelease = null;
+                _checkedExperimental = SettingsStore.Data.ExperimentalUpdates;
+                _available = null;
 
-                using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
+                using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=100");
                 if (!response.IsSuccessStatusCode)
                 {
                     DebugLogger.Log($"[Update] GitHub answered {(int)response.StatusCode}");
@@ -70,8 +71,9 @@ namespace Scarlett.Services
                 }
 
                 using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                (Status, AvailableRelease) = ReadRelease(json.RootElement, Installed, RuntimeInformation.ProcessArchitecture);
-                DebugLogger.Log($"[Update] installed {Installed}, GitHub tag {json.RootElement.GetProperty("tag_name")}: {Status}");
+                _available = ForkRelease.Select(json.RootElement, Installed, Platform, _checkedExperimental == true, repair: false);
+                Status = _available != null ? State.Available : State.UpToDate;
+                DebugLogger.Log($"[Update] fork channel={(_checkedExperimental == true ? "experimental" : "stable")}, installed {Installed}: {Status}");
                 return Status;
             }
             catch (Exception ex)
@@ -82,62 +84,30 @@ namespace Scarlett.Services
             finally { OneAtATime.Release(); }
         }
 
-        internal static async Task<Release?> RepairReleaseAsync()
+        private static string Platform => RuntimeInformation.ProcessArchitecture switch
         {
-            using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
+            Architecture.X64 => "x64",
+            Architecture.Arm64 => "arm64",
+            _ => "",
+        };
+
+        internal static async Task<ForkRelease?> RepairReleaseAsync()
+        {
+            using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=100");
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            return ReadRelease(json.RootElement, Installed, RuntimeInformation.ProcessArchitecture, allowCurrent: true).Item2;
+            return ForkRelease.Select(json.RootElement, Installed, Platform, SettingsStore.Data.ExperimentalUpdates, repair: true);
         }
 
-        internal static (State, Release?) ReadRelease(JsonElement release, Version installed, Architecture architecture, bool allowCurrent = false)
+        internal static async Task InstallAsync(ForkRelease release)
         {
-            string? tag = release.GetProperty("tag_name").GetString();
-            if (tag is null || !tag.StartsWith('v') || !Version.TryParse(tag.AsSpan(1), out var version)
-                || version.Build < 0 || version.Revision >= 0 || tag != $"v{version}")
-                return (State.Failed, null);
-
-            if (version < installed || (version == installed && !allowCurrent)) return (State.UpToDate, null);
-
-            string? platform = architecture switch
-            {
-                Architecture.X64 => "x64",
-                Architecture.Arm64 => "arm64",
-                _ => null,
-            };
-            if (platform is null) return (State.MissingInstaller, null);
-
-            string filename = $"ScarlettSetup-{version}-{platform}.exe";
-            foreach (var asset in release.GetProperty("assets").EnumerateArray())
-            {
-                if (asset.GetProperty("name").GetString() != filename || asset.GetProperty("state").GetString() != "uploaded")
-                    continue;
-
-                if (!asset.TryGetProperty("digest", out var digestValue) || digestValue.GetString() is not { } digest
-                    || !digest.StartsWith("sha256:", StringComparison.Ordinal) || digest.Length != 71)
-                    break;
-
-                if (!digest.Skip(7).All(Uri.IsHexDigit))
-                    break;
-
-                long size = asset.GetProperty("size").GetInt64();
-                if (size <= 0) break;
-
-                var url = new Uri($"https://github.com/{Repository}/releases/download/{tag}/{filename}");
-                return (State.Available, new Release(version, url, Convert.FromHexString(digest.AsSpan(7)), size));
-            }
-
-            return (State.MissingInstaller, null);
-        }
-
-        internal static async Task InstallAsync(Release release)
-        {
+            if (!await InstallGate.WaitAsync(0)) throw new InvalidOperationException("An update is already downloading.");
             string path = Path.Combine(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path,
-                Path.GetFileName(release.InstallerUrl.LocalPath));
+                $"{Guid.NewGuid():N}-{Path.GetFileName(release.InstallerUrl.LocalPath)}");
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
             try
             {
-                using (var file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+                using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
                     await DownloadAsync(Http, release, file, timeout.Token);
 
                 // Keep the verified file open for reading until Windows starts setup.
@@ -151,9 +121,10 @@ namespace Scarlett.Services
                 try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 throw;
             }
+            finally { InstallGate.Release(); }
         }
 
-        internal static async Task DownloadAsync(HttpClient client, Release release, Stream file, CancellationToken token)
+        internal static async Task DownloadAsync(HttpClient client, ForkRelease release, Stream file, CancellationToken token)
         {
             using var response = await client.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
@@ -169,7 +140,7 @@ namespace Scarlett.Services
             }
         }
 
-        internal static async Task VerifyAsync(Release release, Stream file, CancellationToken token)
+        internal static async Task VerifyAsync(ForkRelease release, Stream file, CancellationToken token)
         {
             if (file.Length != release.Size || !(await SHA256.HashDataAsync(file, token)).AsSpan().SequenceEqual(release.Sha256))
                 throw new InvalidDataException("The Scarlett Setup download could not be verified.");

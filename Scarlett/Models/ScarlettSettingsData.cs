@@ -53,6 +53,9 @@ namespace Scarlett.Models
         public bool UpdateNotify { get; set; } = true;
         /// <summary>Opt-in: install new versions without asking, once you're back on Home with no game running.</summary>
         public bool AutoUpdate { get; set; }
+        public bool ExperimentalUpdates { get; set; } = true;
+        public string Colourway { get; set; } = "original";
+        public string? CustomThemeJson { get; set; }
         public bool Sounds { get; set; } = true;
         public int RecentCount { get; set; } = 10;
         public List<string> DisabledSources { get; set; } = new();

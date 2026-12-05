@@ -1,3 +1,4 @@
+using Scarlett.Models;
 using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
@@ -42,7 +43,7 @@ namespace Scarlett.Controls
         {
             List = new PadList(settingsRows);
             Side = side;
-            Background = new SolidColorBrush(ColorHelper.FromArgb(0xF5, 0x17, 0x1A, 0x19));
+            Background = Appearance.Brush(ThemeRole.Panel, 0xF5171A19);
             Padding = side == PanelSide.Full ? new Thickness(120, 56, 120, 32) : new Thickness(24, 40, 24, 28);
             if (side != PanelSide.Full)
             {

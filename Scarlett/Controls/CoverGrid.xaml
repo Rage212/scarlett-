@@ -8,10 +8,10 @@
     <UserControl.Resources>
         <DataTemplate x:Key="CoverTemplate" x:DataType="local:CoverItem">
             <Grid Tapped="{x:Bind OnTapped}" Background="Transparent">
-                <Grid Margin="6" CornerRadius="8" Background="#2A2E31" Opacity="{x:Bind Opacity}">
+                <Grid Margin="6" CornerRadius="8" Background="{StaticResource AppearanceCardFF2A2E31}" Opacity="{x:Bind Opacity}">
                     <FontIcon Glyph="{x:Bind Icon}" FontSize="30" Visibility="{x:Bind IconVisibility}" Margin="0,0,0,24"/>
                     <TextBlock Text="{x:Bind Title}" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold"
-                               Margin="10" VerticalAlignment="Bottom" HorizontalAlignment="{x:Bind TitleAlignment}" Foreground="#E6E6E6"/>
+                               Margin="10" VerticalAlignment="Bottom" HorizontalAlignment="{x:Bind TitleAlignment}" Foreground="{StaticResource AppearanceTextFFE6E6E6}"/>
                     <Image Source="{x:Bind Art, Mode=OneWay}" Stretch="{x:Bind ArtStretch}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     <!-- Store icons (which stores you have this game on) -->
                     <ItemsControl ItemsSource="{x:Bind StoreIcons}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,8" IsHitTestVisible="False">
@@ -20,13 +20,13 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:StoreIcon">
-                                <Border Width="24" Height="24" CornerRadius="12" Background="#E6000000" Padding="4">
+                                <Border Width="24" Height="24" CornerRadius="12" Background="{StaticResource AppearanceBackgroundE6000000}" Padding="4">
                                     <Image Source="{x:Bind Image, Mode=OneWay}"/>
                                 </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border Visibility="{x:Bind BadgeVisibility, Mode=OneWay}" Background="#CC000000" CornerRadius="6" Padding="8,3"
+                    <Border Visibility="{x:Bind BadgeVisibility, Mode=OneWay}" Background="{StaticResource AppearanceBackgroundCC000000}" CornerRadius="6" Padding="8,3"
                             HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8">
                         <TextBlock Text="{x:Bind Badge, Mode=OneWay}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     </Border>
@@ -45,10 +45,10 @@
                     </ItemsRepeater.Layout>
                 </ItemsRepeater>
                 <Canvas x:Name="Overlay" IsHitTestVisible="False">
-                    <Border x:Name="Ring" BorderBrush="White" BorderThickness="3" CornerRadius="11" Opacity="0"/>
+                    <Border x:Name="Ring" BorderBrush="{StaticResource AppearanceFocusFFFFFFFF}" BorderThickness="3" CornerRadius="11" Opacity="0"/>
                 </Canvas>
             </Grid>
         </ScrollViewer>
-        <TextBlock x:Name="EmptyText" Visibility="Collapsed" FontSize="16" Foreground="#C9CFCB" Margin="6,40,6,0" TextWrapping="WrapWholeWords"/>
+        <TextBlock x:Name="EmptyText" Visibility="Collapsed" FontSize="16" Foreground="{StaticResource AppearanceTextFFC9CFCB}" Margin="6,40,6,0" TextWrapping="WrapWholeWords"/>
     </Grid>
 </UserControl>
