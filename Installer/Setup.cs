@@ -192,7 +192,7 @@ namespace ScarlettSetup
             catch
             {
                 // MSIX keeps the registered application when deployment fails. Offer normal use again.
-                if (launcherClosed && handoff != null) OpenAsUser("scarlett-fork://");
+                if (launcherClosed && handoff != null) OpenAsUser("scarlett-fork://home");
                 throw;
             }
             finally
@@ -646,7 +646,7 @@ namespace ScarlettSetup
             {
                 shown.Reset();
                 AllowSetForegroundWindow(AnyProcess);
-                OpenAsUser(fromUpdate ? "scarlett-fork://" : $"shell:AppsFolder\\{FamilyName}!App");
+                OpenAsUser(fromUpdate ? "scarlett-fork://home" : $"shell:AppsFolder\\{FamilyName}!App");
                 Log("waiting for Scarlett's window");
 
                 var started = Stopwatch.StartNew();

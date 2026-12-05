@@ -98,7 +98,7 @@ try {
     $ready = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::ManualReset, 'Local\ScarlettFork.Shown')
     try {
         $null = $ready.Reset()
-        Start-Process explorer.exe -ArgumentList 'scarlett-fork://'
+        Start-Process explorer.exe -ArgumentList 'scarlett-fork://home'
         if (!$ready.WaitOne(45000)) {
             $isServer = (Get-CimInstance Win32_OperatingSystem).ProductType -ne 1
             if (!$isServer) { throw 'Baseline did not signal that its window opened.' }
