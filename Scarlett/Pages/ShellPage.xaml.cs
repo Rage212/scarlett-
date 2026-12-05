@@ -209,7 +209,8 @@ namespace Scarlett.Pages
             UpdateUpdateDot();
             ActiveSettings?.Refresh();
             if (state != UpdateCheck.State.Available || _updating || UpdateCheck.AvailableRelease is not { } release) return;
-            if (SettingsStore.Data.AutoUpdate && GoodMomentToUpdate())
+            bool automatic = SettingsStore.Data.AutoUpdate && UpdateCheck.CanAutoInstall(release);
+            if (automatic && GoodMomentToUpdate())
             {
                 DebugLogger.Log($"[Update] installing {release.Version} automatically");
                 ShowToast(L10n.Format("UpdatingScarlettTo0", release.Version), spinner: true, ms: 8000);
@@ -218,7 +219,7 @@ namespace Scarlett.Pages
             }
             if (!SettingsStore.Data.UpdateNotify || _updateAnnounced == release.Version) return;
             _updateAnnounced = release.Version;
-            ShowToast(SettingsStore.Data.AutoUpdate
+            ShowToast(automatic
                 ? $"Scarlett {release.Version} is available · it installs next time you're on Home with no game running"
                 : $"Scarlett {release.Version} is available · Settings → Updates", ms: 6000);
         }
@@ -284,8 +285,12 @@ namespace Scarlett.Pages
             ShowToast($"Downloading Scarlett {release.Version}…", spinner: true, ms: 900000);
             try
             {
-                var progress = new Progress<int>(percent => ShowToast(percent < 100
-                    ? $"Downloading Scarlett {release.Version} · {percent}%" : "Verifying installer…", spinner: true, ms: 900000));
+                int token = _toastToken;
+                var progress = new Progress<int>(percent =>
+                {
+                    if (_toastToken == token) ToastText.Text = percent < 100
+                        ? $"Downloading Scarlett {release.Version} · {percent}%" : "Verifying installer…";
+                });
                 await UpdateCheck.PrepareInstallAsync(release, progress, CanExit);
             }
             catch (Exception ex)

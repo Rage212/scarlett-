@@ -192,7 +192,7 @@ namespace ScarlettSetup
             catch
             {
                 // MSIX keeps the registered application when deployment fails. Offer normal use again.
-                if (launcherClosed) OpenAsUser("scarlett-fork://");
+                if (launcherClosed && handoff != null) OpenAsUser("scarlett-fork://");
                 throw;
             }
             finally

@@ -99,6 +99,15 @@ namespace Scarlett.Services
             return ForkRelease.Select(json.RootElement, Installed, Platform, SettingsStore.Data.ExperimentalUpdates, repair: true);
         }
 
+        private const string LastAttemptKey = "LastForkUpdateAttempt";
+
+        internal static bool CanAutoInstall(ForkRelease release)
+        {
+            var values = Windows.Storage.ApplicationData.Current.LocalSettings.Values;
+            return !values.TryGetValue(LastAttemptKey, out var attempt) ||
+                !string.Equals(attempt as string, release.Version.ToString(), StringComparison.Ordinal);
+        }
+
         internal static async Task PrepareInstallAsync(ForkRelease release, IProgress<int>? progress, Func<bool> canExit)
         {
             if (!await InstallGate.WaitAsync(0)) throw new InvalidOperationException("An update is already downloading.");
@@ -118,6 +127,8 @@ namespace Scarlett.Services
                 await Task.Run(() => InstallerTrust.VerifySignature(path, requireTrusted: false), timeout.Token);
                 if (!canExit()) throw new InvalidOperationException("Finish running or suspended games before updating.");
 
+                // A failed installer may reopen the current version. Leave retrying the same version to the user.
+                Windows.Storage.ApplicationData.Current.LocalSettings.Values[LastAttemptKey] = release.Version.ToString();
                 string handoff = Guid.NewGuid().ToString("N");
                 using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\Rage212.Scarlett.UpdateReady." + handoff);
                 using var process = Process.Start(new ProcessStartInfo(path,
