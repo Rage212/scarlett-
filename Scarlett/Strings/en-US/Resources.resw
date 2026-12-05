@@ -1225,6 +1225,66 @@
     <value>QUICK RESUME</value>
     <comment>ShellPage.ResumeTransition.cs</comment>
   </data>
+  <data name="ConsoleModeSignIn" xml:space="preserve">
+    <value>Console Mode – Sign-in</value>
+  </data>
+  <data name="ConsoleModeDetail" xml:space="preserve">
+    <value>Control wake sign-in and open the separate Windows automatic sign-in setup.</value>
+  </data>
+  <data name="ConsoleSkipLock" xml:space="preserve">
+    <value>Skip Lock Screen</value>
+  </data>
+  <data name="ConsoleSkipLockDetail" xml:space="preserve">
+    <value>Change wake sign-in for the current power plan on battery and when plugged in. Windows can still require sign-in.</value>
+  </data>
+  <data name="ConsoleWakeManaged" xml:space="preserve">
+    <value>Restore previous settings</value>
+  </data>
+  <data name="ConsoleWindowsSignIn" xml:space="preserve">
+    <value>Windows sign-in options</value>
+  </data>
+  <data name="ConsoleWindowsSignInDetail" xml:space="preserve">
+    <value>Use the Windows wake sign-in option if the power plan setting does not take effect.</value>
+  </data>
+  <data name="ConsoleWakeWarning" xml:space="preserve">
+    <value>Skipping wake sign-in can give anyone holding this device access to your open apps and data.</value>
+  </data>
+  <data name="ConsoleEnable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="ConsoleOpenWindows" xml:space="preserve">
+    <value>Open Windows Settings</value>
+  </data>
+  <data name="ConsoleStartupSignIn" xml:space="preserve">
+    <value>Automatic sign-in at startup</value>
+  </data>
+  <data name="ConsoleStartupDetail" xml:space="preserve">
+    <value>Use Microsoft Sysinternals Autologon to turn this on or off. Scarlett never receives your credentials.</value>
+  </data>
+  <data name="ConsoleStartupDisable" xml:space="preserve">
+    <value>In Microsoft Autologon, choose Disable to return to normal startup sign-in.</value>
+  </data>
+  <data name="ConsoleStartupWarning" xml:space="preserve">
+    <value>Anyone who starts this device could access your account. Local administrators can recover the password saved by Windows. To continue, open Microsoft Autologon and choose Enable.</value>
+  </data>
+  <data name="ConsoleOpenAutologon" xml:space="preserve">
+    <value>Open Microsoft Autologon</value>
+  </data>
+  <data name="ConsoleUnknown" xml:space="preserve">
+    <value>Unknown</value>
+  </data>
+  <data name="ConsoleWakeApplied" xml:space="preserve">
+    <value>Power plan updated. Test wake. If prompted, check Windows sign-in options.</value>
+  </data>
+  <data name="ConsoleWakeRestored" xml:space="preserve">
+    <value>Previous wake sign-in settings restored.</value>
+  </data>
+  <data name="ConsoleWakeRestoreFailed" xml:space="preserve">
+    <value>The original settings are saved. Select Skip Lock Screen to retry restoring them.</value>
+  </data>
+  <data name="ConsoleWakeUnavailable" xml:space="preserve">
+    <value>Windows did not accept the change. Check Windows sign-in options.</value>
+  </data>
   <data name="EnhancedSleep" xml:space="preserve">
     <value>Enhanced Sleep</value>
   </data>

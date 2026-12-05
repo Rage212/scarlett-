@@ -16,6 +16,7 @@
 
   <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
   <ItemGroup>
+    <Compile Include="../Scarlett/Services/WakeSignInPolicy.cs" Link="Services/WakeSignInPolicy.cs" />
     <Compile Include="../Scarlett/Services/EnhancedSleepCycle.cs" Link="Services/EnhancedSleepCycle.cs" />
     <Compile Include="../Scarlett/Models/SuspendedGame.cs" Link="Models/SuspendedGame.cs" />
     <Compile Include="../Scarlett/Services/ControllerMenuShortcut.cs" Link="Services/ControllerMenuShortcut.cs" />

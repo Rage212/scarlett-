@@ -1221,6 +1221,66 @@
     <value>快速恢复</value>
     <comment>ShellPage.ResumeTransition.cs</comment>
   </data>
+  <data name="ConsoleModeSignIn" xml:space="preserve">
+    <value>主机模式 – 登录</value>
+  </data>
+  <data name="ConsoleModeDetail" xml:space="preserve">
+    <value>控制唤醒登录并打开独立的 Windows 自动登录设置。</value>
+  </data>
+  <data name="ConsoleSkipLock" xml:space="preserve">
+    <value>跳过锁屏</value>
+  </data>
+  <data name="ConsoleSkipLockDetail" xml:space="preserve">
+    <value>更改当前电源计划在电池供电和接通电源时的唤醒登录设置。Windows 仍可能要求登录。</value>
+  </data>
+  <data name="ConsoleWakeManaged" xml:space="preserve">
+    <value>恢复原设置</value>
+  </data>
+  <data name="ConsoleWindowsSignIn" xml:space="preserve">
+    <value>Windows 登录选项</value>
+  </data>
+  <data name="ConsoleWindowsSignInDetail" xml:space="preserve">
+    <value>如果电源计划设置未生效，请使用 Windows 的唤醒登录选项。</value>
+  </data>
+  <data name="ConsoleWakeWarning" xml:space="preserve">
+    <value>跳过唤醒登录后，拿到设备的任何人都可能访问打开的应用和数据。</value>
+  </data>
+  <data name="ConsoleEnable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="ConsoleOpenWindows" xml:space="preserve">
+    <value>打开 Windows 设置</value>
+  </data>
+  <data name="ConsoleStartupSignIn" xml:space="preserve">
+    <value>启动时自动登录</value>
+  </data>
+  <data name="ConsoleStartupDetail" xml:space="preserve">
+    <value>使用 Microsoft Sysinternals Autologon 启用或关闭。Scarlett 不会接收你的凭据。</value>
+  </data>
+  <data name="ConsoleStartupDisable" xml:space="preserve">
+    <value>在 Microsoft Autologon 中选择 Disable，以恢复正常的启动登录。</value>
+  </data>
+  <data name="ConsoleStartupWarning" xml:space="preserve">
+    <value>任何启动此设备的人都可能访问你的帐户。本地管理员可恢复 Windows 保存的密码。若要继续，请打开 Microsoft Autologon 并选择 Enable。</value>
+  </data>
+  <data name="ConsoleOpenAutologon" xml:space="preserve">
+    <value>打开 Microsoft Autologon</value>
+  </data>
+  <data name="ConsoleUnknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+  <data name="ConsoleWakeApplied" xml:space="preserve">
+    <value>电源计划已更新。请测试唤醒。如果仍要求登录，请检查 Windows 登录选项。</value>
+  </data>
+  <data name="ConsoleWakeRestored" xml:space="preserve">
+    <value>已恢复原唤醒登录设置。</value>
+  </data>
+  <data name="ConsoleWakeRestoreFailed" xml:space="preserve">
+    <value>原设置已保存。选择跳过锁屏可重试恢复。</value>
+  </data>
+  <data name="ConsoleWakeUnavailable" xml:space="preserve">
+    <value>Windows 未接受更改。请检查 Windows 登录选项。</value>
+  </data>
   <data name="EnhancedSleep" xml:space="preserve">
     <value>增强睡眠</value>
   </data>

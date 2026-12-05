@@ -238,6 +238,8 @@ namespace Scarlett.Pages
                     new() { Label = L10n.Get("EnhancedSleep"), Glyph = "\uE708",
                         Detail = L10n.Get("EnhancedSleepDescription"), Value = () => OnOff(d.EnhancedSleep),
                         Adjust = _ => { d.EnhancedSleep = !d.EnhancedSleep; Save(); EnhancedSleepService.OnSettingChanged(); } },
+                    new() { Label = L10n.Get("ConsoleModeSignIn"), Glyph = "\uE72E",
+                        Detail = L10n.Get("ConsoleModeDetail"), Invoke = OpenConsoleMode },
                     new() { Label = L10n.Get("SuspendWhenSwitchingGames"), Glyph = "\uE769",
                         Detail = L10n.Get("SuspendWhenSwitchingGamesDescription"),
                         Value = () => OnOff(d.AutoSuspendOnSwitch), Adjust = _ => { d.AutoSuspendOnSwitch = !d.AutoSuspendOnSwitch; Save(); } },
