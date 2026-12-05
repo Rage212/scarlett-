@@ -99,6 +99,12 @@ jobs:
             "The packages use a temporary self-signed test certificate. Certificate thumbprint: $env:EXPERIMENTAL_SIGNER" |
               Set-Content -Encoding ascii (Join-Path $stage 'SIGNING.txt')
           }
+          $heading = "(?m)^## $([regex]::Escape($version)) \([^\r\n]*\)\r?$"
+          $changelog = Get-Content CHANGELOG.md -Raw
+          $section = [regex]::Split($changelog, $heading)
+          if ($section.Count -ne 2) { throw "No unique changelog section for $version." }
+          $notes = ([regex]::Split($section[1], '(?m)^## '))[0].Trim()
+          $notes | Set-Content -Encoding ascii (Join-Path $stage 'RELEASE-NOTES.md')
           $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
           "$hash  $([IO.Path]::GetFileName($installer))" | Set-Content -Encoding ascii (Join-Path $stage 'SHA256SUMS.txt')
 
@@ -147,6 +153,6 @@ jobs:
             throw 'The installer checksum does not match the build.'
           }
           gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --latest=false `
-            --title "Scarlett Fork $tag" --notes "Experimental Windows 11 x64 build with live colourways, JSON theme exchange and independent fork updates. Includes Enhanced Sleep and Console Mode. Hardware validation is pending." `
+            --title "Scarlett Fork $tag" --notes-file release-files/RELEASE-NOTES.md `
             $installer.FullName release-files/SHA256SUMS.txt release-files/enhanced-sleep-testing.md
           if ($LASTEXITCODE -ne 0) { throw 'Failed to publish the experimental release.' }

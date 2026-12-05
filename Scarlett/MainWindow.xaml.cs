@@ -40,7 +40,9 @@ namespace Scarlett
 
         public MainWindow()
         {
+            DebugLogger.Log("[Startup] loading main window XAML");
             InitializeComponent();
+            DebugLogger.Log("[Startup] main window XAML loaded");
 
             if (AppWindow.Presenter is OverlappedPresenter overlapped)
             {

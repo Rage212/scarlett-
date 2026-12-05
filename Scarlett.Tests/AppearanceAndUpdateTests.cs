@@ -1,5 +1,7 @@
 using System;
 using System.Text.Json;
+using System.Linq;
+using System.Xml.Linq;
 using Scarlett.Models;
 using Scarlett.Services;
 using Xunit;
@@ -8,6 +10,23 @@ namespace Scarlett.Tests;
 
 public sealed class AppearanceAndUpdateTests
 {
+    [Fact]
+    public void DefaultThemeBrushesExistInApplicationXamlBeforeStartup()
+    {
+        using var xaml = typeof(AppearanceAndUpdateTests).Assembly.GetManifestResourceStream("Scarlett.App.xaml");
+        Assert.NotNull(xaml);
+        var document = XDocument.Load(xaml!);
+        XNamespace presentation = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        XNamespace x = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var resources = document.Descendants(presentation + "SolidColorBrush")
+            .Where(brush => ((string?)brush.Attribute(x + "Key"))?.StartsWith("Appearance", StringComparison.Ordinal) == true)
+            .ToDictionary(brush => (string)brush.Attribute(x + "Key")!, brush => (string?)brush.Attribute("Color"));
+
+        Assert.Equal(AppearanceResources.Entries.Length, resources.Count);
+        foreach (var (key, _, original) in AppearanceResources.Entries)
+            Assert.Equal($"#{original:X8}", resources[key]);
+    }
+
     [Fact]
     public void PresetsMeetContrastAndRoundTrip()
     {

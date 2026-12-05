@@ -8,6 +8,27 @@
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="AppearanceBackgroundCC000000" Color="#CC000000"/>
+            <SolidColorBrush x:Key="AppearanceBackgroundE6000000" Color="#E6000000"/>
+            <SolidColorBrush x:Key="AppearanceBackgroundE6141716" Color="#E6141716"/>
+            <SolidColorBrush x:Key="AppearanceBackgroundFF0D0F0E" Color="#FF0D0F0E"/>
+            <SolidColorBrush x:Key="AppearanceCardFF2A2E31" Color="#FF2A2E31"/>
+            <SolidColorBrush x:Key="AppearanceFocusFFFFFFFF" Color="#FFFFFFFF"/>
+            <SolidColorBrush x:Key="AppearancePanelF2181B1A" Color="#F2181B1A"/>
+            <SolidColorBrush x:Key="AppearancePanelF5141917" Color="#F5141917"/>
+            <SolidColorBrush x:Key="AppearancePanelFF16181A" Color="#FF16181A"/>
+            <SolidColorBrush x:Key="AppearancePanelFF1A1B1E" Color="#FF1A1B1E"/>
+            <SolidColorBrush x:Key="AppearanceTextFF9AA39D" Color="#FF9AA39D"/>
+            <SolidColorBrush x:Key="AppearanceTextFFA9B7AE" Color="#FFA9B7AE"/>
+            <SolidColorBrush x:Key="AppearanceTextFFC3CCC6" Color="#FFC3CCC6"/>
+            <SolidColorBrush x:Key="AppearanceTextFFC9CFCB" Color="#FFC9CFCB"/>
+            <SolidColorBrush x:Key="AppearanceTextFFCCD3CE" Color="#FFCCD3CE"/>
+            <SolidColorBrush x:Key="AppearanceTextFFDCDCDC" Color="#FFDCDCDC"/>
+            <SolidColorBrush x:Key="AppearanceTextFFDEE5DF" Color="#FFDEE5DF"/>
+            <SolidColorBrush x:Key="AppearanceTextFFE4E4E4" Color="#FFE4E4E4"/>
+            <SolidColorBrush x:Key="AppearanceTextFFE6E6E6" Color="#FFE6E6E6"/>
+            <SolidColorBrush x:Key="AppearanceTextFFE7E7E7" Color="#FFE7E7E7"/>
+            <SolidColorBrush x:Key="AppearanceTextFFFFFFFF" Color="#FFFFFFFF"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -23,6 +23,7 @@ namespace Scarlett.Services
                 foreach (var item in ThemePalette.BuiltIns)
                     if (item.Id == id) { next = item.Palette; break; }
 
+            if (next == _palette) return;
             _palette = next;
             foreach (var pair in Brushes)
                 pair.Value.Color = Resolve(pair.Key.Role, pair.Key.Original, pair.Key.ButtonText);
@@ -63,10 +64,15 @@ namespace Scarlett.Services
             return result;
         }
 
-        internal static void RegisterResources(ResourceDictionary resources, IEnumerable<(string Key, ThemeRole Role, uint Original)> entries)
+        internal static void AttachResources(ResourceDictionary resources, IEnumerable<(string Key, ThemeRole Role, uint Original)> entries)
         {
             foreach (var (key, role, original) in entries)
-                resources[key] = Brush(role, original);
+            {
+                if (resources.TryGetValue(key, out var resource) && resource is SolidColorBrush brush)
+                    Brushes[(role, original, false)] = brush;
+                else
+                    DebugLogger.Log($"[Appearance] XAML brush missing: {key}");
+            }
         }
     }
 }

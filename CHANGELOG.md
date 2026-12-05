@@ -3,6 +3,11 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.1 (2026-12-06)
+
+- Declare default theme brushes in application XAML and apply saved colours after the main window loads.
+- Record WinUI bootstrap stages and startup exceptions in the launch trace.
+
 ## 0.2.0 (2026-12-05)
 
 - Add live colourways, custom palettes, and validated JSON theme import and export.

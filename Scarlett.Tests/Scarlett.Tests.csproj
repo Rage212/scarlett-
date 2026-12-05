@@ -14,6 +14,11 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="../Scarlett/App.xaml" LogicalName="Scarlett.App.xaml" />
+    <Compile Include="../Scarlett/Services/AppearanceResources.cs" Link="Services/AppearanceResources.cs" />
+  </ItemGroup>
+
   <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
   <ItemGroup>
     <Compile Include="../Scarlett/Models/ThemePalette.cs" Link="Models/ThemePalette.cs" />

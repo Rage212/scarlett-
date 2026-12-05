@@ -15,20 +15,23 @@ namespace Scarlett
         private static MainWindow? _window;
         private static DispatcherQueue? _ui;
         private readonly bool _openedFromLink;
+        private bool _startupFinished;
 
         /// <param name="openedFromLink">Opened through a scarlett-fork:// link: show Scarlett where it is instead of switching to Xbox mode.</param>
         public App(bool openedFromLink = false)
         {
             _openedFromLink = openedFromLink;
-            InitializeComponent();
-            Appearance.RegisterResources(Resources, AppearanceResources.Entries);
-            var appearance = SettingsStore.Data;
-            Appearance.Apply(appearance.Colourway, appearance.CustomThemeJson);
-
-            // Log crashes, and keep running when the error is recoverable.
-            UnhandledException += (_, e) => { DebugLogger.Log($"[CRASH] {e.Exception}"); e.Handled = true; };
+            UnhandledException += (_, e) =>
+            {
+                DebugLogger.Log($"[CRASH/WinUI] 0x{e.Exception.HResult:X8} {e.Exception}");
+                e.Handled = _startupFinished;
+            };
             AppDomain.CurrentDomain.UnhandledException += (_, e) => DebugLogger.Log($"[CRASH/domain] {e.ExceptionObject}");
             TaskScheduler.UnobservedTaskException += (_, e) => { DebugLogger.Log($"[CRASH/task] {e.Exception}"); e.SetObserved(); };
+
+            DebugLogger.Log("[Startup] loading application XAML");
+            InitializeComponent();
+            DebugLogger.Log("[Startup] application XAML loaded");
         }
 
         /// <summary>The launcher window's handle (for keeping it on top while a game starts).</summary>
@@ -42,6 +45,22 @@ namespace Scarlett
 
         protected override async void OnLaunched(LaunchActivatedEventArgs args)
         {
+            try
+            {
+                await LaunchAsync();
+                _startupFinished = true;
+                DebugLogger.Log("[Startup] launch completed");
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Startup] launch failed: 0x{ex.HResult:X8} {ex}");
+                throw;
+            }
+        }
+
+        private async Task LaunchAsync()
+        {
+            DebugLogger.Log("[Startup] starting launcher");
             PowerService.RestoreDesktopPreviewPlan();
             XboxMode.Watch();
             bool inXboxMode = XboxMode.IsOn;
@@ -100,11 +119,26 @@ namespace Scarlett
             catch (Exception ex) { DebugLogger.Log($"[App] setup signal failed: {ex.Message}"); }
         }
 
-        private static MainWindow CreateWindow()
+        private MainWindow CreateWindow()
         {
             ElementSoundPlayer.State = SettingsStore.Data.Sounds ? ElementSoundPlayerState.On : ElementSoundPlayerState.Off;
+            DebugLogger.Log("[Startup] creating main window");
             _window = new MainWindow();
             _ui = _window.DispatcherQueue;
+            DebugLogger.Log("[Startup] main window created");
+
+            try
+            {
+                Appearance.AttachResources(Resources, AppearanceResources.Entries);
+                var appearance = SettingsStore.Data;
+                Appearance.Apply(appearance.Colourway, appearance.CustomThemeJson);
+                DebugLogger.Log("[Startup] appearance initialized");
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Appearance] saved theme initialization failed: 0x{ex.HResult:X8} {ex}");
+            }
+
             _window.Activate();
             return _window;
         }
