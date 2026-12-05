@@ -3,6 +3,11 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.2 (2026-12-06)
+
+- Add Update Now, download progress, and a signed in-place installer that reopens Scarlett automatically.
+- Keep Scarlett open until the verified installer is ready to deploy the new package.
+
 ## 0.2.1 (2026-12-06)
 
 - Declare default theme brushes in application XAML and apply saved colours after the main window loads.

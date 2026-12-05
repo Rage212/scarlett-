@@ -1,4 +1,5 @@
 using System;
+using Scarlett.Updates;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -128,32 +129,123 @@ namespace ScarlettSetup
 
         // ── Install ─────────────────────────────────────────────────────────────
 
-        public async Task RunAsync()
+        public async Task RunAsync(bool update = false, int launcherPid = 0, string handoff = null)
         {
             Log($"==== Scarlett setup {DateTime.Now:yyyy-MM-dd HH:mm:ss}, Windows {WindowsVersionText}");
+            bool launcherClosed = false;
             try
             {
                 await Task.Run(() =>
                 {
-                    Unpack();
-                    // One Windows approval covers both admin jobs: trusting the certificate, and Developer Mode while
-                    // Scarlett itself installs (released again right after that step, or if setup stops).
-                    using (StartElevatedHelper())
+                    using (var setup = new Mutex(false, @"Local\ScarlettFork.Setup"))
                     {
-                        InstallFrameworks();
-                        WasUpdate = InstalledVersion("Rage212.Scarlett") != null;
-                        InstallPackage(App, "Scarlett_*.msix");
+                        bool acquired;
+                        try { acquired = setup.WaitOne(0); }
+                        catch (AbandonedMutexException) { acquired = true; }
+                        if (!acquired) throw new SetupException("Scarlett Setup is already running.");
+                        try
+                        {
+                            string exe = Assembly.GetExecutingAssembly().Location;
+                            using (var certificate = ReadEmbeddedCertificate())
+                                InstallerTrust.Verify(exe, certificate, requireTrusted: false);
+                            Unpack();
+                            var app = FindPackage(App, "Scarlett_*.msix");
+                            var widget = FindPackage(Widget, "ScarlettWidget_*.msix");
+                            var appIdentity = ReadIdentity(app);
+                            var widgetIdentity = ReadIdentity(widget);
+                            if (appIdentity.Version != widgetIdentity.Version ||
+                                appIdentity.Architecture != widgetIdentity.Architecture)
+                                throw new SetupException("The launcher and widget packages do not match.");
+
+                            var previous = InstalledVersion("Rage212.Scarlett");
+                            WasUpdate = previous != null;
+                            if (update && !WasUpdate) throw new SetupException("There is no Scarlett Fork installation to update.");
+                            if (previous != null && previous > appIdentity.Version)
+                                throw new SetupException($"A newer Scarlett Fork version ({previous}) is already installed.");
+
+                            using (StartElevatedHelper())
+                            {
+                                using (var certificate = ReadEmbeddedCertificate())
+                                {
+                                    InstallerTrust.Verify(exe, certificate, requireTrusted: false);
+                                    if (!IsCertificateTrusted(certificate))
+                                        throw new SetupException("The package signing certificate is not in Windows Trusted People.");
+                                }
+                                InstallFrameworks();
+                                if (update)
+                                {
+                                    InstallPackage(Widget, widget);
+                                    Begin(App, "Closing Scarlett safely…");
+                                    CloseLauncher(launcherPid, handoff);
+                                    launcherClosed = true;
+                                }
+                                InstallPackage(App, app);
+                            }
+                            if (!update) InstallPackage(Widget, widget);
+                            Progress = 1;
+                            Changed?.Invoke();
+                        }
+                        finally { setup.ReleaseMutex(); }
                     }
-                    InstallPackage(Widget, "ScarlettWidget_*.msix");
-                    Progress = 1;
-                    Changed?.Invoke();
                 });
+            }
+            catch
+            {
+                // MSIX keeps the registered application when deployment fails. Offer normal use again.
+                if (launcherClosed) OpenAsUser("scarlett-fork://");
+                throw;
             }
             finally
             {
                 try { if (_work != null) Directory.Delete(_work, true); } catch { }
             }
         }
+
+        private static void CloseLauncher(int launcherPid, string handoff)
+        {
+            if (handoff != null)
+            {
+                using (var ready = EventWaitHandle.OpenExisting(@"Local\Rage212.Scarlett.UpdateReady." + handoff))
+                using (var launcher = Process.GetProcessById(launcherPid))
+                {
+                    if (!IsForkProcess(launcher))
+                        throw new SetupException("The requesting process is not Scarlett Fork.");
+                    ready.Set();
+                    if (!launcher.WaitForExit(20000))
+                        throw new SetupException("Scarlett stayed open. Finish any running or suspended games and retry from Scarlett.");
+                }
+                return;
+            }
+
+            // Older updaters have no handoff event. Close only this package family through its normal window path.
+            foreach (var process in Process.GetProcessesByName("Scarlett"))
+            {
+                using (process)
+                {
+                    if (!IsForkProcess(process)) continue;
+                    if ((!process.CloseMainWindow() && !process.HasExited) || !process.WaitForExit(20000))
+                        throw new SetupException("Scarlett could not be closed safely. Close it and retry.");
+                }
+            }
+        }
+
+        private static bool IsForkProcess(Process process)
+        {
+            try
+            {
+                int length = 256;
+                var family = new StringBuilder(length);
+                return GetPackageFamilyName(process.Handle, ref length, family) == 0 &&
+                    string.Equals(family.ToString(), FamilyName, StringComparison.OrdinalIgnoreCase);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException || ex is System.ComponentModel.Win32Exception)
+            {
+                return false;
+            }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int GetPackageFamilyName(IntPtr process, ref int length, StringBuilder family);
 
         private void Unpack()
         {
@@ -359,6 +451,7 @@ namespace ScarlettSetup
             using (var cert = ReadEmbeddedCertificate())
             using (var store = new X509Store(StoreName.TrustedPeople, StoreLocation.LocalMachine))
             {
+                InstallerTrust.Verify(Assembly.GetExecutingAssembly().Location, cert, requireTrusted: false);
                 store.Open(OpenFlags.ReadWrite);
                 store.Add(cert);
                 Log($"certificate {cert.Subject} {cert.Thumbprint}: added");
@@ -389,14 +482,20 @@ namespace ScarlettSetup
             Finish(Frameworks, installed == 0 ? "Already installed" : $"Installed {installed}");
         }
 
-        private void InstallPackage(Step step, string pattern)
+        private string FindPackage(Step step, string pattern)
         {
-            string file = Directory.GetFiles(_work, pattern).FirstOrDefault();
-            if (file == null) throw new SetupException($"The installer is missing {pattern}. Download it again.");
-            var id = ReadIdentity(file);
+            var files = Directory.GetFiles(_work, pattern);
+            if (files.Length != 1) throw new SetupException($"The installer must contain exactly one {step.Title} package.");
+            var id = ReadIdentity(files[0]);
             string expectedName = step == App ? "Rage212.Scarlett" : "Rage212.ScarlettWidget";
             if (id.Name != expectedName || id.Publisher != "CN=Rage212 Scarlett")
                 throw new SetupException($"The installer contains an unexpected {step.Title} package identity.");
+            return files[0];
+        }
+
+        private void InstallPackage(Step step, string file)
+        {
+            var id = ReadIdentity(file);
             Version before = InstalledVersion(id.Name);
             if (before != null && IsDeveloperBuild(id.Name))
                 throw new SetupException($"A developer build of {step.Title} is installed. Remove it first (Settings › Apps), then run setup again.");
@@ -541,13 +640,13 @@ namespace ScarlettSetup
         /// Opens Scarlett and waits until it shows a window (or the timeout passes). Setup is in the foreground, so it can
         /// hand Scarlett the right to take the foreground; without that, Windows (and Xbox mode) may keep it behind.
         /// </summary>
-        public static async Task<bool> LaunchScarlettAndWaitAsync(TimeSpan timeout)
+        public static async Task<bool> LaunchScarlettAndWaitAsync(TimeSpan timeout, bool fromUpdate = false)
         {
             using (var shown = new EventWaitHandle(false, EventResetMode.ManualReset, ShownEventName))
             {
                 shown.Reset();
                 AllowSetForegroundWindow(AnyProcess);
-                OpenAsUser($"shell:AppsFolder\\{FamilyName}!App");
+                OpenAsUser(fromUpdate ? "scarlett-fork://" : $"shell:AppsFolder\\{FamilyName}!App");
                 Log("waiting for Scarlett's window");
 
                 var started = Stopwatch.StartNew();
@@ -555,7 +654,7 @@ namespace ScarlettSetup
                 {
                     if (shown.WaitOne(0)) { Log($"Scarlett signalled after {started.ElapsedMilliseconds} ms"); return true; }
                     // Older builds don't set the event: a visible Scarlett window counts too, after a short grace period.
-                    if (started.Elapsed > TimeSpan.FromSeconds(3) && ScarlettWindowVisible()) { Log($"Scarlett window seen after {started.ElapsedMilliseconds} ms"); return true; }
+                    if (!fromUpdate && started.Elapsed > TimeSpan.FromSeconds(3) && ScarlettWindowVisible()) { Log($"Scarlett window seen after {started.ElapsedMilliseconds} ms"); return true; }
                     AllowSetForegroundWindow(AnyProcess);
                     await Task.Delay(200);
                 }
@@ -570,7 +669,7 @@ namespace ScarlettSetup
             {
                 using (p)
                 {
-                    try { if (p.MainWindowHandle != IntPtr.Zero && IsWindowVisible(p.MainWindowHandle)) return true; }
+                    try { if (IsForkProcess(p) && p.MainWindowHandle != IntPtr.Zero && IsWindowVisible(p.MainWindowHandle)) return true; }
                     catch { }
                 }
             }

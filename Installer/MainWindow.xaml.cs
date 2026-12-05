@@ -19,11 +19,17 @@ namespace ScarlettSetup
         private int _page;
         private bool _running;
         private bool _homeIsScarlett;
+        private readonly bool _update;
+        private readonly int _launcherPid;
+        private readonly string _handoff;
 
         public MainWindow() : this(false) { }
 
-        public MainWindow(bool update)
+        public MainWindow(bool update, int launcherPid = 0, string handoff = null)
         {
+            _update = update;
+            _launcherPid = launcherPid;
+            _handoff = handoff;
             InitializeComponent();
             VersionText.Text = $"Version {_version}\nFree and open source (MIT)";
             SourceInitialized += (s, e) => UseDarkTitleBar();
@@ -37,8 +43,8 @@ namespace ScarlettSetup
                     return;
                 }
 
-                OnStart(s, e);
-                if (CheckNext.IsEnabled) OnInstall(s, e);
+                if (Setup.WindowsSupported) OnInstall(s, e);
+                else OnStart(s, e);
             };
         }
 
@@ -125,7 +131,7 @@ namespace ScarlettSetup
             _running = true;
             _setup = new Setup();
             _setup.Changed += () => Dispatcher.BeginInvoke(new Action(RenderInstall));
-            InstallTitle.Text = "Installing Scarlett";
+            InstallTitle.Text = _update ? "Updating Scarlett" : "Installing Scarlett";
             ErrorText.Visibility = Visibility.Collapsed;
             InstallButtons.Visibility = Visibility.Collapsed;
             ShowPage(2);
@@ -133,9 +139,24 @@ namespace ScarlettSetup
 
             try
             {
-                await _setup.RunAsync();
+                await _setup.RunAsync(_update, _launcherPid, _handoff);
                 _running = false;
-                ShowReady();
+                if (_update)
+                {
+                    ShowPage(2);
+                    InstallTitle.Text = "Opening updated Scarlett";
+                    if (await Setup.LaunchScarlettAndWaitAsync(TimeSpan.FromSeconds(45), fromUpdate: true))
+                    {
+                        Close();
+                        return;
+                    }
+                    ShowReady();
+                    ReadyTitle.Text = "Update installed · launch not confirmed";
+                    ReadyBody.Text = "Open Scarlett from Start or retry opening it here. Check the setup and launcher logs if it still does not open.";
+                    ReadyPrimary.Content = "Open Scarlett";
+                    ReadySecondary.Visibility = Visibility.Collapsed;
+                }
+                else ShowReady();
             }
             catch (Exception ex)
             {
@@ -150,7 +171,9 @@ namespace ScarlettSetup
                 ErrorText.Visibility = Visibility.Visible;
                 InstallButtons.Visibility = Visibility.Visible;
                 RenderInstall();
-                RetryButton.Focus();
+                RetryButton.Visibility = _handoff == null ? Visibility.Visible : Visibility.Collapsed;
+                if (_handoff != null) ErrorText.Text += "\n\nClose Setup and retry from Scarlett.";
+                else RetryButton.Focus();
             }
         }
 
@@ -223,7 +246,7 @@ namespace ScarlettSetup
             OpeningText.Text = "Opening Scarlett…";
             OpeningRow.Visibility = Visibility.Visible;
 
-            bool shown = await Setup.LaunchScarlettAndWaitAsync(TimeSpan.FromSeconds(45));
+            bool shown = await Setup.LaunchScarlettAndWaitAsync(TimeSpan.FromSeconds(45), fromUpdate: _update);
             if (shown)
             {
                 // Scarlett has the foreground now; leave quietly without taking it back.

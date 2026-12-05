@@ -116,9 +116,9 @@ namespace Scarlett.Pages
             ApplyVisibleTabs();
 
             ApplyProfileName();
-            // Look for new versions while Scarlett stays open (GitHub is asked at most every 6 hours).
+            // Look for new versions while Scarlett stays open (GitHub is asked at most every 15 minutes).
             _updateTimer = DispatcherQueue.CreateTimer();
-            _updateTimer.Interval = TimeSpan.FromHours(1);
+            _updateTimer.Interval = TimeSpan.FromMinutes(5);
             _updateTimer.Tick += (_, _) => _ = AnnounceUpdateAsync();
             _updateTimer.Start();
 
@@ -200,7 +200,7 @@ namespace Scarlett.Pages
             UpdateDot.Visibility = SettingsStore.Data.UpdateNotify && UpdateCheck.Status == UpdateCheck.State.Available ? Visibility.Visible : Visibility.Collapsed;
 
         /// <summary>
-        /// Checks for a new version (GitHub is asked at most every 6 hours). Automatic updates install it when it's a
+        /// Checks for a new version (GitHub is asked at most every 15 minutes). Automatic updates install it when it's a
         /// good moment; otherwise each new version is mentioned once, and the dot on Settings stays until it's installed.
         /// </summary>
         private async Task AnnounceUpdateAsync()
@@ -231,31 +231,27 @@ namespace Scarlett.Pages
         private async void CheckForUpdate()
         {
             if (_updating) return;
-            var settings = ActiveSettings;
-            if (UpdateCheck.AvailableRelease is not { } release)
+            _updating = true;
+            ShowToast("Checking for updates…", spinner: true, ms: 15000);
+            try
             {
-                _updating = true;
-                ShowToast(L10n.Get("CheckingForUpdates"), spinner: true, ms: 15000);
                 var result = await UpdateCheck.CheckAsync(force: true);
-                _updating = false;
-                settings?.Refresh();
-                if (UpdateCheck.AvailableRelease is not { } found)
-                {
-                    ShowToast(result switch
-                    {
-                        UpdateCheck.State.UpToDate => "Scarlett is up to date",
-                        UpdateCheck.State.MissingInstaller => "GitHub has no verified installer for this device yet",
-                        _ => "Couldn't check GitHub for updates",
-                    });
-                    return;
-                }
-                release = found;
-                ShowToast(L10n.Format("Scarlett0IsAvailable", release.Version));
+                ShowToast(UpdateCheck.AvailableRelease is { } release
+                    ? $"Scarlett {release.Version} is available · select Update Now"
+                    : result == UpdateCheck.State.UpToDate ? "Scarlett is up to date" : "Couldn't check GitHub for updates");
             }
+            finally
+            {
+                _updating = false;
+                UpdateUpdateDot();
+                ActiveSettings?.Refresh();
+            }
+        }
 
-            if (settings != null && settings == ActiveSettings)
-                Confirm(PanelSide.Full, L10n.Format("InstallScarlett0ScarlettWillClose", release.Version),
-                    L10n.Get("DownloadAndInstall"), () => InstallUpdate(release));
+        private void UpdateNow()
+        {
+            if (UpdateCheck.AvailableRelease is { } release) InstallUpdate(release);
+            else CheckForUpdate();
         }
 
         private void ShowForkReleaseNotes()
@@ -268,25 +264,34 @@ namespace Scarlett.Pages
 
             var panel = new PadPanel(PanelSide.Full, "Release notes", $"Scarlett {release.Version}", settingsRows: true);
             var notes = release.Notes.Length == 0 ? "No release notes were supplied." : release.Notes;
+            var action = new PadRow { Label = "Update Now", Glyph = "\uE895", Invoke = UpdateNow };
             panel.List.SetRows(notes.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .Select(line => new PadRow { Label = line, PreviewDetail = line }).ToArray());
+                .Select(line => new PadRow { Label = line, PreviewDetail = line }).Prepend(action));
             PushSettingsPage(panel, $"Scarlett {release.Version}");
         }
 
         private async void InstallUpdate(ForkRelease release)
         {
             if (_updating) return;
+            bool CanExit() => !QuickResume.HasSuspendedGames && PowerService.ForegroundGame == null;
+            if (!CanExit())
+            {
+                ShowToast("Close running and suspended games before updating Scarlett.");
+                return;
+            }
+
             _updating = true;
-            ShowToast(L10n.Format("DownloadingScarlett0", release.Version), spinner: true, ms: 900000);
+            ShowToast($"Downloading Scarlett {release.Version}…", spinner: true, ms: 900000);
             try
             {
-                await UpdateCheck.InstallAsync(release);
-                ShowToast(L10n.Get("ScarlettSetupIsOpenFinishTheUpdateThere"), ms: 6000);
+                var progress = new Progress<int>(percent => ShowToast(percent < 100
+                    ? $"Downloading Scarlett {release.Version} · {percent}%" : "Verifying installer…", spinner: true, ms: 900000));
+                await UpdateCheck.PrepareInstallAsync(release, progress, CanExit);
             }
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Update] setup failed: {ex}");
-                ShowToast(L10n.Get("CouldnStartUpdateSelectUpdatesTry"), ms: 6000);
+                ShowToast($"Update stopped · {ex.Message}", ms: 8000);
             }
             finally { _updating = false; }
         }

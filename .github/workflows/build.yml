@@ -126,8 +126,29 @@ jobs:
         run: |
           "[Download Scarlett Fork Experimental for Windows 11 x64]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY
 
-  publish-experimental:
+  smoke-experimental:
     needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
+    runs-on: windows-2025
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: Scarlett Fork Experimental - Windows 11 x64
+          path: release-files
+      - name: Verify installer startup and exercise MSIX upgrade
+        shell: powershell
+        run: |
+          $installer = Get-ChildItem release-files -Filter 'ScarlettForkSetup-*-x64.exe'
+          if (@($installer).Count -ne 1) { throw 'Expected one installer.' }
+          & .\scripts\test-update.ps1 -Installer $installer.FullName
+
+  publish-experimental:
+    needs: smoke-experimental
     if: github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
     runs-on: windows-2022
     permissions:

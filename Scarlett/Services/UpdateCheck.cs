@@ -1,10 +1,10 @@
 using System;
+using Scarlett.Updates;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,7 +19,7 @@ namespace Scarlett.Services
         private const string Repository = ForkRelease.Repository;
         public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
 
-        private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+        private static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);
         private static readonly HttpClient Http = CreateClient();
         private static readonly SemaphoreSlim OneAtATime = new(1, 1);
         private static readonly SemaphoreSlim InstallGate = new(1, 1);
@@ -99,51 +99,46 @@ namespace Scarlett.Services
             return ForkRelease.Select(json.RootElement, Installed, Platform, SettingsStore.Data.ExperimentalUpdates, repair: true);
         }
 
-        internal static async Task InstallAsync(ForkRelease release)
+        internal static async Task PrepareInstallAsync(ForkRelease release, IProgress<int>? progress, Func<bool> canExit)
         {
             if (!await InstallGate.WaitAsync(0)) throw new InvalidOperationException("An update is already downloading.");
-            string path = Path.Combine(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path,
-                $"{Guid.NewGuid():N}-{Path.GetFileName(release.InstallerUrl.LocalPath)}");
+            string? path = null;
+            bool handedOff = false;
             using var timeout = new CancellationTokenSource(TimeSpan.FromMinutes(15));
             try
             {
+                path = Path.Combine(Windows.Storage.ApplicationData.Current.TemporaryFolder.Path,
+                    $"{Guid.NewGuid():N}-{Path.GetFileName(release.InstallerUrl.LocalPath)}");
                 using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, useAsync: true))
-                    await DownloadAsync(Http, release, file, timeout.Token);
+                    await UpdatePayload.DownloadAsync(Http, release, file, timeout.Token, progress);
 
-                // Keep the verified file open for reading until Windows starts setup.
                 using var installer = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 81920, useAsync: true);
-                await VerifyAsync(release, installer, timeout.Token);
-                using var process = Process.Start(new ProcessStartInfo(path, "--update") { UseShellExecute = true })
+                await UpdatePayload.VerifyAsync(release, installer, timeout.Token);
+                // The signed setup will require full Windows trust again before package deployment.
+                await Task.Run(() => InstallerTrust.VerifySignature(path, requireTrusted: false), timeout.Token);
+                if (!canExit()) throw new InvalidOperationException("Finish running or suspended games before updating.");
+
+                string handoff = Guid.NewGuid().ToString("N");
+                using var ready = new EventWaitHandle(false, EventResetMode.ManualReset, @"Local\Rage212.Scarlett.UpdateReady." + handoff);
+                using var process = Process.Start(new ProcessStartInfo(path,
+                    $"--update {Environment.ProcessId} {handoff}") { UseShellExecute = true })
                     ?? throw new InvalidOperationException("Windows did not start Scarlett Setup.");
-            }
-            catch
-            {
-                try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-                throw;
-            }
-            finally { InstallGate.Release(); }
-        }
+                handedOff = true;
+                while (!process.HasExited && !ready.WaitOne(0))
+                    await Task.Delay(200, timeout.Token);
 
-        internal static async Task DownloadAsync(HttpClient client, ForkRelease release, Stream file, CancellationToken token)
-        {
-            using var response = await client.GetAsync(release.InstallerUrl, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
-            response.EnsureSuccessStatusCode();
-            using var download = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
-            var buffer = new byte[81920];
-            long total = 0;
-            int count;
-            while ((count = await download.ReadAsync(buffer, token).ConfigureAwait(false)) > 0)
-            {
-                total += count;
-                if (total > release.Size) throw new InvalidDataException("Scarlett Setup is larger than expected.");
-                await file.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
+                if (!ready.WaitOne(0))
+                    throw new InvalidOperationException("Setup stopped before it was ready to update. See ScarlettSetup.log.");
+                if (!canExit()) throw new InvalidOperationException("Scarlett stayed open because gameplay resumed.");
+                DebugLogger.Log($"[Update] verified setup ready for {release.Version}; closing Scarlett");
+                App.ExitApp();
             }
-        }
-
-        internal static async Task VerifyAsync(ForkRelease release, Stream file, CancellationToken token)
-        {
-            if (file.Length != release.Size || !(await SHA256.HashDataAsync(file, token)).AsSpan().SequenceEqual(release.Sha256))
-                throw new InvalidDataException("The Scarlett Setup download could not be verified.");
+            finally
+            {
+                if (!handedOff && path != null)
+                    try { File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+                InstallGate.Release();
+            }
         }
 
         private static HttpClient CreateClient()

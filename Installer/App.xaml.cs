@@ -16,9 +16,22 @@ namespace ScarlettSetup
                 Shutdown(Setup.RunElevatedHelper(e.Args));
                 return;
             }
-            var mode = e.Args.Length == 1 ? e.Args[0] : null;
+            bool update = e.Args.Length == 1 && e.Args[0] == "--update";
+            int launcherPid = 0;
+            string handoff = null;
+            if (e.Args.Length == 3 && e.Args[0] == "--update")
+            {
+                if (!int.TryParse(e.Args[1], out launcherPid) || launcherPid <= 0 ||
+                    !Guid.TryParseExact(e.Args[2], "N", out _))
+                {
+                    Shutdown(2);
+                    return;
+                }
+                handoff = e.Args[2];
+                update = true;
+            }
 
-            MainWindow = new MainWindow(mode == "--update");
+            MainWindow = new MainWindow(update, launcherPid, handoff);
             MainWindow.Show();
         }
 

@@ -41,6 +41,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Include="../Installer/InstallerTrust.cs" Link="Services/InstallerTrust.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <None Update="CustomCapability.SCCD" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

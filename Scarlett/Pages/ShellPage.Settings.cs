@@ -382,6 +382,7 @@ namespace Scarlett.Pages
                         Detail = "Stable uses regular fork releases. Experimental also includes prereleases.",
                         Value = () => d.ExperimentalUpdates ? "Experimental" : "Stable",
                         Adjust = dir => { d.ExperimentalUpdates = !d.ExperimentalUpdates; Save(); _ = AnnounceUpdateAsync(); } },
+                    new() { Label = "Update Now", Glyph = "\uE896", Invoke = UpdateNow },
                     new() { Label = "Release notes", Glyph = "\uE8A5", Invoke = ShowForkReleaseNotes },
                     new() { Label = "Repair Scarlett", Glyph = "\uE90F", Invoke = RepairScarlett },
                     new() { Label = L10n.Get("UpdateMessages"), Glyph = "\uEA8F",

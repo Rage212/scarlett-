@@ -77,6 +77,15 @@ jobs:
             Write-Host "Signing certificate $($cert.Thumbprint), valid until $($cert.NotAfter.ToString('yyyy-MM-dd'))"
           } finally { Remove-Item $path -Force }
 
+      - name: Validate translations and run unit tests
+        if: env.HAS_SIGNING == 'true'
+        shell: pwsh
+        run: |
+          python scripts/check-translations.py
+          if ($LASTEXITCODE -ne 0) { throw 'Translation validation failed.' }
+          dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
+          if ($LASTEXITCODE -ne 0) { throw 'Unit tests failed.' }
+
       - name: Build the installer
         if: env.HAS_SIGNING == 'true'
         shell: powershell
