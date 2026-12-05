@@ -316,6 +316,15 @@ namespace Scarlett.Pages
             return t;
         }
 
+        private (Game? Game, bool Paused) CloseMenuForSleep()
+        {
+            if (!_menuOpen) return (null, false);
+            var game = _menuGame;
+            bool paused = _menuPaused;
+            HideGameMenu();
+            return (game, paused);
+        }
+
         private void HideGameMenu()
         {
             ClipRecorder.MenuOver = false;
@@ -1661,8 +1670,11 @@ namespace Scarlett.Pages
                 });
                 AddCard("Power", body =>
                 {
-                    Row(body, "Sleep", _ => "", () => { HideGameMenu(); CommandCenterBridge.Run(new JsonObject { ["t"] = "action", ["name"] = "sleep" }); }, null,
-                        "The game stays paused while the PC sleeps");
+                    Row(body, "Sleep", _ => "", () =>
+                    {
+                        var (game, paused) = CloseMenuForSleep();
+                        EnhancedSleepService.RequestSleep(game, paused);
+                    }, null, SettingsStore.Data.EnhancedSleep ? L10n.Get("EnhancedSleepDescription") : null);
                     Row(body, "Task Manager", _ => "", () => { HideGameMenu(); CommandCenterBridge.Run(new JsonObject { ["t"] = "action", ["name"] = "taskmgr" }); }, null);
                 });
             }

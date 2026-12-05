@@ -94,22 +94,46 @@ namespace Scarlett.Services
         {
             try
             {
+                bool timerRunning = true;
                 _proc = (h, msg, w, l) =>
                 {
-                    if (msg == WM_TIMER || msg == WM_APP_REDRAW) { Tick(); return IntPtr.Zero; }
+                    if (msg == WM_TIMER || msg == WM_APP_REDRAW)
+                    {
+                        bool quiet = EnhancedSleepService.Quiet;
+                        if (timerRunning == quiet)
+                        {
+                            if (quiet) KillTimer(h, (IntPtr)1);
+                            else SetTimer(h, (IntPtr)1, 1000, IntPtr.Zero);
+                            timerRunning = !quiet;
+                        }
+                        Tick();
+                        return IntPtr.Zero;
+                    }
                     if (msg == 0x0219 /*WM_DEVICECHANGE*/ && w == (IntPtr)0x0007 /*DBT_DEVNODES_CHANGED*/) { QuickResume.OnDevicesChanged(); return (IntPtr)1; }
                     if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w == (IntPtr)0x0012 /*PBT_APMRESUMEAUTOMATIC*/)
                     {
                         QuickResume.OnSystemWake();
+                        EnhancedSleepService.OnPowerBroadcast(waking: true);
                         return (IntPtr)1;
+                    }
+                    if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w == (IntPtr)0x0004 /*PBT_APMSUSPEND*/)
+                    {
+                        EnhancedSleepService.OnPowerBroadcast(waking: false);
+                        return (IntPtr)1;
+                    }
+                    if (msg == 0x02B1 /*WM_WTSSESSION_CHANGE*/ && (w == (IntPtr)7 || w == (IntPtr)8))
+                    {
+                        EnhancedSleepService.OnSessionLock(w == (IntPtr)7);
+                        return IntPtr.Zero;
                     }
                     if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w == (IntPtr)0x8013 /*PBT_POWERSETTINGCHANGE*/ && l != IntPtr.Zero)
                     {
                         var setting = Marshal.PtrToStructure<POWERBROADCAST_SETTING>(l);
-                        if (setting.PowerSetting == ConsoleDisplayState && setting.Data != 2 /*dimmed*/)
+                        if (setting.PowerSetting == ConsoleDisplayState && setting.DataLength >= sizeof(uint) && setting.Data <= 1)
                         {
                             DebugLogger.Log($"[Power] screen {(setting.Data == 1 ? "on" : "off")}");
                             QuickResume.OnDisplay(setting.Data == 1);
+                            EnhancedSleepService.OnDisplay(setting.Data == 1, setting.Data == 0 ? GameSession.ForegroundProcessId : 0);
                         }
                         return (IntPtr)1;
                     }
@@ -129,7 +153,10 @@ namespace Scarlett.Services
                 if (_hwnd == IntPtr.Zero) { DebugLogger.Log("[Overlay] window creation failed: " + Marshal.GetLastWin32Error()); return; }
                 SetTimer(_hwnd, (IntPtr)1, 1000, IntPtr.Zero);
                 var guid = ConsoleDisplayState;
-                RegisterPowerSettingNotification(_hwnd, ref guid, 0 /*DEVICE_NOTIFY_WINDOW_HANDLE*/);
+                if (RegisterPowerSettingNotification(_hwnd, ref guid, 0 /*DEVICE_NOTIFY_WINDOW_HANDLE*/) == IntPtr.Zero)
+                    DebugLogger.Log($"[Power] display notification registration failed (Win32 {Marshal.GetLastWin32Error()})");
+                if (!WTSRegisterSessionNotification(_hwnd, 0 /*NOTIFY_FOR_THIS_SESSION*/))
+                    DebugLogger.Log($"[Power] session notification registration failed (Win32 {Marshal.GetLastWin32Error()})");
                 DebugLogger.Log("[Overlay] ready");
                 while (GetMessage(out var m, IntPtr.Zero, 0, 0) > 0)
                 {
@@ -148,7 +175,7 @@ namespace Scarlett.Services
             try
             {
                 var d = SettingsStore.Data;
-                bool on = d.OverlayStyle is "minimal" or "row" or "compact" or "full";
+                bool on = !EnhancedSleepService.Quiet && (d.OverlayStyle is "minimal" or "row" or "compact" or "full");
                 FpsService.Ensure(on && ItemsFor(d.OverlayStyle).Contains("fps"));
                 bool want = on && !_hiddenForMenu && !ScarlettInFront();
                 if (!want)
@@ -417,7 +444,8 @@ namespace Scarlett.Services
 
         private static readonly Guid ConsoleDisplayState = new("6FE69556-704A-47A0-8F24-C28D936FDA47");
         [StructLayout(LayoutKind.Sequential)] private struct POWERBROADCAST_SETTING { public Guid PowerSetting; public uint DataLength; public uint Data; }
-        [DllImport("user32.dll")] private static extern IntPtr RegisterPowerSettingNotification(IntPtr h, ref Guid setting, uint flags);
+        [DllImport("wtsapi32.dll", SetLastError = true)] private static extern bool WTSRegisterSessionNotification(IntPtr h, uint flags);
+        [DllImport("user32.dll", SetLastError = true)] private static extern IntPtr RegisterPowerSettingNotification(IntPtr h, ref Guid setting, uint flags);
 
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         private struct WNDCLASSEX
@@ -444,6 +472,7 @@ namespace Scarlett.Services
         [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG m);
         [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG m);
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+        [DllImport("user32.dll")] private static extern bool KillTimer(IntPtr h, IntPtr id);
         [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr h, IntPtr id, uint ms, IntPtr proc);
         [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int cmd);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);

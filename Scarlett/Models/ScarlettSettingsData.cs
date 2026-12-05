@@ -13,6 +13,7 @@ namespace Scarlett.Models
         public int InterfaceSize { get; set; } = 100;
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool X20DeviceProfileMigrated { get; set; }
+        public bool EnhancedSleep { get; set; }
         public bool AutoSuspendOnSwitch { get; set; } = true;
         public bool HideGamePass { get; set; }
         public bool HideStore { get; set; }

@@ -1225,6 +1225,12 @@
     <value>QUICK RESUME</value>
     <comment>ShellPage.ResumeTransition.cs</comment>
   </data>
+  <data name="EnhancedSleep" xml:space="preserve">
+    <value>Enhanced Sleep</value>
+  </data>
+  <data name="EnhancedSleepDescription" xml:space="preserve">
+    <value>Suspend a supported game when the display turns off and return to it when you wake and unlock the device.</value>
+  </data>
   <data name="QuickResume" xml:space="preserve">
     <value>Quick Resume</value>
     <comment>ShellPreview.cs</comment>

@@ -21,6 +21,13 @@ namespace Scarlett.Services
         private static readonly LinkedList<Frame> _frames = new();
         private static readonly object _lock = new();
         private static Thread? _thread;
+        private static readonly ManualResetEventSlim DisplayAwake = new(initialState: true);
+
+        internal static void SetDisplaySleeping(bool sleeping)
+        {
+            if (sleeping) DisplayAwake.Reset();
+            else DisplayAwake.Set();
+        }
         private static int _pid, _checkedPid;
         private static bool _checkedIsGame;
         private static DateTime _checkedAt;
@@ -37,6 +44,7 @@ namespace Scarlett.Services
             Thread.Sleep(5000); // let Scarlett finish starting first
             while (true)
             {
+                DisplayAwake.Wait();
                 var started = DateTime.UtcNow;
                 try { Step(); }
                 catch (Exception ex) { DebugLogger.Log("[Clips] " + ex.Message); Thread.Sleep(2000); }

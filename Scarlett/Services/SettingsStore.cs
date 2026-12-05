@@ -12,6 +12,7 @@ namespace Scarlett.Services
     {
         private static readonly string PathOnDisk = Path.Combine(ApplicationData.Current.LocalFolder.Path, "scarlett-settings.json");
         private static ScarlettSettingsData? _data;
+        private static readonly object WriteGate = new();
 
         public static event Action? Changed;
 
@@ -42,10 +43,21 @@ namespace Scarlett.Services
             Changed?.Invoke();
         }
 
+        // Quick Resume publishes its own change event. Session bookkeeping does not reload settings consumers.
+        internal static void SaveQuickResume() => Write(Data);
+
         private static void Write(ScarlettSettingsData data)
         {
-            try { File.WriteAllText(PathOnDisk, JsonSerializer.Serialize(data, ScarlettJsonContext.Default.ScarlettSettingsData)); }
-            catch (Exception ex) { DebugLogger.Log($"[Settings] save failed: {ex.Message}"); }
+            lock (WriteGate)
+            {
+                string pending = PathOnDisk + ".pending";
+                try
+                {
+                    File.WriteAllText(pending, JsonSerializer.Serialize(data, ScarlettJsonContext.Default.ScarlettSettingsData));
+                    File.Move(pending, PathOnDisk, overwrite: true);
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Settings] save failed: {ex.Message}"); }
+            }
         }
 
         /// <summary>Older versions saved API keys in the settings file; move them to the Credential Locker once.</summary>

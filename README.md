@@ -45,6 +45,8 @@ Install games from multiple stores in one place, and switch between games withou
   Scarlett freezes the game and trims its working set, so Windows can move memory pages to its disk-backed page file
   and reclaim RAM for the game you're playing next. The game process stays alive, so Quick Resume cannot restore it after a restart.
   You can also suspend games automatically when switching and show short gameplay clips on their Home cards.
+  **Enhanced Sleep** can suspend the active game as the display turns off and return to it after wake and unlock.
+  See the [ROG Xbox Ally X test procedure](docs/enhanced-sleep-testing.md) for hardware checks and limits.
   Home offers a choice of background, clock format and where suspended games appear. **Minimal UI** hides the
   source pill and shows the **Jump back in** heading only when it separates games in the same row as Quick Resume.
 - **Friends.** See your Steam, Epic and Xbox friends in one list: who's playing what, who's online, and the

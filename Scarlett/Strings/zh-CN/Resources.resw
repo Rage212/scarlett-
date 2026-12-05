@@ -1221,6 +1221,12 @@
     <value>快速恢复</value>
     <comment>ShellPage.ResumeTransition.cs</comment>
   </data>
+  <data name="EnhancedSleep" xml:space="preserve">
+    <value>增强睡眠</value>
+  </data>
+  <data name="EnhancedSleepDescription" xml:space="preserve">
+    <value>屏幕关闭时挂起受支持的游戏，并在唤醒和解锁设备后返回游戏。</value>
+  </data>
   <data name="QuickResume" xml:space="preserve">
     <value>快速恢复</value>
     <comment>ShellPreview.cs</comment>

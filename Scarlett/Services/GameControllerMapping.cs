@@ -74,6 +74,8 @@ namespace Scarlett.Services
             if (_instance is { } m) m.ApplyChip(m._chipGame, m._chipInGame, force: true);
         }
 
+        internal static void RefreshAfterResume() => _instance?.RefreshContext();
+
         private Game? _chipGame;
         private bool _chipInGame;
         private DateTime _chipAt, _lastTick;
@@ -172,7 +174,7 @@ namespace Scarlett.Services
         private void RefreshContext(bool force)
         {
             int pid = ContextPid;
-            var game = PowerService.GameForForegroundProcess(pid);
+            var game = PowerService.GameForForegroundProcess(pid, QuickResume.InputGameKey);
             if (!force && pid == _pid && game?.Key == _chipGame?.Key) return;
 
             Release();

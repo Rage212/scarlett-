@@ -1,12 +1,17 @@
 # Builds the app and the Command Center widget (Release, x64) on every push and pull request.
-# Packages are not signed here: releases are made with scripts/package.ps1 and the release certificate.
+# The experimental branch can also package an installer.
 name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, enhanced-sleep-experimental]
   pull_request:
   workflow_dispatch:
+    inputs:
+      enhanced_sleep_installer:
+        description: Build Enhanced Sleep v0.1 Experimental
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -19,8 +24,13 @@ jobs:
   build:
     # windows-2022 still ships Visual Studio's UWP workload, which the widget (.NET Native) needs.
     runs-on: windows-2022
+    env:
+      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || (github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental') }}
+      HAS_SIGNING: ${{ secrets.SIGNING_PFX_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v4
         with:
@@ -35,7 +45,66 @@ jobs:
         run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
 
       - name: Build app
+        if: env.PACKAGE_EXPERIMENT != 'true' || env.HAS_SIGNING != 'true'
         run: msbuild Scarlett\Scarlett.csproj /restore /m /v:minimal /nologo /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64
 
       - name: Build Command Center widget
+        if: env.PACKAGE_EXPERIMENT != 'true' || env.HAS_SIGNING != 'true'
         run: msbuild ScarlettWidget\ScarlettWidget.csproj /restore /m /v:minimal /nologo /p:Configuration=Release /p:Platform=x64 /p:AppxPackageSigningEnabled=false
+
+      - name: Import the package signing certificate
+        if: env.PACKAGE_EXPERIMENT == 'true'
+        shell: powershell
+        env:
+          PFX: ${{ secrets.SIGNING_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.SIGNING_PFX_PASSWORD }}
+        run: |
+          if (-not $env:PFX) { throw 'Set SIGNING_PFX_BASE64 to the ScarlettDev code-signing PFX.' }
+          $path = Join-Path $env:RUNNER_TEMP 'scarlett-signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX))
+            $password = New-Object System.Security.SecureString
+            if ($env:PFX_PASSWORD) {
+              $password = ConvertTo-SecureString $env:PFX_PASSWORD -AsPlainText -Force
+            }
+            $cert = Import-PfxCertificate -FilePath $path -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            if (-not ($cert | Where-Object { $_.Subject -eq 'CN=ScarlettDev' -and $_.HasPrivateKey })) {
+              throw 'The PFX must contain the CN=ScarlettDev signing certificate and its private key.'
+            }
+          } finally {
+            Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+          }
+
+      - name: Build and stage the Windows 11 x64 installer
+        if: env.PACKAGE_EXPERIMENT == 'true'
+        shell: powershell
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
+          if ($LASTEXITCODE -ne 0) { throw 'Installer packaging failed.' }
+          [xml]$manifest = Get-Content Scarlett\Package.appxmanifest
+          $version = ([version]$manifest.Package.Identity.Version).ToString(3)
+          $stage = Join-Path $env:RUNNER_TEMP 'enhanced-sleep'
+          New-Item -ItemType Directory -Path $stage | Out-Null
+          $installer = Join-Path $stage 'ScarlettSetup-Enhanced-Sleep-v0.1-Experimental-x64.exe'
+          Copy-Item -LiteralPath "dist\ScarlettSetup-$version-x64.exe" -Destination $installer
+          Copy-Item -LiteralPath 'docs\enhanced-sleep-testing.md' -Destination $stage
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+          "$hash  $([IO.Path]::GetFileName($installer))" | Set-Content -Encoding ascii (Join-Path $stage 'SHA256SUMS.txt')
+
+      - name: Upload the experimental installer artifact
+        if: env.PACKAGE_EXPERIMENT == 'true'
+        id: upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Enhanced Sleep v0.1 Experimental - Windows 11 x64
+          path: ${{ runner.temp }}/enhanced-sleep/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Add the authenticated download link
+        if: env.PACKAGE_EXPERIMENT == 'true'
+        shell: pwsh
+        env:
+          ARTIFACT_URL: ${{ steps.upload.outputs.artifact-url }}
+        run: |
+          "[Download Enhanced Sleep v0.1 Experimental for Windows 11 x64]($env:ARTIFACT_URL)" >> $env:GITHUB_STEP_SUMMARY

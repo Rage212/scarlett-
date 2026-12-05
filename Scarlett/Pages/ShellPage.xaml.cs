@@ -143,6 +143,7 @@ namespace Scarlett.Pages
             DevicePhotos.Prefetch(AllyModel.Current?.BoardPrefix, DeviceProfile.Get(SettingsStore.Data.DeviceProfile).Ally?.BoardPrefix);
             CommandCenterBridge.Start(DispatcherQueue);
             QuickResume.Init(DispatcherQueue);
+            EnhancedSleepService.Init(DispatcherQueue, CloseMenuForSleep);
             OverlayService.Start();
             QuickResume.Prune();
             QuickResume.Changed += () => DispatcherQueue.TryEnqueue(() => { ClipSheet.Trim(); RefreshQuickResumeUi(); if (_pageOpen) RefreshGamePage(); });

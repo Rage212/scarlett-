@@ -28,7 +28,9 @@ namespace Scarlett.Services
         public static event Action? Changed;
 
         private static Microsoft.UI.Dispatching.DispatcherQueue? _ui;
-        private static readonly HashSet<string> _thawedForSleep = new();
+        private static readonly Dictionary<SuspendedGame, List<IDisposable>> SleepFreezes = new();
+        private static string? _resumingKey;
+        internal static string? InputGameKey { get; private set; }
         // A pending device notification per game. True means the built-in controller needs to be cycled.
         private static readonly Dictionary<string, bool> _missedDevices = new();
         private static bool _displayOff;
@@ -55,6 +57,12 @@ namespace Scarlett.Services
             _watch.Start();
         }
 
+        internal static void SetDisplaySleeping(bool sleeping)
+        {
+            if (sleeping) _watch?.Stop();
+            else _watch?.Start();
+        }
+
         /// <summary>Generic device changes only need a window notification, except around standby.</summary>
         public static void OnDevicesChanged()
         {
@@ -62,7 +70,7 @@ namespace Scarlett.Services
             {
                 // Modern Standby can deliver device notifications on either side of display wake.
                 bool waking = _displayOff || (_wakeAt is long wake && Stopwatch.GetElapsedTime(wake) < WakeDeviceWindow);
-                MarkMissedDevices(reconnect: waking);
+                MarkMissedDevices(reconnect: waking, generic: true);
             });
         }
 
@@ -72,13 +80,7 @@ namespace Scarlett.Services
         {
             var at = Stopwatch.GetTimestamp();
             var foreground = arrived ? LaunchMonitor.Foreground : IntPtr.Zero;
-            bool builtIn = false;
-            try
-            {
-                var raw = RawGameController.FromGameController(gamepad);
-                builtIn = raw != null && AllyController.IsBuiltInGamepad(raw.HardwareVendorId, raw.HardwareProductId);
-            }
-            catch (Exception ex) { DebugLogger.Log($"[QuickResume] could not identify a changed gamepad: {ex.Message}"); }
+            bool builtIn = IsBuiltIn(gamepad);
             _ui?.TryEnqueue(() =>
             {
                 if (arrived && builtIn) _lastBuiltInArrival = (foreground, at);
@@ -87,11 +89,26 @@ namespace Scarlett.Services
             });
         }
 
-        private static void MarkMissedDevices(bool reconnect)
+        private static bool IsBuiltIn(Gamepad gamepad)
+        {
+            try
+            {
+                var raw = RawGameController.FromGameController(gamepad);
+                return raw != null && AllyController.IsBuiltInGamepad(raw.HardwareVendorId, raw.HardwareProductId);
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[QuickResume] could not identify a changed gamepad: {ex.Message}");
+                return false;
+            }
+        }
+
+        private static void MarkMissedDevices(bool reconnect, bool generic = false)
         {
             foreach (var entry in SettingsStore.Data.Suspended)
             {
-                if (reconnect) _missedDevices[entry.Key] = true;
+                // A generic notification could be for audio, USB or another gamepad.
+                if (reconnect && (!generic || !entry.EnhancedSleep)) _missedDevices[entry.Key] = true;
                 else _missedDevices.TryAdd(entry.Key, false);
             }
         }
@@ -112,15 +129,19 @@ namespace Scarlett.Services
                 if (await Task.Run(AllyController.Reconnect))
                 {
                     // The firmware acknowledges enabling the controller before Windows finishes adding the gamepad.
-                    await Task.WhenAny(ready.Task, Task.Delay(1000));
+                    bool arrived = await Task.WhenAny(ready.Task, Task.Delay(1000)) == ready.Task;
                     GameControllerMapping.Rewrite();
-                    DebugLogger.Log($"[QuickResume] {entry.Name} missed a controller reconnect while frozen; reconnected the controller in {sw.ElapsedMilliseconds} ms");
+                    if (!arrived) NudgeDevices(entry);
+                    DebugLogger.Log($"[QuickResume] {entry.Name}: controller enabled in {sw.ElapsedMilliseconds} ms, confirmed gamepad arrival={arrived}");
                 }
                 else NudgeDevices(entry);
             }
             finally { Gamepad.GamepadAdded -= GamepadAdded; }
 
-            void GamepadAdded(object? sender, Gamepad gamepad) => ready.TrySetResult();
+            void GamepadAdded(object? sender, Gamepad gamepad)
+            {
+                if (IsBuiltIn(gamepad)) ready.TrySetResult();
+            }
         }
 
         /// <summary>Repeat "devices changed" to every window of the game (also its hidden message windows).</summary>
@@ -146,18 +167,6 @@ namespace Scarlett.Services
             });
         }
 
-        private static void Refreeze(SuspendedGame entry)
-        {
-            for (int i = 0; i < entry.Pids.Count; i++)
-            {
-                if (!SameProcess(entry.Pids[i], entry.Starts.ElementAtOrDefault(i))) continue;
-                var h = OpenProcess(PROCESS_SUSPEND_RESUME | PROCESS_SET_QUOTA | PROCESS_QUERY_INFORMATION, false, (uint)entry.Pids[i]);
-                if (h == IntPtr.Zero) continue;
-                try { if (NtSuspendProcess(h) == 0) EmptyWorkingSet(h); }
-                finally { CloseHandle(h); }
-            }
-        }
-
         public static IReadOnlyList<SuspendedGame> Games => SettingsStore.Data.Suspended;
         internal static bool HasSuspendedGames => SettingsStore.Data.Suspended.Any(AnyAlive);
 
@@ -172,13 +181,17 @@ namespace Scarlett.Services
             list.RemoveAll(s => !seen.Add(s.Key)); // one entry per game (older builds could add a game twice)
             list.RemoveAll(s =>
             {
-                if (AnyAlive(s)) return false;
-                DebugLogger.Log($"[QuickResume] {s.Name} ended while suspended (not by Scarlett); removed from Quick Resume");
-                _thawedForSleep.Remove(s.Key);
+                if (_resumingKey == s.Key) return false;
+                bool alive = AnyAlive(s);
+                if (alive && (!s.EnhancedSleep || SleepFreezes.ContainsKey(s) || s.ResumedPids.Count != 0)) return false;
+                ReleaseSleepFreeze(s);
+                DebugLogger.Log(alive
+                    ? $"[EnhancedSleep] cleared stale freeze for {s.Name} after Scarlett restarted"
+                    : $"[QuickResume] {s.Name} ended while suspended; removed from Quick Resume");
                 _missedDevices.Remove(s.Key);
                 return true;
             });
-            if (list.Count != before) { SettingsStore.Save(); Changed?.Invoke(); }
+            if (list.Count != before) { SettingsStore.SaveQuickResume(); Changed?.Invoke(); }
         }
 
         /// <summary>Why this game can't be suspended, or null if it can.</summary>
@@ -206,6 +219,7 @@ namespace Scarlett.Services
         public static string? Suspend(Game g, bool paused)
         {
             if (Blocker(g) is string why) return why;
+            if (_resumingKey == g.Key) return "The game is already resuming";
             if (IsSuspended(g.Key)) return null;
             var pids = PowerService.GameProcessIds(g);
             if (pids.Count == 0) return "The game isn't running";
@@ -246,10 +260,57 @@ namespace Scarlett.Services
             entry.Clip = ClipRecorder.SaveClip(g.Key);
             entry.HeroFrame = entry.Thumb != null ? BlurFrame(entry.Thumb) : null;
             SettingsStore.Data.Suspended.Add(entry);
-            SettingsStore.Save();
+            SettingsStore.SaveQuickResume();
             DebugLogger.Log($"[QuickResume] suspended {g.Name}: {entry.Pids.Count} processes, working set {before / 1048576} MB → {after / 1048576} MB, commit {entry.CommitBytes / 1048576} MB, in {sw.ElapsedMilliseconds} ms");
             Changed?.Invoke();
             return null; // nothing to make room for yet: that happens when the next game launches
+        }
+
+        internal static string? SuspendForSleep(Game game, bool paused)
+        {
+            if (_resumingKey == game.Key || IsSuspended(game.Key)) return "The game already has a Quick Resume session";
+            if (Blocker(game) is string reason) return reason;
+            var pids = PowerService.GameProcessIds(game, exactManual: true);
+            if (pids.Count == 0) return "The game isn't running";
+
+            var entry = new SuspendedGame
+            {
+                Key = game.Key, Name = game.Name, At = DateTime.Now, Paused = paused, EnhancedSleep = true,
+            };
+            var handles = new List<IDisposable>();
+            try
+            {
+                foreach (int pid in pids)
+                {
+                    long start = StartTicks(pid);
+                    if (start == 0) return $"Could not identify process {pid}";
+                    var handle = GameSession.TryFreezeProcess((uint)pid);
+                    if (handle == null) return $"Windows did not allow Scarlett to freeze process {pid}";
+                    handles.Add(handle);
+                    if (!SameProcess(pid, start)) return $"Process {pid} changed during capture";
+                    entry.Pids.Add(pid);
+                    entry.Starts.Add(start);
+                }
+                SleepFreezes.Add(entry, handles);
+                SettingsStore.Data.Suspended.Add(entry);
+                SettingsStore.SaveQuickResume();
+                Changed?.Invoke();
+                DebugLogger.Log($"[EnhancedSleep] froze {game.Name} ({pids.Count} processes)");
+                return null;
+            }
+            finally
+            {
+                if (!SleepFreezes.ContainsKey(entry))
+                    foreach (var handle in handles) handle.Dispose();
+            }
+        }
+
+        private static bool ReleaseSleepFreeze(SuspendedGame entry)
+        {
+            if (!SleepFreezes.Remove(entry, out var handles)) return false;
+            foreach (var handle in handles) handle.Dispose();
+            entry.ResumedPids.AddRange(entry.Pids);
+            return true;
         }
 
         /// <summary>
@@ -301,12 +362,12 @@ namespace Scarlett.Services
             if (SettingsStore.Data.Suspended.Count == 0) return;
             long free = FreeCommit();
             DebugLogger.Log($"[QuickResume] before launch: {free / 1048576} MB can still be promised ({SettingsStore.Data.Suspended.Count} suspended)");
-            foreach (var oldest in SettingsStore.Data.Suspended.OrderBy(s => s.At).ToList())
+            foreach (var oldest in SettingsStore.Data.Suspended.Where(s => !s.EnhancedSleep && s.ResumedPids.Count == 0).OrderBy(s => s.At).ToList())
             {
                 if (free >= ReserveBytes) break;
                 DebugLogger.Log($"[QuickResume] only {free / 1048576} MB of memory left; closing {oldest.Name} ({oldest.CommitBytes / 1048576} MB)");
                 CloseSuspended(oldest);
-                free += oldest.CommitBytes;
+                if (!IsSuspended(oldest.Key)) free += oldest.CommitBytes;
             }
         }
 
@@ -314,71 +375,111 @@ namespace Scarlett.Services
         /// <param name="minShow">Keep the game behind Scarlett at least this long (for the Quick Resume screen).</param>
         public static async Task<long?> ResumeAsync(string key, TimeSpan minShow = default)
         {
-            var entry = SettingsStore.Data.Suspended.FirstOrDefault(s => s.Key == key);
-            if (entry == null) return null;
-            var sw = Stopwatch.StartNew();
-            if (!_thawedForSleep.Remove(entry.Key)) Unfreeze(entry);
-            bool missedDevices = _missedDevices.Remove(entry.Key, out bool reconnect);
-            SettingsStore.Data.Suspended.Remove(entry);
-            SettingsStore.Save();
-            Changed?.Invoke();
+            return await ResumeAsync(key, minShow, canPresent: null);
+        }
 
-            var game = LibraryService.Games.FirstOrDefault(x => x.Key == key);
-            long? responsive = null;
-            IntPtr hwnd = IntPtr.Zero;
-            if (game != null)
+        internal static async Task<long?> ResumeAsync(string key, TimeSpan minShow, Func<bool>? canPresent)
+        {
+            var entry = SettingsStore.Data.Suspended.FirstOrDefault(s => s.Key == key);
+            if (entry == null || _resumingKey != null) return null;
+            _resumingKey = key;
+            try { return await RecoverAsync(entry, minShow, canPresent); }
+            finally
             {
-                // A game frozen for more than a few seconds has its window hidden by Windows behind a
-                // "Not responding" placeholder. Wait for the game to answer again (its memory comes back
-                // from the SSD first), then for Windows to show the real window, and bring that to the front.
-                await Task.Run(async () =>
+                InputGameKey = null;
+                _resumingKey = null;
+                GameControllerMapping.RefreshAfterResume();
+            }
+        }
+
+        private static async Task<long?> RecoverAsync(SuspendedGame entry, TimeSpan minShow, Func<bool>? canPresent)
+        {
+            var sw = Stopwatch.StartNew();
+            if (canPresent?.Invoke() == false) return null;
+            var thawStarted = Stopwatch.GetTimestamp();
+            if (!Unfreeze(entry))
+            {
+                DebugLogger.Log($"[QuickResume] could not unfreeze all of {entry.Name}; session retained");
+                SettingsStore.SaveQuickResume();
+                return null;
+            }
+            SettingsStore.SaveQuickResume();
+            InputGameKey = entry.Key;
+
+            // Windows may hide a frozen window behind a ghost. Keep checking only the processes we thawed.
+            var resumed = entry.ResumedProcessIds(SameProcess);
+            var hwnd = await Task.Run(async () =>
+            {
+                var wait = Stopwatch.StartNew();
+                while (resumed.Count != 0 && wait.Elapsed < TimeSpan.FromSeconds(30))
                 {
-                    var deadline = DateTime.UtcNow.AddSeconds(30);
-                    var any = GameSession.MainWindow(game, includeHidden: true);
-                    if (any != IntPtr.Zero &&
-                        SendMessageTimeout(any, 0 /*WM_NULL*/, IntPtr.Zero, IntPtr.Zero, 0x0002 /*SMTO_ABORTIFHUNG*/, 25000, out _) != IntPtr.Zero)
-                        responsive = sw.ElapsedMilliseconds;
-                    while (DateTime.UtcNow < deadline)
-                    {
-                        hwnd = GameSession.MainWindow(game);
-                        if (hwnd != IntPtr.Zero) break;
-                        await Task.Delay(200);
-                    }
-                    if (hwnd == IntPtr.Zero) hwnd = any; // last resort: show it ourselves
-                });
+                    if (canPresent?.Invoke() == false) return IntPtr.Zero;
+                    var visible = GameSession.MainWindow(resumed);
+                    var candidate = visible != IntPtr.Zero ? visible : GameSession.MainWindow(resumed, includeHidden: true);
+                    if (candidate != IntPtr.Zero &&
+                        SendMessageTimeout(candidate, 0 /*WM_NULL*/, IntPtr.Zero, IntPtr.Zero,
+                            0x0002 /*SMTO_ABORTIFHUNG*/, 150, out _) != IntPtr.Zero)
+                        return candidate;
+                    await Task.Delay(125);
+                }
+                return IntPtr.Zero;
+            });
+
+            if (hwnd == IntPtr.Zero || canPresent?.Invoke() == false)
+            {
+                DebugLogger.Log($"[QuickResume] {entry.Name} has no recoverable foreground window yet; session retained");
+                return null;
             }
 
-            // Steam Input needs the game running with focus. Keep Scarlett's transition above it while the
-            // controller comes back, and let that work overlap the transition's minimum display time.
-            var cover = reconnect && hwnd != IntPtr.Zero && minShow > TimeSpan.Zero && GameSession.IsForeground(App.MainHwnd)
+            bool missedDevices = _missedDevices.TryGetValue(entry.Key, out bool reconnect);
+            // Steam Input needs the thawed game to have input focus while the controller reconnects.
+            var cover = reconnect && minShow > TimeSpan.Zero && GameSession.IsForeground(App.MainHwnd)
                 ? App.MainHwnd : IntPtr.Zero;
-            if (hwnd != IntPtr.Zero && cover == IntPtr.Zero) await WaitForTransition();
+            if (cover == IntPtr.Zero) await WaitForTransition();
+            if (canPresent?.Invoke() == false) return null;
             bool raisedCover = cover != IntPtr.Zero && (GetWindowLong(cover, -20 /*GWL_EXSTYLE*/) & 0x8 /*WS_EX_TOPMOST*/) == 0;
             if (raisedCover) LaunchMonitor.SetTopmost(cover, true);
             try
             {
-                long focusAttempt = Stopwatch.GetTimestamp();
-                if (hwnd != IntPtr.Zero)
+                long focusAttempt = GameSession.IsForeground(hwnd) ? thawStarted : Stopwatch.GetTimestamp();
+                if (!await FocusGame(hwnd) || canPresent?.Invoke() == false)
                 {
-                    LaunchMonitor.BringToFront(hwnd);
-                    await Task.Delay(400);
-                    if (!GameSession.IsForeground(hwnd)) LaunchMonitor.BringToFront(hwnd);
+                    DebugLogger.Log($"[QuickResume] could not focus {entry.Name}; session retained");
+                    return null;
                 }
-                bool sawArrival = hwnd != IntPtr.Zero && _lastBuiltInArrival.Window == hwnd && _lastBuiltInArrival.At >= focusAttempt;
+
+                GameControllerMapping.RefreshAfterResume();
+                // Consume only the device work handled by this attempt. A later notification may queue another.
+                missedDevices = _missedDevices.Remove(entry.Key, out reconnect) || missedDevices;
+                bool sawArrival = _lastBuiltInArrival.Window == hwnd && _lastBuiltInArrival.At >= focusAttempt;
                 if (reconnect && sawArrival)
                     DebugLogger.Log($"[QuickResume] {entry.Name} had focus when the controller came back");
-                else if (reconnect && (hwnd != IntPtr.Zero || AnyAlive(entry))) await ReconnectController(entry);
-                else if (missedDevices) NudgeDevices(entry);
+                else if (reconnect && (!entry.EnhancedSleep || Gamepad.Gamepads.Any(IsBuiltIn)))
+                    await ReconnectController(entry);
+                else if (missedDevices || entry.EnhancedSleep)
+                    NudgeDevices(entry);
+
                 if (cover != IntPtr.Zero) await WaitForTransition();
-                if (hwnd != IntPtr.Zero && entry.Paused)
+                if (canPresent?.Invoke() == false || !GameSession.IsForeground(hwnd)) return null;
+                if (entry.Paused)
                 {
-                    await Task.Delay(300);
-                    if (GameSession.IsForeground(hwnd)) await Task.Run(() => GameSession.TapKey(GameSession.VkEscape));
+                    bool unpaused = await Task.Run(() =>
+                    {
+                        if (canPresent?.Invoke() == false || !GameSession.IsForeground(hwnd)) return false;
+                        GameSession.TapKey(GameSession.VkEscape);
+                        return true;
+                    });
+                    if (!unpaused) return null;
                 }
             }
             finally { if (raisedCover) LaunchMonitor.SetTopmost(cover, false); }
-            DebugLogger.Log($"[QuickResume] resumed {entry.Name}: responding after {responsive?.ToString() ?? "?"} ms, window 0x{hwnd.ToInt64():X} in front={GameSession.IsForeground(hwnd)} after {sw.ElapsedMilliseconds} ms (suspended {(DateTime.Now - entry.At).TotalMinutes:0} min)");
-            return hwnd != IntPtr.Zero ? responsive ?? sw.ElapsedMilliseconds : null;
+
+            _missedDevices.Remove(entry.Key);
+            SettingsStore.Data.Suspended.Remove(entry);
+            SettingsStore.SaveQuickResume();
+            Changed?.Invoke();
+            DebugLogger.Log($"[QuickResume] restored {entry.Name} in {sw.ElapsedMilliseconds} ms; window 0x{hwnd.ToInt64():X}");
+            return sw.ElapsedMilliseconds;
 
             Task WaitForTransition()
             {
@@ -387,13 +488,33 @@ namespace Scarlett.Services
             }
         }
 
+        private static async Task<bool> FocusGame(IntPtr hwnd)
+        {
+            var focused = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            ForegroundMonitor.Changed += CheckFocus;
+            try
+            {
+                LaunchMonitor.BringToFront(hwnd);
+                if (GameSession.IsForeground(hwnd)) return true;
+                await Task.WhenAny(focused.Task, Task.Delay(750));
+                return GameSession.IsForeground(hwnd);
+            }
+            finally { ForegroundMonitor.Changed -= CheckFocus; }
+
+            void CheckFocus()
+            {
+                if (GameSession.IsForeground(hwnd)) focused.TrySetResult();
+            }
+        }
+
         /// <summary>Unfreeze a suspended game and ask it to quit (it saves through its own exit).</summary>
         public static void CloseSuspended(SuspendedGame entry)
         {
-            if (!_thawedForSleep.Remove(entry.Key)) Unfreeze(entry);
+            if (_resumingKey == entry.Key) return;
+            if (!Unfreeze(entry)) { SettingsStore.SaveQuickResume(); return; }
             if (_missedDevices.Remove(entry.Key)) NudgeDevices(entry);
             SettingsStore.Data.Suspended.Remove(entry);
-            SettingsStore.Save();
+            SettingsStore.SaveQuickResume();
             var game = LibraryService.Games.FirstOrDefault(x => x.Key == entry.Key);
             if (game != null) GameSession.RequestClose(game);
             DebugLogger.Log($"[QuickResume] closing {entry.Name} to make room");
@@ -403,28 +524,42 @@ namespace Scarlett.Services
         /// <summary>X: end a suspended game right away (no save). Its processes are killed while still frozen.</summary>
         public static void ForceCloseSuspended(SuspendedGame entry)
         {
+            if (_resumingKey == entry.Key) return;
             for (int i = 0; i < entry.Pids.Count; i++)
             {
                 if (!SameProcess(entry.Pids[i], entry.Starts.ElementAtOrDefault(i))) continue;
                 try { using var p = System.Diagnostics.Process.GetProcessById(entry.Pids[i]); p.Kill(entireProcessTree: true); }
                 catch { }
             }
-            _thawedForSleep.Remove(entry.Key);
+            ReleaseSleepFreeze(entry);
             _missedDevices.Remove(entry.Key);
             SettingsStore.Data.Suspended.Remove(entry);
-            SettingsStore.Save();
+            SettingsStore.SaveQuickResume();
             DebugLogger.Log($"[QuickResume] force closed {entry.Name}");
             Changed?.Invoke();
         }
 
-        private static void Unfreeze(SuspendedGame entry)
+        private static bool Unfreeze(SuspendedGame entry)
         {
-            for (int i = 0; i < entry.Pids.Count; i++)
+            if (entry.EnhancedSleep)
+                return ReleaseSleepFreeze(entry) || entry.ResumedPids.Count != 0;
+
+            return entry.TryResumeProcesses(SameProcess, ResumeProcess) && AnyAlive(entry);
+
+            static bool ResumeProcess(int pid)
             {
-                if (!SameProcess(entry.Pids[i], entry.Starts.ElementAtOrDefault(i))) continue;
-                var h = OpenProcess(PROCESS_SUSPEND_RESUME, false, (uint)entry.Pids[i]);
-                if (h == IntPtr.Zero) continue;
-                try { NtResumeProcess(h); }
+                var h = OpenProcess(PROCESS_SUSPEND_RESUME, false, (uint)pid);
+                if (h == IntPtr.Zero)
+                {
+                    DebugLogger.Log($"[QuickResume] cannot open process {pid} to resume (Win32 {Marshal.GetLastWin32Error()})");
+                    return false;
+                }
+                try
+                {
+                    int status = NtResumeProcess(h);
+                    if (status != 0) DebugLogger.Log($"[QuickResume] resume process {pid} failed (0x{status:X8})");
+                    return status == 0;
+                }
                 finally { CloseHandle(h); }
             }
         }

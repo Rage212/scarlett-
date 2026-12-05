@@ -19,9 +19,11 @@ namespace Scarlett.Services
         /// The game's biggest top-level window. Normally only visible ones count; includeHidden also finds a
         /// window Windows has hidden behind a "Not responding" placeholder (a game frozen for a while).
         /// </summary>
-        public static IntPtr MainWindow(Game g, bool includeHidden = false)
+        public static IntPtr MainWindow(Game g, bool includeHidden = false) =>
+            MainWindow(new HashSet<int>(PowerService.GameProcessIds(g)), includeHidden);
+
+        internal static IntPtr MainWindow(IReadOnlySet<int> pids, bool includeHidden = false)
         {
-            var pids = new HashSet<int>(PowerService.GameProcessIds(g));
             IntPtr best = IntPtr.Zero;
             long bestArea = 0;
             EnumWindows((h, _) =>
@@ -44,6 +46,11 @@ namespace Scarlett.Services
         public static IDisposable? TryFreezeWindow(IntPtr hwnd)
         {
             GetWindowThreadProcessId(hwnd, out uint pid);
+            return TryFreezeProcess(pid);
+        }
+
+        internal static IDisposable? TryFreezeProcess(uint pid)
+        {
             if (pid <= 4 || pid == Environment.ProcessId) return null;
             using var process = OpenProcess(0x0800 | 0x0200, false, pid); // SUSPEND_RESUME | SET_INFORMATION
             if (process.IsInvalid) return null;

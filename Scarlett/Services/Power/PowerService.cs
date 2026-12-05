@@ -512,12 +512,12 @@ namespace Scarlett.Services.Power
             return ids;
         }
 
-        internal static Game? GameForForegroundProcess(int pid)
+        internal static Game? GameForForegroundProcess(int pid, string? includeSuspendedKey = null)
         {
             if (pid <= 4 || pid == Environment.ProcessId) return null;
             var (path, family) = DescribeProcess(pid);
             return LibraryService.Games
-                .Where(game => !game.IsApp && !QuickResume.IsSuspended(game.Key))
+                .Where(game => !game.IsApp && (game.Key == includeSuspendedKey || !QuickResume.IsSuspended(game.Key)))
                 .Select(game => (game, directory: InstallDir(game)))
                 .Where(entry => family != null && entry.game.Source == GameSource.Xbox &&
                                     entry.game.SourceId.Equals(family, StringComparison.OrdinalIgnoreCase)
