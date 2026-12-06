@@ -1217,6 +1217,21 @@ namespace Scarlett.Pages
             return item;
         }
 
+        private List<Game> RecentMenuGames() => LibraryService.Games
+            .Where(game => !game.IsApp && !LibraryService.IsHidden(game) && game.LastPlayed > 0 && game.Key != _menuGame?.Key)
+            .OrderByDescending(game => game.LastPlayed).Take(8).ToList();
+
+        private void OpenMenuRecents()
+        {
+            var games = RecentMenuGames();
+            if (games.Count == 0) { ShowToast("No recently played games."); return; }
+            OpenPicker("Recently played", games.Select(game => (game.Name, false, (Action)(() =>
+            {
+                MenuGoHome();
+                OpenLaunch(game);
+            }))).ToList());
+        }
+
         // Game tab
         private void BuildMenuGameTab()
         {
@@ -1228,6 +1243,13 @@ namespace Scarlett.Pages
                     Child = new TextBlock { Text = "Close Quick Access", FontSize = 18 } };
                 root.Children.Add(close);
                 AddItem(close, 0, 0, () => ResumeFromMenu());
+                if (RecentMenuGames().Count > 0)
+                {
+                    var recent = new Border { Padding = new Thickness(18), Background = Appearance.Brush(ThemeRole.Card, 0xFF222725),
+                        Child = new TextBlock { Text = "Recently played", FontSize = 18 } };
+                    root.Children.Add(recent);
+                    AddItem(recent, 1, 0, OpenMenuRecents);
+                }
                 _menuBody!.Children.Add(root);
                 return;
             }
@@ -1277,7 +1299,10 @@ namespace Scarlett.Pages
                 ("\uE80F", "Home", MenuGoHome, false),
                 ("\uE769", "Suspend", MenuSuspend, false),
                 ("\uE711", "Close game", MenuAskClose, false),
-                ("\uE712", "More", () => OpenPicker("More", new List<(string, bool, Action)> { ("Screenshot", false, MenuScreenshot), ("Quick Access", false, () => SetMenuTab(3)) }), false),
+                ("\uE712", "More", () => OpenPicker("More", new List<(string, bool, Action)>
+                {
+                    ("Screenshot", false, MenuScreenshot), ("Quick Access", false, () => SetMenuTab(3)), ("Recently played", false, OpenMenuRecents),
+                }), false),
             };
             foreach (var d in defs)
             {

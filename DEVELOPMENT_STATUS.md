@@ -48,6 +48,12 @@ Themes and Appearance includes a library card size setting with compact, origina
 
 Verify focus and scrolling at each size with controller and touch, including a window resize and a saved custom colourway. The existing theme JSON format still exports colours. Complete appearance profiles and media customisation are pending.
 
+## Quick Access checkpoint
+
+Quick Access can open the launcher page for a recently played title from home or from Game → More. It uses the existing per-copy launch options and leaves the actual launch decision in the game page. Plugin settings can reorder pinned tabs for the overlay's LB/RB sequence.
+
+Test both routes with the launcher running in Windows Xbox Mode. Confirm opening a game page uses the existing launcher and preserves the ability to return to the prior game. Test tab ordering with at least two pinned plugins.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.

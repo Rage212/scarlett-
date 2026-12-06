@@ -56,6 +56,25 @@ namespace Scarlett.Pages
                         SettingsStore.Save();
                     } });
             }
+            if (plugin != null)
+                rows.Add(new PadRow
+                {
+                    Label = "Pinned tab order",
+                    Value = () =>
+                    {
+                        int at = settings.PinnedOverlayPlugins.IndexOf(id);
+                        return at >= 0 ? (at + 1).ToString() : "Unpinned";
+                    },
+                    Adjust = direction =>
+                    {
+                        var pins = settings.PinnedOverlayPlugins;
+                        int at = pins.IndexOf(id);
+                        int next = at + direction;
+                        if (at < 0 || next < 0 || next >= pins.Count) return;
+                        (pins[at], pins[next]) = (pins[next], pins[at]);
+                        SettingsStore.Save();
+                    },
+                });
             rows.Add(new() { Label = "Uninstall", Invoke = () =>
             {
                 settings.EnabledPlugins.Remove(id);
