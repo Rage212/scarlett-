@@ -160,7 +160,7 @@ namespace Scarlett.Services
                     var f = line.Split(',');
                     if (f.Length <= Math.Max(iMs, Math.Max(iApp, iPid))) continue;
                     if (!int.TryParse(f[iPid], out var pid) ||
-                        !double.TryParse(f[iMs], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms) || ms <= 0) continue;
+                        !double.TryParse(f[iMs], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var ms) || !double.IsFinite(ms) || ms <= 0) continue;
                     var now = DateTime.UtcNow;
                     lock (_byPid)
                     {
@@ -197,7 +197,7 @@ namespace Scarlett.Services
         }
 
         /// <summary>FPS and 1% low of the busiest presenting process (the game), or null if nothing is presenting.</summary>
-        public static (int Fps, int Low, double FrameMs, string App)? Current()
+        public static (int Fps, int Low, double FrameMs, string App, double[]? History)? Current(bool includeHistory = false)
         {
             lock (_byPid)
             {
@@ -212,7 +212,8 @@ namespace Scarlett.Services
                 double avg = last.Average();
                 var sorted = best.All.Select(x => x.Ms).OrderByDescending(x => x).ToList();
                 double worst = sorted[Math.Min(sorted.Count - 1, Math.Max(0, sorted.Count / 100))];
-                return ((int)Math.Round(1000 / avg), (int)Math.Round(1000 / worst), avg, best.Name);
+                var history = includeHistory ? best.Recent.TakeLast(120).Select(frame => frame.Ms).ToArray() : null;
+                return ((int)Math.Round(1000 / avg), (int)Math.Round(1000 / worst), avg, best.Name, history);
             }
         }
     }

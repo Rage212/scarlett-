@@ -31,6 +31,9 @@ namespace Scarlett.Pages
                 new() { Label = L10n.Get("Size"), Glyph = "",
                     Value = () => OverlayService.Sizes.Label(d.OverlaySize),
                     Adjust = dir => { d.OverlaySize = Step(OverlayService.Sizes, d.OverlaySize, dir); Changed(); } },
+                new() { Label = "HUD opacity",
+                    Value = () => $"{Math.Clamp(d.OverlayOpacity, 30, 100)}%",
+                    Adjust = dir => { d.OverlayOpacity = Math.Clamp(d.OverlayOpacity + 10 * dir, 30, 100); Changed(); } },
                 PadRow.Section(L10n.Get("WhatEachStyleShows")),
             };
             foreach (var (id, label) in OverlayService.Styles.Where(s => s.Id != "off"))

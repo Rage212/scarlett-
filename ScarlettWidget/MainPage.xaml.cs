@@ -973,7 +973,7 @@ namespace ScarlettWidget
         private static readonly (string Id, string Label)[] OverlayStyles = { ("off", "Off"), ("minimal", "Minimal"), ("row", "Row"), ("compact", "Compact"), ("full", "Full") };
         private static readonly (string Id, string Label)[] OverlayPositions = { ("top-left", "Top left"), ("top", "Top"), ("top-right", "Top right"), ("bottom-left", "Bottom left"), ("bottom-right", "Bottom right") };
         private static readonly (string Id, string Label)[] OverlayItems =
-            { ("fps", "FPS"), ("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Temps"), ("apu", "APU power"), ("draw", "Total draw"), ("ram", "RAM"), ("bat", "Battery"), ("fan", "Fan") };
+            { ("fps", "FPS"), ("frameTime", "Frame-time graph"), ("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Temps"), ("apu", "APU power"), ("draw", "Total draw"), ("ram", "RAM"), ("bat", "Battery"), ("fan", "Fan") };
         private string _overlayEdit; // which style's items the overlay sheet edits
 
         private static string OverlayName(string id) => OverlayStyles.FirstOrDefault(x => x.Id == id).Label ?? "Off";

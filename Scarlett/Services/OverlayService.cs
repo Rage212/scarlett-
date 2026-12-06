@@ -31,7 +31,7 @@ namespace Scarlett.Services
         public static readonly (string Id, string Label)[] Sizes = { ("S", "Small"), ("M", "Medium"), ("L", "Large") };
         /// <summary>Everything an overlay can show. "temp" adds temperatures to CPU and GPU.</summary>
         public static readonly (string Id, string Label)[] Catalog =
-            { ("fps", "FPS"), ("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Temperatures"), ("apu", "APU power"), ("draw", "Total draw"), ("ram", "RAM"), ("bat", "Battery"), ("fan", "Fan") };
+            { ("fps", "FPS"), ("frameTime", "Frame-time graph"), ("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Temperatures"), ("apu", "APU power"), ("draw", "Total draw"), ("ram", "RAM"), ("bat", "Battery"), ("fan", "Fan") };
 
         public static string Label(this (string Id, string Label)[] list, string id) => list.FirstOrDefault(x => x.Id == id).Label ?? id;
 
@@ -176,7 +176,8 @@ namespace Scarlett.Services
             {
                 var d = SettingsStore.Data;
                 bool on = !EnhancedSleepService.Quiet && (d.OverlayStyle is "minimal" or "row" or "compact" or "full");
-                FpsService.Ensure(on && ItemsFor(d.OverlayStyle).Contains("fps"));
+                var items = on ? ItemsFor(d.OverlayStyle) : null;
+                FpsService.Ensure(items != null && (items.Contains("fps") || items.Contains("frameTime")));
                 bool want = on && !_hiddenForMenu && !ScarlettInFront();
                 if (!want)
                 {
@@ -185,7 +186,7 @@ namespace Scarlett.Services
                 }
                 var m = CommandCenterBridge.Metrics.Latest();
                 using var bmp = Render(d, m);
-                Present(bmp, d.OverlayPos);
+                Present(bmp, d.OverlayPos, Math.Clamp(d.OverlayOpacity, 30, 100));
                 if (!_shown) { ShowWindow(_hwnd, 4 /*SW_SHOWNOACTIVATE*/); _shown = true; }
                 // Games can be topmost too; stay above them.
                 SetWindowPos(_hwnd, new IntPtr(-1) /*HWND_TOPMOST*/, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010 /*NOSIZE|NOMOVE|NOACTIVATE*/);
@@ -222,7 +223,7 @@ namespace Scarlett.Services
         }
 
         /// <summary>(label, value, colour) for each chosen item, in catalog order.</summary>
-        private static List<(string L, string V, Color C)> Items(List<string> chosen, JsonObject m)
+        private static List<(string L, string V, Color C)> Items(List<string> chosen, JsonObject m, int? fps)
         {
             bool temps = chosen.Contains("temp");
             string Load(string load, string temp) =>
@@ -232,7 +233,7 @@ namespace Scarlett.Services
             {
                 switch (id)
                 {
-                    case "fps": list.Add(("FPS", FpsService.Current() is { } f ? f.Fps.ToString() : "—", Green)); break;
+                    case "fps": list.Add(("FPS", fps?.ToString() ?? "—", Green)); break;
                     case "cpu": list.Add(("CPU", Load("cpu", "cpuT"), Blue)); break;
                     case "gpu": list.Add(("GPU", Load("gpu", "gpuT"), Pink)); break;
                     case "apu": list.Add(("APU", Num(m, "apu", "0.0", " W") ?? "—", Yellow)); break;
@@ -257,6 +258,8 @@ namespace Scarlett.Services
 
             float pad = 8 * scale, gap = 14 * scale, row = 18 * scale;
             var chosen = ItemsFor(d.OverlayStyle);
+            bool showGraph = chosen.Contains("frameTime");
+            var frameRate = chosen.Contains("fps") || showGraph ? FpsService.Current(includeHistory: showGraph) : null;
             var draws = new List<Action<Graphics>>();
             float w, h;
 
@@ -266,11 +269,11 @@ namespace Scarlett.Services
                 {
                     // Just the values, in each item's colour; FPS as "60 FPS".
                     var parts = new List<(string T, Font F, Color C, float Dy)>();
-                    foreach (var (l, v, c) in Items(chosen, m))
+                    foreach (var (l, v, c) in Items(chosen, m, frameRate?.Fps))
                     {
                         if (l == "FPS")
                         {
-                            if (FpsService.Current() is not { } fr) continue;
+                            if (frameRate is not { } fr) continue;
                             parts.Add(((parts.Count > 0 ? "   " : "") + fr.Fps, value, Green, 0));
                             parts.Add((" FPS", label, Dim, 3.5f * scale));
                         }
@@ -291,7 +294,7 @@ namespace Scarlett.Services
                 }
                 case "row":
                 {
-                    var items = Items(chosen, m);
+                    var items = Items(chosen, m, frameRate?.Fps);
                     float x = pad;
                     var layout = new List<(string L, string V, Color C, float X, float LW)>();
                     foreach (var (l, v, c) in items)
@@ -313,7 +316,7 @@ namespace Scarlett.Services
                 }
                 case "compact":
                 {
-                    var items = Items(chosen, m);
+                    var items = Items(chosen, m, frameRate?.Fps);
                     float lw = items.Count == 0 ? 0 : items.Max(i => Measure(i.L, label).Width) + 12 * scale;
                     float vw = items.Count == 0 ? 0 : items.Max(i => Measure(i.V, value).Width);
                     w = Math.Max(pad * 2 + lw + vw, 40 * scale); h = pad * 2 + Math.Max(1, items.Count) * row;
@@ -332,7 +335,7 @@ namespace Scarlett.Services
                 {
                     bool Has(string id) => chosen.Contains(id);
                     bool temps = Has("temp");
-                    var fps = Has("fps") ? FpsService.Current() : null;
+                    var fps = Has("fps") ? frameRate : null;
                     // Headline: the frame rate, or APU watts when there's no frame rate (if chosen).
                     string? apu = fps is { } fv ? fv.Fps.ToString() : Has("apu") || Has("fps") ? Num(m, "apu", "0.0", "") ?? "—" : null;
                     string unit = fps is { } fu ? "FPS   1% low " + fu.Low + " · " + fu.FrameMs.ToString("0.0") + " ms" : "W  APU";
@@ -375,6 +378,39 @@ namespace Scarlett.Services
                 }
             }
 
+            if (showGraph)
+            {
+                w = Math.Max(w, 180 * scale);
+                float headingY = h;
+                float top = headingY + 14 * scale;
+                float graphHeight = 32 * scale;
+                h = top + graphHeight + pad;
+                var graph = frameRate?.History;
+                draws.Add(g =>
+                {
+                    string sample = frameRate is { } rate ? $"{rate.FrameMs:0.0} ms" : "Waiting for frame data";
+                    Text(g, "FRAME TIME", label, Dim, pad, headingY);
+                    Text(g, sample, label, Dim, w - pad - Measure(sample, label).Width, headingY);
+                    if (graph is not { Length: >= 2 }) return;
+                    float width = w - 2 * pad;
+                    const double ceiling = 50;
+                    using var grid = new Pen(Color.FromArgb(100, Slate), scale);
+                    foreach (double guide in new[] { 1000d / 60, 1000d / 30 })
+                    {
+                        float y = top + graphHeight * (1f - (float)(guide / ceiling));
+                        g.DrawLine(grid, pad, y, w - pad, y);
+                    }
+                    Color graphColour = Appearance.Palette is { } palette
+                        ? Color.FromArgb(unchecked((int)(0xFF000000u | palette.ReadableAccent))) : Green;
+                    using var pen = new Pen(graphColour, 1.5f * scale);
+                    var points = new PointF[graph.Length];
+                    for (int i = 0; i < graph.Length; i++)
+                        points[i] = new PointF(pad + width * i / (graph.Length - 1),
+                            top + graphHeight * (1f - (float)Math.Clamp(graph[i] / ceiling, 0, 1)));
+                    g.DrawLines(pen, points);
+                });
+            }
+
             var bmp = new Bitmap((int)Math.Ceiling(w), (int)Math.Ceiling(h), System.Drawing.Imaging.PixelFormat.Format32bppArgb);
             using var gfx = Graphics.FromImage(bmp);
             gfx.SmoothingMode = SmoothingMode.AntiAlias;
@@ -408,7 +444,7 @@ namespace Scarlett.Services
 
         // ── Put the bitmap on screen ────────────────────────────────────
 
-        private static void Present(Bitmap bmp, string pos)
+        private static void Present(Bitmap bmp, string pos, int opacity)
         {
             var work = new RECT();
             SystemParametersInfo(0x0030 /*SPI_GETWORKAREA*/, 0, ref work, 0);
@@ -428,7 +464,7 @@ namespace Scarlett.Services
                 var size = new SIZE { cx = bmp.Width, cy = bmp.Height };
                 var src = new POINT();
                 var dst = new POINT { x = x, y = y };
-                var blend = new BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = 255, AlphaFormat = 1 /*AC_SRC_ALPHA*/ };
+                var blend = new BLENDFUNCTION { BlendOp = 0, SourceConstantAlpha = (byte)(255 * opacity / 100), AlphaFormat = 1 /*AC_SRC_ALPHA*/ };
                 UpdateLayeredWindow(_hwnd, screen, ref dst, ref size, mem, ref src, 0, ref blend, 2 /*ULW_ALPHA*/);
             }
             finally

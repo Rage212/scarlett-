@@ -18,6 +18,12 @@ Test with frame generation off. PresentMon observes application Present calls, a
 
 On the Ally X, record a fixed-limit baseline in a repeatable game scene, then enable a narrow Auto TDP range on battery. Compare game FPS, frame times, watts and temperatures for several minutes. Repeat plugged in with an independently configured profile. Verify a fixed power adjustment stops Auto TDP, then test overlay focus changes, closing a game, suspend and wake, and missing telemetry. Do not deliberately overheat the device. Check `LaunchTrace.log` for applied limit changes.
 
+## Performance HUD checkpoint
+
+Settings → Overlay includes a HUD opacity control and a selectable frame-time graph in each style. Command Center can toggle the graph. The graph uses the recent frames from Scarlett's shared PresentMon capture and requires its existing Windows permission setup. It shows 30 and 60 FPS reference lines, with spikes capped visually at 50 ms. Position, size, existing metrics and saved style keys are retained.
+
+On the Ally X, enable the graph with FPS hidden and confirm it still receives frame times. Test varying the frame limit, changing opacity with a custom theme, opening Quick Access, returning to Scarlett and resuming a game. Verify smooth frame pacing and compare overlay overhead with and without the graph.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.
@@ -33,4 +39,4 @@ On the Ally X, record a fixed-limit baseline in a repeatable game scene, then en
 
 Branch pushes package and smoke-test checkpoints. The library checkpoint passed packaging and the hosted smoke job in [Windows CI](https://github.com/Rage212/scarlett-/actions/runs/47656897175). It used a temporary certificate. Verify client launch and the installed-certificate upgrade path separately. To publish a validated new version, dispatch the Build workflow on this branch with “Publish a new validated experimental version” selected. Publish with the existing compatible certificate configured in the repository Actions secrets `FORK_SIGNING_PFX_BASE64` and, if needed, `FORK_SIGNING_PFX_PASSWORD`.
 
-The next task is to inspect the checkpoint Windows build and fix compilation or startup regressions. Then extend the supported performance controls and HUD using the existing Command Center metrics.
+The next task is to inspect the checkpoint Windows build and fix compilation or startup regressions. Then validate the graph on device and extend the supported performance controls and HUD using the existing Command Center metrics.
