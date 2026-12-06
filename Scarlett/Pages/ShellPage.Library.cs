@@ -315,6 +315,9 @@ namespace Scarlett.Pages
             BuildLibrary();
         }
 
+        private Border? _downloadSleep;
+        private TextBlock? _downloadSleepText;
+
         private bool InDownloads => _tab == Tab.Library && _libRailIndex >= 0 && _libRailIndex < _libRail.Count && _libRail[_libRailIndex].Kind == RailKind.Downloads;
 
         // ── Library → Downloads ─────────────────────────────────────────
@@ -361,7 +364,10 @@ namespace Scarlett.Pages
 
             _pauseAll = ActionButton("\uE769", "Pause all", out _pauseAllText, out _, () => { _dlRow = -1; _dlCol = 0; DownloadInput(PadButton.A); });
             _cancelAll = ActionButton("\uE711", "Cancel all", out _, out _, () => { _dlRow = -1; _dlCol = 1; DownloadInput(PadButton.A); });
-            var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 0, 0, 6), Children = { _pauseAll, _cancelAll } };
+            _downloadSleep = ActionButton("\uE708", "Download and Sleep",
+                out _downloadSleepText, out _, () => { _dlRow = -1; _dlCol = 2; OpenDownloadSleep(); UpdateDownloadRows(); });
+            var bar = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(0, 0, 0, 6),
+                Children = { _pauseAll, _cancelAll, _downloadSleep } };
             DownloadsList.Children.Add(bar);
 
             if (jobs.Count == 0)
@@ -435,6 +441,8 @@ namespace Scarlett.Pages
             if (_pauseAllText != null) _pauseAllText.Text = anyRunning || _dlRows.Count == 0 ? L10n.Get("PauseAll") : L10n.Get("ResumeAll");
             if (_pauseAll != null) _pauseAll.BorderBrush = content && _dlRow == -1 && _dlCol == 0 ? RingBrush : NoRing;
             if (_cancelAll != null) _cancelAll.BorderBrush = content && _dlRow == -1 && _dlCol == 1 ? RingBrush : NoRing;
+            if (_downloadSleepText != null) _downloadSleepText.Text = DownloadSleepMode.Active ? "End display-off mode" : "Download and Sleep";
+            if (_downloadSleep != null) _downloadSleep.BorderBrush = content && _dlRow == -1 && _dlCol == 2 ? RingBrush : NoRing;
 
             for (int i = 0; i < _dlRows.Count; i++)
             {
@@ -459,6 +467,35 @@ namespace Scarlett.Pages
                 _dlRows[_dlRow].Frame.StartBringIntoView(new BringIntoViewOptions { AnimationDesired = true, VerticalAlignmentRatio = 0.3 });
         }
 
+        private void OpenDownloadSleep()
+        {
+            if (DownloadSleepMode.Active) { DownloadSleepMode.Cancel(); return; }
+            var panel = new PadPanel(PanelSide.Right, "Download and Sleep", "Display-off download mode");
+            bool requireCharger = true, shutdown = false;
+            panel.List.SetRows(new[]
+            {
+                new PadRow { Label = "Require charger", Value = () => requireCharger ? "On" : "Off", Adjust = _ => requireCharger = !requireCharger },
+                new PadRow { Label = "When downloads finish", Value = () => shutdown ? "Shut down" : "Windows sleep policy", Adjust = _ => shutdown = !shutdown },
+                new PadRow { Label = "Turn display off", Detail = "Wake the display to end the session. Downloads can continue normally.",
+                    Invoke = () =>
+                    {
+                        try
+                        {
+                            string? error = DownloadSleepMode.Start(DispatcherQueue, requireCharger, shutdown);
+                            if (error != null) ShowToast(error);
+                            else CloseAllPanels();
+                        }
+                        catch (Exception ex)
+                        {
+                            DebugLogger.Log($"[Downloads] display-off mode failed: {ex.Message}");
+                            ShowToast("Could not start display-off downloads.");
+                        }
+                    } },
+            });
+            panel.SetHints(("←", "→"), ("A", "Select"), ("B", "Back"));
+            Push(panel);
+        }
+
         private DownloadJob? FocusedJob => _dlRow >= 0 && _dlRow < _dlRows.Count ? _dlRows[_dlRow].Job : null;
 
         /// <summary>Returns false when focus should leave the list (left edge / top).</summary>
@@ -469,12 +506,13 @@ namespace Scarlett.Pages
             {
                 case PadButton.Up when _dlRow > -1: _dlRow--; break;
                 case PadButton.Up: return false;
-                case PadButton.Down when _dlRow < _dlRows.Count - 1: _dlRow++; break;
+                case PadButton.Down when _dlRow < _dlRows.Count - 1: _dlRow++; _dlCol = Math.Min(_dlCol, 1); break;
                 case PadButton.Left when _dlCol > 0: _dlCol--; break;
                 case PadButton.Left: return false;
-                case PadButton.Right when _dlCol < 1: _dlCol++; break;
+                case PadButton.Right when _dlCol < (_dlRow == -1 ? 2 : 1): _dlCol++; break;
                 case PadButton.A when _dlRow == -1:
-                    if (_dlCol == 0)
+                    if (_dlCol == 2) { OpenDownloadSleep(); UpdateDownloadRows(); }
+                    else if (_dlCol == 0)
                     {
                         bool anyRunning = DownloadManager.Jobs.Any(j => j.State is DownloadState.Downloading or DownloadState.Starting);
                         foreach (var j in DownloadManager.Jobs.ToList())

@@ -30,13 +30,19 @@ The sleep diagnostics page records the 30 most recent display-off intervals, bat
 
 For physical validation, record a charger-disconnected power-button cycle in a game and a separate display-off interval without a game. Compare the observation with SleepStudy and the launch trace. Verify duplicate notifications produce one observation, wake and controller times are recorded where applicable, and the JSON export works. Repeat with a lock screen and with AC connected.
 
+## Download and Sleep checkpoint
+
+The existing Downloads page offers a display-off session for Scarlett-managed Steam and Xbox downloads. It retains existing progress, speed and ETA reporting and requests Windows system and execution availability for up to one hour. Plugged-in power is required by default. When battery operation is enabled, the mode ends at 25 percent. Waking the display, pausing a job, errors, queue changes and the thermal guard also end the session. On completion, it releases its power requests so Windows can apply its normal sleep policy. Shutdown is an explicit per-session option.
+
+The Ally X and its Windows power policy still need physical validation. Confirm a managed job keeps making progress with the display off, that a wake or cancellation clears Scarlett's entries in `powercfg /requests`, and that a failed job never triggers shutdown. The mode does not track transfers started outside Scarlett. Hibernation is pending.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.
 2. Validate Auto TDP bounds, telemetry fallback and power restoration on the Ally X before tuning the policy.
 3. Expand verified hardware controls and shared monitoring, then wire the performance HUD and per-game profiles to those services.
 4. Expand appearance settings and validate packaged startup with default, valid custom and invalid persisted profiles.
-5. Investigate reliable download signals and implement safely bounded display-off sessions with cleanup on every exit path.
+5. Validate the bounded display-off session with managed Steam and Xbox downloads. Investigate hibernation and external launcher signals separately.
 6. Extend the declarative plugin catalogue and document its versioned permissions. Evaluate a restricted process boundary for executable plugins separately.
 7. Extend supported controller mapping and verify conflict handling on the Ally X.
 8. Add sleep observability without changing suspension or recovery policy. Compare the dashboard with Windows sleep diagnostics.

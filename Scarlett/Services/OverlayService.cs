@@ -132,6 +132,7 @@ namespace Scarlett.Services
                         if (setting.PowerSetting == ConsoleDisplayState && setting.DataLength >= sizeof(uint) && setting.Data <= 1)
                         {
                             DebugLogger.Log($"[Power] screen {(setting.Data == 1 ? "on" : "off")}");
+                            Downloads.DownloadSleepMode.DisplayChanged(setting.Data == 1);
                             QuickResume.OnDisplay(setting.Data == 1);
                             EnhancedSleepService.OnDisplay(setting.Data == 1, setting.Data == 0 ? GameSession.ForegroundProcessId : 0);
                         }

@@ -9,8 +9,6 @@ using System.Threading.Tasks;
 
 namespace Scarlett.Services.Downloads
 {
-    public enum DownloadState { Queued, WaitingForGame, Starting, Downloading, Installing, Paused, Done, Failed, Canceled }
-
     /// <summary>One game being downloaded and installed by Scarlett.</summary>
     public sealed class DownloadJob
     {
