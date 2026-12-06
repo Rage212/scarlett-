@@ -44,6 +44,7 @@ namespace Scarlett.Services.Power
 
         private static DispatcherQueueTimer? _timer;
         private static int _applied = -1;
+        private static bool _reapplyRequested;
         private static PowerSource _appliedSource;
         private static DateTime _lastApply;
         private static readonly SemaphoreSlim ControlChange = new(1, 1);
@@ -88,7 +89,7 @@ namespace Scarlett.Services.Power
             _timer.Tick += (_, _) => Tick();
             _timer.Start();
             Windows.System.Power.PowerManager.PowerSupplyStatusChanged += (_, _) =>
-                dispatcher.TryEnqueue(() => { _applied = -1; Tick(); });
+                dispatcher.TryEnqueue(Reapply);
             Tick();
         }
 
@@ -277,7 +278,7 @@ namespace Scarlett.Services.Power
 
         public static void Reapply()
         {
-            _applied = -1;
+            _reapplyRequested = true;
             Tick();
         }
 
@@ -307,7 +308,8 @@ namespace Scarlett.Services.Power
             // Scarlett is in front, and go back to the normal profile when another app takes the screen.
             if (ForegroundGame == null && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames)
                 target = MinWatts;
-            bool changed = target != _applied || source != _appliedSource;
+            bool changed = _reapplyRequested || target != _applied || source != _appliedSource;
+            _reapplyRequested = false;
             if (!changed && (target <= 0 || DateTime.UtcNow - _lastApply < backend.Enforce)) return;
 
             if (target > 0) backend.Apply(target, source, changed);
