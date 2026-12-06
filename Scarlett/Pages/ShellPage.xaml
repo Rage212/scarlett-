@@ -176,7 +176,7 @@
         <!-- ── Library ─────────────────────────────────────────────── -->
         <Grid x:Name="LibraryView" Margin="48,80,48,52" ColumnSpacing="32">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="190"/>
+                <ColumnDefinition Width="210"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
             <Grid RowSpacing="6">
@@ -190,12 +190,12 @@
                     <TextBlock x:Uid="ShellPageSection" Style="{StaticResource HintText}" FontSize="12" Margin="4,0,0,0"/>
                 </StackPanel>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
-                <Grid>
-                    <Border x:Name="LibRailIndicator" Height="42" VerticalAlignment="Top" CornerRadius="8" Background="#24FFFFFF">
-                        <Rectangle Width="3" Margin="0,9" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5" Fill="White"/>
-                    </Border>
-                    <StackPanel x:Name="LibRail"/>
-                </Grid>
+                    <Grid>
+                        <Border x:Name="LibRailIndicator" Height="42" VerticalAlignment="Top" CornerRadius="8" Background="#24FFFFFF">
+                            <Rectangle Width="3" Margin="0,9" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AppearanceFocusFFFFFFFF}"/>
+                        </Border>
+                        <StackPanel x:Name="LibRail"/>
+                    </Grid>
                 </ScrollViewer>
             </Grid>
             <Grid Grid.Column="1" RowSpacing="10">

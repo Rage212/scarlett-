@@ -563,7 +563,7 @@ namespace Scarlett.Pages
             {
                 if (header)
                 {
-                    rail.Children.Add(new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, Opacity = 0.55, Height = RailHeader, Padding = new Thickness(14, 12, 0, 0) });
+                    rail.Children.Add(new TextBlock { Text = label, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 12, FontWeight = FontWeights.SemiBold, Opacity = 0.55, Height = RailHeader, Padding = new Thickness(14, 12, 0, 0) });
                     y += RailHeader;
                     continue;
                 }
@@ -580,12 +580,12 @@ namespace Scarlett.Pages
                     CornerRadius = new CornerRadius(8),
                     Children =
                     {
-                        new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, count == null ? 0 : 35, 0) },
+                        new TextBlock { Text = label, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, count == null ? 0 : 35, 0) },
                     }
                 };
                 result.Add(row);
                 if (count != null)
-                    row.Children.Add(new TextBlock { Text = count, FontSize = 15, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
+                    row.Children.Add(new TextBlock { Text = count, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 15, Opacity = 0.6, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
                 row.Tapped += (_, _) => tapped(index);
                 rail.Children.Add(row);
                 y += RailRow + RailGap;

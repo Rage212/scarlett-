@@ -2,6 +2,7 @@ using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Scarlett.Models;
 using Scarlett.Services;
 using System.Collections.Generic;
 using System.Linq;
@@ -48,7 +49,9 @@ namespace Scarlett.Pages
             OptionsButton.BorderBrush = _zone == Zone.Hero && _zoneIndex == 1 ? RingBrush : NoRing;
 
             for (int i = 0; i < _libRailRows.Count; i++)
-                SetRing(_libRailRows[i], _zone == Zone.Rail && _tab == Tab.Library && i == _libRailIndex);
+                if (_libRailRows[i] is Grid libraryRow)
+                    libraryRow.BorderBrush = _zone == Zone.Rail && _tab == Tab.Library && i == _libRailIndex
+                        ? Appearance.Brush(ThemeRole.Focus, 0xFFFFFFFF) : NoRing;
             for (int i = 0; i < _storeRailRows.Count; i++)
                 SetRing(_storeRailRows[i], _zone == Zone.Rail && _tab == Tab.Store && i == _storeIndex);
 
