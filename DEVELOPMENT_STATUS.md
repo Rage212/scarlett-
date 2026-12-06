@@ -31,6 +31,6 @@ On the Ally X, record a fixed-limit baseline in a repeatable game scene, then en
 9. Extend the native overlay using the shared services and profile data. Verify game focus and controller restoration.
 10. Complete stability and performance validation, then build and smoke-test the signed Windows x64 packages. Publish only when the combined release is ready for Update Now.
 
-Branch pushes package and smoke-test checkpoints. To publish a validated new version, dispatch the Build workflow on this branch with “Publish a new validated experimental version” selected.
+Branch pushes package and smoke-test checkpoints. The library checkpoint passed packaging and the hosted smoke job in [Windows CI](https://github.com/Rage212/scarlett-/actions/runs/47656897175). It used a temporary certificate. Verify client launch and the installed-certificate upgrade path separately. To publish a validated new version, dispatch the Build workflow on this branch with “Publish a new validated experimental version” selected. Publish with the existing compatible certificate configured in the repository Actions secrets `FORK_SIGNING_PFX_BASE64` and, if needed, `FORK_SIGNING_PFX_PASSWORD`.
 
 The next task is to inspect the checkpoint Windows build and fix compilation or startup regressions. Then extend the supported performance controls and HUD using the existing Command Center metrics.

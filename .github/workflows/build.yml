@@ -61,8 +61,12 @@ jobs:
         env:
           PFX: ${{ secrets.FORK_SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.FORK_SIGNING_PFX_PASSWORD }}
+          PUBLISH_EXPERIMENTAL: ${{ inputs.publish_experimental || false }}
         run: |
           if (-not $env:PFX) {
+            if ($env:PUBLISH_EXPERIMENTAL -eq 'true') {
+              throw 'Publishing requires the persistent fork signing certificate in FORK_SIGNING_PFX_BASE64.'
+            }
             $cert = New-SelfSignedCertificate -Type Custom -Subject 'CN=Rage212 Scarlett' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
                 -FriendlyName 'Scarlett Enhanced Sleep experimental build' -KeyExportPolicy NonExportable -KeyUsage DigitalSignature `
                 -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddYears(1) `
