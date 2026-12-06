@@ -124,7 +124,9 @@ namespace Scarlett.Pages
             PushSettingsPage(p, L10n.Get("Language"), L10n.Get("RestartToChangeLanguage"));
         }
 
-        private async void OpenSettings(bool embedded = false)
+        private void OpenSettings() => OpenSettings(false);
+
+        private async void OpenSettings(bool embedded)
         {
             if (!embedded && SettingsStore.Data.BladesLayout && _panels.Count == 0 && !_menuOpen && !_pageOpen)
             {
