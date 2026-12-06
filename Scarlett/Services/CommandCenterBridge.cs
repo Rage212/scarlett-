@@ -358,6 +358,52 @@ namespace Scarlett.Services
                 }
             }
 
+            private static PerformanceCounter[] _gpuMemory = Array.Empty<PerformanceCounter>();
+            private static DateTime _gpuMemoryRefresh;
+            private static DateTime _gpuMemorySample;
+            private static double? _gpuMemoryGiB;
+
+            internal static double? DedicatedGpuMemoryGiB()
+            {
+                lock (Gate)
+                {
+                    var now = DateTime.UtcNow;
+                    if (now - _gpuMemorySample < TimeSpan.FromMilliseconds(800)) return _gpuMemoryGiB;
+                    _gpuMemorySample = now;
+                    if (now >= _gpuMemoryRefresh)
+                    {
+                        foreach (var counter in _gpuMemory) counter.Dispose();
+                        _gpuMemory = Array.Empty<PerformanceCounter>();
+                        _gpuMemoryRefresh = now.AddSeconds(30);
+                        try
+                        {
+                            const string category = "GPU Adapter Memory";
+                            var instances = new PerformanceCounterCategory(category).GetInstanceNames();
+                            var adapterInstances = instances.Where(name => name.StartsWith("luid_", StringComparison.OrdinalIgnoreCase))
+                                .Distinct(StringComparer.OrdinalIgnoreCase);
+                            _gpuMemory = adapterInstances.Select(name =>
+                                new PerformanceCounter(category, "Dedicated Usage", name, readOnly: true)).ToArray();
+                        }
+                        catch { /* This Windows graphics driver does not expose the counter. */ }
+                    }
+
+                    double bytes = 0;
+                    bool available = false;
+                    foreach (var counter in _gpuMemory)
+                    {
+                        try
+                        {
+                            long usage = counter.RawValue;
+                            if (usage < 0) continue;
+                            bytes += usage;
+                            available = true;
+                        }
+                        catch { /* An adapter may have disconnected since enumeration. */ }
+                    }
+                    return _gpuMemoryGiB = available ? Math.Round(bytes / 1073741824d, 2) : null;
+                }
+            }
+
             private static long _idle, _kernel, _user;
             private static PerformanceCounter? _apu;
             private static List<PerformanceCounter> _gpu = new();

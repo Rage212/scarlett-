@@ -31,7 +31,7 @@ namespace Scarlett.Services
         public static readonly (string Id, string Label)[] Sizes = { ("S", "Small"), ("M", "Medium"), ("L", "Large") };
         /// <summary>Everything an overlay can show. "temp" adds temperatures to CPU and GPU.</summary>
         public static readonly (string Id, string Label)[] Catalog =
-            { ("fps", "FPS"), ("frameTime", "Frame-time graph"), ("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Temperatures"), ("apu", "APU power"), ("draw", "Total draw"), ("ram", "RAM"), ("bat", "Battery"), ("fan", "Fan") };
+            { ("fps", "FPS"), ("frameTime", "Frame-time graph"), ("cpu", "CPU"), ("gpu", "GPU"), ("temp", "Temperatures"), ("apu", "APU power"), ("draw", "Total draw"), ("ram", "RAM"), ("vram", "Dedicated GPU memory"), ("bat", "Battery"), ("fan", "Fan") };
 
         public static string Label(this (string Id, string Label)[] list, string id) => list.FirstOrDefault(x => x.Id == id).Label ?? id;
 
@@ -186,6 +186,8 @@ namespace Scarlett.Services
                     return;
                 }
                 var m = CommandCenterBridge.Metrics.Latest();
+                if (items?.Contains("vram") == true && CommandCenterBridge.Metrics.DedicatedGpuMemoryGiB() is double vram)
+                    m["vramText"] = $"{vram:0.##} GiB";
                 using var bmp = Render(d, m);
                 Present(bmp, d.OverlayPos, Math.Clamp(d.OverlayOpacity, 30, 100));
                 if (!_shown) { ShowWindow(_hwnd, 4 /*SW_SHOWNOACTIVATE*/); _shown = true; }
@@ -240,6 +242,7 @@ namespace Scarlett.Services
                     case "apu": list.Add(("APU", Num(m, "apu", "0.0", " W") ?? "—", Yellow)); break;
                     case "draw": list.Add(("TOTAL", Num(m, "draw", "0.0", " W") ?? "—", Orange)); break;
                     case "ram": list.Add(("RAM", Num(m, "ram", "0.0", " GB") ?? "—", Purple)); break;
+                    case "vram" when m["vramText"] is JsonValue vram: list.Add(("VRAM", vram.GetValue<string>(), Pink)); break;
                     case "bat": list.Add(("BAT", Battery(m), Green)); break;
                     case "fan": list.Add(("FAN", Num(m, "fan", "0", "") ?? "—", Slate)); break;
                 }
@@ -349,6 +352,8 @@ namespace Scarlett.Services
                     Group("CPU", Blue, (Has("cpu"), "Load", Num(m, "cpu", "0", "%") ?? "—"), (Has("cpu") && temps, "Temp", Num(m, "cpuT", "0", " °C") ?? "—"));
                     Group("GPU", Pink, (Has("gpu"), "Load", Num(m, "gpu", "0", "%") ?? "—"), (Has("gpu") && temps, "Temp", Num(m, "gpuT", "0", " °C") ?? "—"));
                     Group("POWER", Yellow, (Has("apu"), "APU", Num(m, "apu", "0.0", " W") ?? "—"), (Has("draw"), "Total draw", Num(m, "draw", "0.0", " W") ?? "—"), (Has("bat"), "Battery", Battery(m)));
+                    if (Has("vram") && m["vramText"] is JsonValue vram)
+                        Group("GPU MEMORY", Pink, (true, "Dedicated", vram.GetValue<string>()));
                     Group("SYSTEM", Purple, (Has("ram"), "RAM", (Num(m, "ram", "0.0", "") ?? "—") + " / " + (Num(m, "ramTotal", "0", " GB") ?? "—")), (Has("fan"), "Fan", Num(m, "fan", "0", " RPM") ?? "—"));
                     w = 220 * scale;
                     var bigSize = apu == null ? SizeF.Empty : Measure(apu, big);
