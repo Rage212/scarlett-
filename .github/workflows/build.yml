@@ -1,10 +1,10 @@
 # Builds the app and the Command Center widget (Release, x64) on every push and pull request.
-# The experimental branch can also package an installer.
+# Experimental and Blades branches also package test installers.
 name: Build
 
 on:
   push:
-    branches: [main, enhanced-sleep-experimental]
+    branches: [main, enhanced-sleep-experimental, feature/blades-layout]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -29,7 +29,7 @@ jobs:
     # windows-2022 still ships Visual Studio's UWP workload, which the widget (.NET Native) needs.
     runs-on: windows-2022
     env:
-      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || inputs.publish_experimental || (github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental') }}
+      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || inputs.publish_experimental || (github.event_name == 'push' && (github.ref == 'refs/heads/enhanced-sleep-experimental' || github.ref == 'refs/heads/feature/blades-layout')) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -137,7 +137,7 @@ jobs:
   smoke-experimental:
     needs: build
     if: >-
-      github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-' &&
+      (github.ref == 'refs/heads/enhanced-sleep-experimental' || github.ref == 'refs/heads/feature/blades-layout') && github.repository == 'Rage212/scarlett-' &&
       (github.event_name == 'push' || inputs.enhanced_sleep_installer || inputs.publish_experimental)
     runs-on: windows-2025
     permissions:
