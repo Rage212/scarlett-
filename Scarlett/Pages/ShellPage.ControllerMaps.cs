@@ -7,6 +7,8 @@ using Scarlett.Services.Library;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Windows.Storage;
+using Windows.Storage.Pickers;
 
 namespace Scarlett.Pages
 {
@@ -58,6 +60,9 @@ namespace Scarlett.Pages
             };
             rows.AddRange(ControllerButtonRows());
             rows.AddRange(TriggerRows());
+            rows.Add(PadRow.Section("Profile files"));
+            rows.Add(new PadRow { Label = "Import controller profile", Invoke = () => ImportControllerProfile(_mapGame) });
+            rows.Add(new PadRow { Label = "Export controller profile", Invoke = () => ExportControllerProfile(_mapGame) });
             rows.Add(PadRow.Section(L10n.Get("Reset")));
             rows.Add(new PadRow
             {
@@ -79,6 +84,78 @@ namespace Scarlett.Pages
                 }),
             });
             return rows;
+        }
+
+        private async void ExportControllerProfile(Game? game)
+        {
+            var data = SettingsStore.Data;
+            var keyboard = game == null ? data.DefaultControllerMap : data.GameControllerMaps.GetValueOrDefault(game.Key);
+            var controller = game == null ? data.DefaultPadRemap : data.GamePadRemaps.GetValueOrDefault(game.Key);
+            var triggers = game == null ? data.DefaultTriggers : data.GameTriggers.GetValueOrDefault(game.Key);
+            var profile = new ControllerProfile(1, keyboard == null ? new() : new(keyboard),
+                controller == null ? new() : new(controller), triggers?.Left, triggers?.Right);
+            try
+            {
+                var picker = new FileSavePicker { SuggestedFileName = "scarlett-controller" };
+                picker.FileTypeChoices.Add("Controller profile JSON", new[] { ".json" });
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainHwnd);
+                if (await picker.PickSaveFileAsync() is { } file) await FileIO.WriteTextAsync(file, profile.Export());
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Controller] profile export failed: {ex.Message}");
+                ShowToast("Could not export the controller profile.");
+            }
+        }
+
+        private async void ImportControllerProfile(Game? game)
+        {
+            var settings = ActiveSettings;
+            try
+            {
+                var picker = new FileOpenPicker();
+                picker.FileTypeFilter.Add(".json");
+                WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainHwnd);
+                if (await picker.PickSingleFileAsync() is not { } file || ActiveSettings != settings) return;
+                var size = (await file.GetBasicPropertiesAsync()).Size;
+                var profile = size <= ControllerProfile.MaximumFileSize
+                    ? ControllerProfile.Parse(await FileIO.ReadTextAsync(file)) : null;
+                if (profile == null) { ShowToast("Invalid controller profile."); return; }
+                if (ActiveSettings != settings) return;
+                Confirm(PanelSide.Full, $"Replace controller mappings in {MapTitle(game)}?", "Import", () =>
+                {
+                    ApplyControllerProfile(game, profile);
+                    ActiveSettings?.Refresh();
+                });
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Controller] profile import failed: {ex.Message}");
+                ShowToast("Could not import the controller profile.");
+            }
+        }
+
+        private static void ApplyControllerProfile(Game? game, ControllerProfile profile)
+        {
+            var data = SettingsStore.Data;
+            var triggers = profile.LeftTrigger is int left && profile.RightTrigger is int right
+                ? new TriggerRange { Left = left, Right = right } : null;
+            if (game == null)
+            {
+                data.DefaultControllerMap = profile.Keyboard;
+                data.DefaultPadRemap = profile.Controller;
+                data.DefaultTriggers = triggers ?? new TriggerRange();
+            }
+            else
+            {
+                data.GameControllerMaps.Remove(game.Key);
+                data.GamePadRemaps.Remove(game.Key);
+                data.GameTriggers.Remove(game.Key);
+                if (profile.Keyboard.Count > 0) data.GameControllerMaps[game.Key] = profile.Keyboard;
+                if (profile.Controller.Count > 0) data.GamePadRemaps[game.Key] = profile.Controller;
+                if (triggers != null) data.GameTriggers[game.Key] = triggers;
+            }
+            SettingsStore.Save();
         }
 
         /// <summary>Whether this Ally's controller chip takes trigger actuation points.</summary>

@@ -54,6 +54,12 @@ Quick Access can open the launcher page for a recently played title from home or
 
 Test both routes with the launcher running in Windows Xbox Mode. Confirm opening a game page uses the existing launcher and preserves the ability to return to the prior game. Test tab ordering with at least two pinned plugins.
 
+## Controller profiles checkpoint
+
+Settings → Controller can import and export validated version 1 JSON profiles for the selected default or per-game map. Files carry keyboard bindings, hardware remaps and trigger ranges without game identifiers or paths. A per-game profile exports explicit overrides. Import requires confirmation before replacing that scope and uses the existing mapping service to apply settings.
+
+On the Ally X, export the default map, import it into a test game's map and verify bindings, back buttons and triggers where supported. Verify the default still applies after closing the game and that invalid files leave settings intact. Custom gestures, radial menus, joystick and gyro configuration, and community distribution are pending.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.

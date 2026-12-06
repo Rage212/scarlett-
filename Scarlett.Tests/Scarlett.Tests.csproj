@@ -35,6 +35,8 @@
     <Compile Include="../Scarlett/Models/StoreItem.cs" Link="Models/StoreItem.cs" />
     <Compile Include="../Scarlett/Services/Downloads/DownloadState.cs" Link="Downloads/DownloadState.cs" />
     <Compile Include="../Scarlett/Services/Downloads/DownloadSleepPolicy.cs" Link="Downloads/DownloadSleepPolicy.cs" />
+    <Compile Include="../Scarlett/Models/ControllerProfile.cs" Link="Models/ControllerProfile.cs" />
+    <Compile Include="../Scarlett/Models/GamepadMapping.cs" Link="Models/GamepadMapping.cs" />
     <Compile Include="../Scarlett/Models/SleepObservation.cs" Link="Models/SleepObservation.cs" />
     <Compile Include="../Scarlett/Services/Power/AdaptivePowerPolicy.cs" Link="Power/AdaptivePowerPolicy.cs" />
     <Compile Include="../Scarlett/Services/Library/LibraryCatalog.cs" Link="Library/LibraryCatalog.cs" />
