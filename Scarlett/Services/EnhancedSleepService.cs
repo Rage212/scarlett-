@@ -16,6 +16,7 @@ namespace Scarlett.Services
         private static DispatcherQueueTimer? _watchdog;
         private static Func<(Game? Game, bool Paused)>? _closeGameMenu;
         private static string? _gameKey;
+        private static SleepDiagnosticWake? _diagnosticWake;
         private static volatile bool _locked;
         private static volatile bool _displayOff;
         private static IntPtr _lastForegroundWindow;
@@ -63,6 +64,7 @@ namespace Scarlett.Services
         {
             if (!SettingsStore.Data.EnhancedSleep) { PowerActions.LegacySleep(); return; }
             if (!Cycle.Begin()) return;
+            _diagnosticWake = null;
             Trace($"sleep requested (foreground PID {pid})");
             Capture(game, paused, pid);
             _watchdog?.Start();
@@ -81,11 +83,14 @@ namespace Scarlett.Services
                 Trace(on ? "display on" : "display off");
                 if (on)
                 {
+                    _diagnosticWake = SleepDiagnostics.DisplayOn() ?? _diagnosticWake;
                     Cycle.ScreenOn();
                     RestoreIfReady();
                     return;
                 }
 
+                _diagnosticWake = null;
+                SleepDiagnostics.DisplayOff();
                 _watchdog?.Stop();
                 if (Cycle.ScreenOff() && SettingsStore.Data.EnhancedSleep)
                     Capture(null, false, foregroundPid, fromDisplayEvent: true);
@@ -98,6 +103,7 @@ namespace Scarlett.Services
             {
                 if (!SettingsStore.Data.EnhancedSleep && !Cycle.Busy) return;
                 Trace(waking ? "Windows reported automatic wake" : "Windows reported system suspend");
+                if (!waking) SleepDiagnostics.MarkSuspend();
                 // Automatic wake can be for background work. Only display-on permits an interactive restore.
             });
         }
@@ -118,7 +124,12 @@ namespace Scarlett.Services
         {
             Trace(SettingsStore.Data.EnhancedSleep ? "enabled" : "disabled");
             UpdateBackgroundActivity();
-            if (!SettingsStore.Data.EnhancedSleep) _lastForegroundWindow = IntPtr.Zero;
+            if (!SettingsStore.Data.EnhancedSleep)
+            {
+                _lastForegroundWindow = IntPtr.Zero;
+                SleepDiagnostics.CancelDisplayObservation();
+                _diagnosticWake = null;
+            }
             else RememberForeground();
         }
 
@@ -177,18 +188,26 @@ namespace Scarlett.Services
             if (!Cycle.TryRestore()) return;
             string? key = _gameKey;
             _gameKey = null;
+            var diagnosticWake = _diagnosticWake;
+            _diagnosticWake = null;
+            long? controllerMs = null;
             try
             {
                 if (key == null) return;
                 var sw = Stopwatch.StartNew();
                 Trace($"restoring {key}");
-                var result = await QuickResume.ResumeAsync(key, TimeSpan.Zero, CanPresent);
+                var result = await QuickResume.ResumeAsync(key, TimeSpan.Zero, CanPresent, ms => controllerMs = ms);
+                SleepDiagnostics.RecordRestore(diagnosticWake, result.HasValue, controllerMs);
                 Trace(result.HasValue
                     ? $"restored {key} in {sw.ElapsedMilliseconds} ms"
                     : $"automatic restore did not complete for {key}; check Quick Resume");
                 if (result.HasValue) _ = System.Threading.Tasks.Task.Run(LogAudioStatus);
             }
-            catch (Exception ex) { Trace($"restore failed for {key}: {ex}"); }
+            catch (Exception ex)
+            {
+                SleepDiagnostics.RecordRestore(diagnosticWake, false, controllerMs);
+                Trace($"restore failed for {key}: {ex}");
+            }
             finally { Cycle.Finish(); }
         }
 

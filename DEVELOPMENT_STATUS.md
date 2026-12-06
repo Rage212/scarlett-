@@ -24,6 +24,12 @@ Settings → Overlay includes a HUD opacity control and a selectable frame-time 
 
 On the Ally X, enable the graph with FPS hidden and confirm it still receives frame times. Test varying the frame limit, changing opacity with a custom theme, opening Quick Access, returning to Scarlett and resuming a game. Verify smooth frame pacing and compare overlay overhead with and without the graph.
 
+## Enhanced Sleep diagnostics checkpoint
+
+The sleep diagnostics page records the 30 most recent display-off intervals, battery readings at both ends, whether a Windows suspend notification arrived after display-off, and available game or controller recovery timings. It can export the saved observations as JSON. It does not change the sleep or Quick Resume policy. The drain estimate covers screen-off time and is shown only when both endpoint readings indicate discharge and the interval lasts at least 15 minutes. Windows SleepStudy is required to verify low-power residency.
+
+For physical validation, record a charger-disconnected power-button cycle in a game and a separate display-off interval without a game. Compare the observation with SleepStudy and the launch trace. Verify duplicate notifications produce one observation, wake and controller times are recorded where applicable, and the JSON export works. Repeat with a lock screen and with AC connected.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.

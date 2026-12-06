@@ -33,6 +33,7 @@
     <Compile Include="../Scarlett/Services/InterfaceScale.cs" Link="Services/InterfaceScale.cs" />
     <Compile Include="../Scarlett/Models/Game.cs" Link="Models/Game.cs" />
     <Compile Include="../Scarlett/Models/StoreItem.cs" Link="Models/StoreItem.cs" />
+    <Compile Include="../Scarlett/Models/SleepObservation.cs" Link="Models/SleepObservation.cs" />
     <Compile Include="../Scarlett/Services/Power/AdaptivePowerPolicy.cs" Link="Power/AdaptivePowerPolicy.cs" />
     <Compile Include="../Scarlett/Services/Library/LibraryCatalog.cs" Link="Library/LibraryCatalog.cs" />
     <Compile Include="../Scarlett/Services/DebugLogger.cs" Link="Services/DebugLogger.cs" />

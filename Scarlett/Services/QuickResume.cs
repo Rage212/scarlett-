@@ -378,12 +378,12 @@ namespace Scarlett.Services
             return await ResumeAsync(key, minShow, canPresent: null);
         }
 
-        internal static async Task<long?> ResumeAsync(string key, TimeSpan minShow, Func<bool>? canPresent)
+        internal static async Task<long?> ResumeAsync(string key, TimeSpan minShow, Func<bool>? canPresent, Action<long>? controllerRecovery = null)
         {
             var entry = SettingsStore.Data.Suspended.FirstOrDefault(s => s.Key == key);
             if (entry == null || _resumingKey != null) return null;
             _resumingKey = key;
-            try { return await RecoverAsync(entry, minShow, canPresent); }
+            try { return await RecoverAsync(entry, minShow, canPresent, controllerRecovery); }
             finally
             {
                 InputGameKey = null;
@@ -392,7 +392,7 @@ namespace Scarlett.Services
             }
         }
 
-        private static async Task<long?> RecoverAsync(SuspendedGame entry, TimeSpan minShow, Func<bool>? canPresent)
+        private static async Task<long?> RecoverAsync(SuspendedGame entry, TimeSpan minShow, Func<bool>? canPresent, Action<long>? controllerRecovery)
         {
             var sw = Stopwatch.StartNew();
             if (canPresent?.Invoke() == false) return null;
@@ -448,6 +448,7 @@ namespace Scarlett.Services
                     return null;
                 }
 
+                long controllerStarted = controllerRecovery != null ? Stopwatch.GetTimestamp() : 0;
                 GameControllerMapping.RefreshAfterResume();
                 // Consume only the device work handled by this attempt. A later notification may queue another.
                 missedDevices = _missedDevices.Remove(entry.Key, out reconnect) || missedDevices;
@@ -459,6 +460,7 @@ namespace Scarlett.Services
                 else if (missedDevices || entry.EnhancedSleep)
                     NudgeDevices(entry);
 
+                controllerRecovery?.Invoke((long)Stopwatch.GetElapsedTime(controllerStarted).TotalMilliseconds);
                 if (cover != IntPtr.Zero) await WaitForTransition();
                 if (canPresent?.Invoke() == false || !GameSession.IsForeground(hwnd)) return null;
                 if (entry.Paused)
