@@ -43,7 +43,7 @@ try {
     if (-not (Wait-Until 25 { $window.Refresh(); !$window.HasExited -and $window.MainWindowHandle -ne 0 })) {
         throw 'The Windows installer did not open a window.'
     }
-    Write-Host 'Verified that the signed installer opens its Windows UI.'
+    Write-Host '::notice::Verified that the signed installer opens its Windows UI.'
 } finally {
     if (!$window.HasExited) {
         $null = $window.CloseMainWindow()
@@ -82,7 +82,7 @@ try {
     } catch {
         $isServer = (Get-CimInstance Win32_OperatingSystem).ProductType -ne 1
         if (!$isServer) { throw }
-        Write-Warning "Windows Server could not deploy the baseline MSIX: $_"
+        Write-Host "::warning::Windows Server could not deploy the baseline MSIX: $_"
         'Installer window verified. The hosted Windows Server runner could not deploy the Scarlett baseline. Client launch and upgrades remain unverified.' >> $env:GITHUB_STEP_SUMMARY
         return
     }
@@ -102,7 +102,7 @@ try {
         if (!$ready.WaitOne(45000)) {
             $isServer = (Get-CimInstance Win32_OperatingSystem).ProductType -ne 1
             if (!$isServer) { throw 'Baseline did not signal that its window opened.' }
-            Write-Warning 'The unchanged 0.2.1 baseline did not activate in the hosted Windows Server session.'
+            Write-Host '::warning::The unchanged baseline could not activate on Windows Server. Scarlett client startup and in-place upgrade remain unverified.'
             'Installer window and baseline deployment verified. The unchanged baseline did not activate on the hosted Windows Server runner. In-place launch remains unverified.' >> $env:GITHUB_STEP_SUMMARY
             return
         }
@@ -124,7 +124,9 @@ try {
             if ($saved.Colourway -ne 'midnight' -or !$saved.EnhancedSleep -or $saved.DefaultControllerMap.BackLeft -ne 65) {
                 throw 'The test preferences did not survive the in-place update.'
             }
-            "Verified a signed in-place update from $baselineVersion to $($after.Version), app relaunch, widget version, and retained test preferences." >> $env:GITHUB_STEP_SUMMARY
+            $verified = "Verified a signed in-place update from $baselineVersion to $($after.Version), app relaunch, widget version, and retained test preferences."
+            Write-Host "::notice::$verified"
+            $verified >> $env:GITHUB_STEP_SUMMARY
         } finally { $update.Dispose() }
     } finally { $ready.Dispose() }
 } finally {
