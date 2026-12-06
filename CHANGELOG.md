@@ -3,6 +3,14 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.8 (2026-12-06) — Blades experimental checkpoint
+
+- Driver-level AMD frame-rate target control, where the graphics driver supports it.
+- Experimental Ally controller RGB colour and brightness via Windows LampArray; foreground access only.
+- Remote Play client discovery, drive usage overview and opt-in local save ZIP backups.
+- Optional launcher startup sound, shareable appearance profiles and local declarative plugin import.
+- Hardware and runtime validation pending; not a published release.
+
 ## 0.2.7 (2026-12-06)
 
 - Serialize blade navigation and retain the Settings visual tree between tabs.

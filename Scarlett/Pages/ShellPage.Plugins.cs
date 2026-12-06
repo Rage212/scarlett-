@@ -16,6 +16,7 @@ namespace Scarlett.Pages
             var rows = new List<PadRow>
             {
                 new() { Label = "Browse repository catalogue", Invoke = BrowsePlugins },
+                new() { Label = "Import declarative plugin file", Detail = "Import an API 1 JSON manifest. No executable code is accepted.", Invoke = ImportLocalOverlayPlugin },
                 new() { Label = "Plugin safe mode", Value = () => d.PluginSafeMode ? "On" : "Off",
                     Adjust = _ => { d.PluginSafeMode = !d.PluginSafeMode; SettingsStore.Save(); } },
             };

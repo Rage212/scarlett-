@@ -38,6 +38,8 @@ namespace Scarlett.Pages
                 new() { Label = "Edit custom colours", Glyph = "\uE70F", Invoke = EditAppearance },
                 new() { Label = "Import theme JSON", Glyph = "\uE8E5", Invoke = ImportAppearance },
                 new() { Label = "Export theme JSON", Glyph = "\uE74E", Invoke = ExportAppearance },
+                new() { Label = "Import appearance profile", Detail = "Import palette, library card size and sound preferences. Layout changes are deliberately excluded.", Invoke = ImportAppearanceProfile },
+                new() { Label = "Export appearance profile", Invoke = ExportAppearanceProfile },
                 new() { Label = "Reset appearance", Glyph = "\uE777", Invoke = () => Confirm(PanelSide.Full,
                     "Restore Original Scarlett, reset the library card size and remove the saved custom palette?", "Reset appearance", () =>
                     {
