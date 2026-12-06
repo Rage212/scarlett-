@@ -3,6 +3,11 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.6 (2026-12-06)
+
+- Add optional animated Blades dashboard with embedded Settings and Classic fallback.
+- Increment both package versions for in-place installation. Experimental UI validation pending.
+
 ## 0.2.5 (2026-12-06)
 
 - Organize the library sidebar into storefronts, favourites, recently played games, and custom collections. Add adjustable library card sizes.
