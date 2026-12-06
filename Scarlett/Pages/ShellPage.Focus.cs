@@ -127,6 +127,8 @@ namespace Scarlett.Pages
                         case PadButton.Up when index > 0: SelectRail(lib, index - 1); break;
                         case PadButton.Up: SetZone(Zone.Header, HeaderItems().Count - 1); break;
                         case PadButton.Down when index < count - 1: SelectRail(lib, index + 1); break;
+                        case PadButton.A when lib && index >= 0 && index < count && _libRail[index].Category:
+                            ToggleLibraryCategory(); break;
                         case PadButton.Right or PadButton.A: SetZone(Zone.Content); break;
                         case PadButton.B: SetZone(Zone.Content); ShowTab(Tab.Home); break;
                     }
@@ -138,7 +140,7 @@ namespace Scarlett.Pages
 
         private void SelectRail(bool library, int index)
         {
-            if (library) { _libRailIndex = index; BuildLibrary(); }
+            if (library) SelectLibRail(index);
             else { _storeIndex = index; ShowStore(); }
             RefreshFocusVisuals();
             UiSound.Play(ElementSoundKind.Focus);

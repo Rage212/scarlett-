@@ -102,6 +102,8 @@ namespace Scarlett.Pages
                 _ => null,
             };
             var rows = new List<PadRow>();
+            if (_tab == Tab.Library && !InDownloads && LibGrid.Current?.Tag is LibraryEntry libraryGame)
+                AddLibraryOrganizeRows(rows, libraryGame);
             string title;
             if (focused is Game g)
             {

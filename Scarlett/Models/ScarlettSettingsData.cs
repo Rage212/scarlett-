@@ -20,6 +20,18 @@ namespace Scarlett.Models
         public HashSet<string> EnabledPlugins { get; set; } = new();
         public bool EnhancedSleep { get; set; }
         public bool AutoSuspendOnSwitch { get; set; } = true;
+        public string? LibrarySection { get; set; }
+        public bool LibraryStorefrontsCollapsed { get; set; }
+        public bool LibraryCollectionsCollapsed { get; set; }
+        public bool LibraryHideEmptyStores { get; set; }
+        public bool LibraryHideCounts { get; set; }
+        public bool LibraryHideStoreBadges { get; set; }
+        public bool LibrarySearchAll { get; set; }
+        public List<GameSource> LibraryStoreOrder { get; set; } = new();
+        public HashSet<GameSource> LibraryHiddenStores { get; set; } = new();
+        public HashSet<GameSource> LibraryInstalledStores { get; set; } = new();
+        public HashSet<string> LibraryFavourites { get; set; } = new();
+        public Dictionary<string, HashSet<string>> LibraryCollections { get; set; } = new();
         public bool HideGamePass { get; set; }
         public bool HideStore { get; set; }
         public bool HideFriends { get; set; }

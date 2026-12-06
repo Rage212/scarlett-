@@ -1087,7 +1087,7 @@ namespace Scarlett.Pages
             }
             CloseAllPanels();
             CloseLaunch();
-            if (where == "library") { if (InDownloads) { _libRailIndex = 0; _libraryDirty = true; } ShowTab(Tab.Library); }
+            if (where == "library") { if (InDownloads) { _pendingLibraryRail = RailKind.Installed; _libraryDirty = true; } ShowTab(Tab.Library); }
             else if (where == "home") ShowTab(Tab.Home);
             else if (where == "system") { ShowTab(Tab.Home); OpenSystem(); }
         }

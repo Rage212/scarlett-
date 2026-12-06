@@ -117,6 +117,21 @@ namespace Scarlett.Tests
             Assert.Equal(names, string.Join("|", matches.Select(e => e.Name)));
         }
 
+        [Fact]
+        public void StorefrontInstallationStatusUsesTheSelectedStore()
+        {
+            var entries = Build(
+                new[] { Installed("Alpha", GameSource.Steam, "alpha"), Installed("Zeta", GameSource.Epic, "zeta") },
+                owned: new[] { Owned("Alpha", GameSource.Epic, "alpha-epic") });
+
+            var results = LibraryCatalog.FilterAndSort(entries, "", true, GameSource.Epic, LibrarySort.Installation, _ => null).ToList();
+
+            Assert.Equal(new[] { "Zeta", "Alpha" }, results.Select(entry => entry.Name));
+            Assert.True(results[1].IsInstalledAt(GameSource.Steam));
+            Assert.False(results[1].IsInstalledAt(GameSource.Epic));
+            Assert.Single(results[1].Owned);
+        }
+
         private static List<LibraryEntry> Build(Game[]? visible = null, Game[]? hidden = null, StoreItem[]? owned = null) =>
             LibraryCatalog.Build(visible ?? [], hidden ?? [],
                 (owned ?? []).GroupBy(item => item.Source).ToDictionary(group => group.Key, group => group.ToList()));

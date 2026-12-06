@@ -179,19 +179,25 @@
                 <ColumnDefinition Width="190"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
-            <StackPanel Spacing="6">
+            <Grid RowSpacing="6">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
                     <Border Style="{StaticResource PillGlyph}"><TextBlock Text="LT" Style="{StaticResource GlyphText}"/></Border>
                     <Border Style="{StaticResource PillGlyph}"><TextBlock Text="RT" Style="{StaticResource GlyphText}"/></Border>
                     <TextBlock x:Uid="ShellPageSection" Style="{StaticResource HintText}" FontSize="12" Margin="4,0,0,0"/>
                 </StackPanel>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled">
                 <Grid>
                     <Border x:Name="LibRailIndicator" Height="42" VerticalAlignment="Top" CornerRadius="8" Background="#24FFFFFF">
                         <Rectangle Width="3" Margin="0,9" HorizontalAlignment="Left" RadiusX="1.5" RadiusY="1.5" Fill="White"/>
                     </Border>
                     <StackPanel x:Name="LibRail"/>
                 </Grid>
-            </StackPanel>
+                </ScrollViewer>
+            </Grid>
             <Grid Grid.Column="1" RowSpacing="10">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>

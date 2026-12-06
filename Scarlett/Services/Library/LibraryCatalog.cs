@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace Scarlett.Services.Library
 {
-    internal enum LibrarySort { Recent, Alphabetical, MostPlayed }
+    internal enum LibrarySort { Recent, Alphabetical, MostPlayed, Installation }
 
     /// <summary>One title with its installed copies and owned copies from other stores.</summary>
     internal sealed class LibraryEntry
@@ -16,6 +16,8 @@ namespace Scarlett.Services.Library
         public List<Game> Games { get; } = new();
         public List<StoreItem> Owned { get; } = new();
         public bool Installed => Games.Count > 0;
+        public bool IsInstalledAt(GameSource? source) =>
+            source is { } store ? Games.Any(game => game.Source == store) : Installed;
         public Game? Primary => Games.OrderByDescending(g => g.LastPlayed).FirstOrDefault();
         public long LastPlayed => Games.Count > 0 ? Games.Max(g => g.LastPlayed) : 0;
         public IEnumerable<GameSource> Sources => Games.Select(g => g.Source).Concat(Owned.Select(o => o.Source)).Distinct();
@@ -84,7 +86,7 @@ namespace Scarlett.Services.Library
                 : e.Installed || showAllGames);
             if (source is GameSource filter) matches = matches.Where(e => e.Sources.Contains(filter));
 
-            var installedFirst = matches.OrderByDescending(e => e.Installed);
+            var installedFirst = matches.OrderByDescending(e => e.IsInstalledAt(source));
             var ordered = sort switch
             {
                 LibrarySort.Recent => installedFirst.ThenByDescending(e => e.LastPlayed),

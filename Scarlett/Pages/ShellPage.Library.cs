@@ -21,13 +21,14 @@ namespace Scarlett.Pages
     // Library, Game Pass and Store tabs.
     public sealed partial class ShellPage
     {
-        private enum RailKind { Installed, AllGames, Apps, Downloads, Hidden }
+        private enum RailKind { Installed, AllGames, Favourites, Recent, Storefronts, Storefront, Collections, Collection, Apps, Downloads, Hidden }
 
         private List<LibraryEntry>? _entries;
         private List<LibraryEntry> Entries => _entries ??= BuildEntries();
         private bool _libraryDirty = true;
         private RailKind? _pendingLibraryRail;
-        private GameSource? _storeFilter;
+        private string? _activeLibrarySection;
+
 
         private List<LibraryEntry> BuildEntries()
         {
@@ -58,7 +59,7 @@ namespace Scarlett.Pages
             if (StoreIconUrls.TryGetValue(source, out var url))
                 _ = ArtworkService.GetUrlAsync(url, $"storeicon_{source}").ContinueWith(t => DispatcherQueue.TryEnqueue(() =>
                 {
-                    if (t.Result != null) icon.Image = new BitmapImage { UriSource = new Uri(t.Result), DecodePixelWidth = 32 };
+                    if (t.Status == TaskStatus.RanToCompletion && t.Result != null) icon.Image = new BitmapImage { UriSource = new Uri(t.Result), DecodePixelWidth = 32 };
                 }), TaskScheduler.Default);
             return _storeIcons[source] = icon;
         }
@@ -71,7 +72,9 @@ namespace Scarlett.Pages
         /// <summary>A Library rail entry: a games filter (by source), Apps, or Downloads.</summary>
         private sealed record RailEntry(string Label, RailKind Kind, GameSource? Source)
         {
-            public bool Apps => Kind == RailKind.Apps;
+            public string Key => Source is { } source ? $"store:{source}" :
+                Kind == RailKind.Collection ? $"collection:{Label}" : Kind.ToString();
+            public bool Category => Kind is RailKind.Storefronts or RailKind.Collections;
         }
 
         private const double RailRow = 42, RailGap = 6, RailHeader = 34;
@@ -124,19 +127,35 @@ namespace Scarlett.Pages
 
         private void BuildLibraryCore()
         {
+            var settings = SettingsStore.Data;
+            string? selected = _pendingLibraryRail?.ToString() ?? _activeLibrarySection ?? settings.LibrarySection;
+            _pendingLibraryRail = null;
             _libRail.Clear();
-            _libRail.Add(new RailEntry("Installed", RailKind.Installed, null));
-            _libRail.Add(new RailEntry("All games", RailKind.AllGames, null));
-            _libRail.Add(new RailEntry("All apps", RailKind.Apps, null));
-            _libRail.Add(new RailEntry("Downloads", RailKind.Downloads, null));
-            if (LibraryService.Hidden.Count > 0) _libRail.Add(new RailEntry("Hidden", RailKind.Hidden, null));
-            if (_pendingLibraryRail is RailKind requested)
+            _libRail.Add(new("Installed", RailKind.Installed, null));
+            _libRail.Add(new("All games", RailKind.AllGames, null));
+            _libRail.Add(new("Favourites", RailKind.Favourites, null));
+            _libRail.Add(new("Recently played", RailKind.Recent, null));
+            _libRail.Add(new("Storefronts", RailKind.Storefronts, null));
+            if (!settings.LibraryStorefrontsCollapsed)
             {
-                _libRailIndex = Math.Max(0, _libRail.FindIndex(row => row.Kind == requested));
-                _pendingLibraryRail = null;
+                var detected = Entries.SelectMany(e => e.Sources).ToHashSet();
+                foreach (var source in OrderedStorefronts())
+                    if (!settings.LibraryHiddenStores.Contains(source) &&
+                        (!settings.LibraryHideEmptyStores || detected.Contains(source)))
+                        _libRail.Add(new(source == GameSource.Xbox ? "Xbox / Game Pass" : StoreName(source), RailKind.Storefront, source));
             }
-            _libRailIndex = Math.Clamp(_libRailIndex, 0, _libRail.Count - 1);
+            _libRail.Add(new("Custom collections", RailKind.Collections, null));
+            if (!settings.LibraryCollectionsCollapsed)
+                foreach (string name in settings.LibraryCollections.Keys.OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase))
+                    _libRail.Add(new(name, RailKind.Collection, null));
+            _libRail.Add(new("All apps", RailKind.Apps, null));
+            _libRail.Add(new("Downloads", RailKind.Downloads, null));
+            if (LibraryService.Hidden.Count > 0) _libRail.Add(new("Hidden", RailKind.Hidden, null));
+
+            int index = _libRail.FindIndex(row => row.Key == selected);
+            _libRailIndex = index >= 0 ? index : 0;
             var entry = _libRail[_libRailIndex];
+            _activeLibrarySection = entry.Key;
             BuildLibRail();
 
             bool downloads = entry.Kind == RailKind.Downloads;
@@ -178,30 +197,31 @@ namespace Scarlett.Pages
             }
             else
             {
-                var shown = LibraryCatalog.FilterAndSort(
-                    Entries, query, entry.Kind == RailKind.AllGames, _storeFilter, _sort, PlayStats.SecondsPlayed).ToList();
+                bool searchAll = query.Length > 0 && settings.LibrarySearchAll;
+                var shown = FilterLibrary(entry, query, searchAll).ToList();
                 foreach (var e in shown)
                 {
                     var item = new CoverItem
                     {
-                        Title = e.Name, Tag = e, Opacity = e.Installed ? 1 : 0.45, Badge = e.Installed ? "" : "Not installed",
-                        StoreIcons = e.Sources.Where(StoreIconUrls.ContainsKey).Select(MakeStoreIcon).ToList(),
+                        Title = e.Name, Tag = e, Opacity = e.IsInstalledAt(searchAll ? null : entry.Source) ? 1 : 0.45,
+                        Badge = e.IsInstalledAt(searchAll ? null : entry.Source) ? "" : "Not installed",
+                        StoreIcons = settings.LibraryHideStoreBadges ? new() : e.Sources.Where(StoreIconUrls.ContainsKey).Select(MakeStoreIcon).ToList(),
                         Artwork = e.Primary is Game game ? () => CoverArtAsync(game) : e.Owned.FirstOrDefault() is StoreItem owned
                             ? () => ArtworkService.StoreArtAsync(owned.CoverUrl, e.MatchName, ArtKind.Cover, $"store_{owned.Source}_{owned.Id}_cover") : null,
                     };
                     items.Add(item);
                 }
-                if (query.Length == 0 && _storeFilter is (null or GameSource.Manual))
+                if (query.Length == 0 && entry.Kind is (RailKind.AllGames or RailKind.Installed))
                     items.Add(new CoverItem { Title = L10n.Get("AddAGame"), Icon = "\uE710", Tag = "add:game" });
                 count = shown.Count;
-                var filter = _storeFilter is GameSource sf ? StoreName(sf) : "All stores";
+                var filter = searchAll ? "All games" : entry.Label;
                 LibCountText.Text = (count == 1 ? "1 game" : $"{count} games") + "  ·  " + filter;
             }
             LibGrid.SetItems(items, query.Length > 0 ? $"No matches for “{query}”" :
                 entry.Kind == RailKind.Apps ? L10n.Get("NoAppsYet") : entry.Kind == RailKind.Hidden ? L10n.Get("NothingHidden") : L10n.Get("NoGamesHereYet"), focusTag);
             bool games = entry.Kind is not (RailKind.Apps or RailKind.Hidden);
             SortHint.Visibility = games ? Visibility.Visible : Visibility.Collapsed;
-            SortText.Text = SortName(_sort) + (_storeFilter is GameSource sfx ? "  ·  " + StoreName(sfx) : "");
+            SortText.Text = SortName(entry.Kind == RailKind.Recent ? LibrarySort.Recent : _sort);
         }
 
         private static async Task<string?> CoverArtAsync(Game game) =>
@@ -209,23 +229,90 @@ namespace Scarlett.Pages
 
         private void BuildLibRail()
         {
+            var settings = SettingsStore.Data;
             var rows = new List<(string, string?, bool)> { ("Games", null, true) };
             foreach (var r in _libRail)
             {
                 if (r.Kind == RailKind.Apps) rows.Add(("Apps", null, true));
                 if (r.Kind == RailKind.Downloads) rows.Add(("Manage", null, true));
-                int count = r.Kind switch
+                string? detail = r.Kind switch
                 {
-                    RailKind.Apps => LibraryService.Apps.Count(a => !LibraryService.IsHidden(a)),
-                    RailKind.Hidden => LibraryService.Hidden.Count,
-                    RailKind.Downloads => DownloadManager.Jobs.Count,
-                    RailKind.Installed => Entries.Count(e => e.Installed),
-                    _ => Entries.Count,
+                    RailKind.Storefronts => settings.LibraryStorefrontsCollapsed ? "+" : "−",
+                    RailKind.Collections => settings.LibraryCollectionsCollapsed ? "+" : "−",
+                    _ when settings.LibraryHideCounts => null,
+                    RailKind.Apps => LibraryService.Apps.Count(a => !LibraryService.IsHidden(a)).ToString(),
+                    RailKind.Hidden => LibraryService.Hidden.Count.ToString(),
+                    RailKind.Downloads => DownloadManager.Jobs.Count > 0 ? DownloadManager.Jobs.Count.ToString() : null,
+                    _ => LibrarySectionEntries(r).Count(e => e.IsInstalledAt(r.Source) || !InstalledOnly(r)).ToString(),
                 };
-                rows.Add((r.Label, r.Kind == RailKind.Downloads && count == 0 ? null : count.ToString(), false));
+                rows.Add((r.Label, detail, false));
             }
-            _libRailRows = BuildRail(LibRail, LibRailIndicator, rows, _libRailIndex, i => { _libRailIndex = i; BuildLibrary(); });
+            _libRailRows = BuildRail(LibRail, LibRailIndicator, rows, _libRailIndex, i =>
+            {
+                bool category = _libRail[i].Category;
+                SelectLibRail(i);
+                if (category) ToggleLibraryCategory();
+            });
+            for (int i = 0; i < _libRail.Count; i++)
+            {
+                var entry = _libRail[i];
+                if (_libRailRows[i] is not Grid row) continue;
+                if (entry.Kind is RailKind.Storefront or RailKind.Collection)
+                    row.Children[0].SetValue(FrameworkElement.MarginProperty, new Thickness(20, 0, 0, 0));
+                if (entry.Source is GameSource source && StoreIconUrls.ContainsKey(source))
+                {
+                    var logo = new Image { Width = 16, Height = 16, HorizontalAlignment = HorizontalAlignment.Left };
+                    logo.SetBinding(Image.SourceProperty, new Microsoft.UI.Xaml.Data.Binding
+                    {
+                        Source = MakeStoreIcon(source), Path = new PropertyPath(nameof(StoreIcon.Image)),
+                    });
+                    row.Children.Add(logo);
+                }
+            }
             RefreshFocusVisuals();
+            if (_zone == Zone.Rail) _libRailRows[_libRailIndex].StartBringIntoView();
+        }
+
+        private static List<GameSource> OrderedStorefronts() =>
+            SettingsStore.Data.LibraryStoreOrder.Where(source => Enum.IsDefined(source))
+                .Concat(Enum.GetValues<GameSource>()).Distinct().ToList();
+
+        private bool InstalledOnly(RailEntry row) => row.Kind == RailKind.Installed ||
+            row.Source is GameSource source && SettingsStore.Data.LibraryInstalledStores.Contains(source);
+
+        private IEnumerable<LibraryEntry> LibrarySectionEntries(RailEntry row)
+        {
+            var settings = SettingsStore.Data;
+            return row.Kind switch
+            {
+                RailKind.Favourites => Entries.Where(e => settings.LibraryFavourites.Contains(e.Key)),
+                RailKind.Recent => Entries.Where(e => e.LastPlayed > 0),
+                RailKind.Collection => Entries.Where(e => settings.LibraryCollections[row.Label].Contains(e.Key)),
+                RailKind.Storefront => Entries.Where(e => e.Sources.Contains(row.Source!.Value)),
+                _ => Entries,
+            };
+        }
+
+        private IEnumerable<LibraryEntry> FilterLibrary(RailEntry row, string query, bool searchAll)
+        {
+            var entries = searchAll ? Entries : LibrarySectionEntries(row);
+            var source = searchAll ? null : row.Source;
+            if (!searchAll && InstalledOnly(row)) entries = entries.Where(e => e.IsInstalledAt(source));
+            return LibraryCatalog.FilterAndSort(entries, query, true, source,
+                row.Kind == RailKind.Recent && !searchAll ? LibrarySort.Recent : _sort, PlayStats.SecondsPlayed);
+        }
+
+        private void ToggleLibraryCategory()
+        {
+            var data = SettingsStore.Data;
+            switch (_libRail[_libRailIndex].Kind)
+            {
+                case RailKind.Storefronts: data.LibraryStorefrontsCollapsed = !data.LibraryStorefrontsCollapsed; break;
+                case RailKind.Collections: data.LibraryCollectionsCollapsed = !data.LibraryCollectionsCollapsed; break;
+                default: return;
+            }
+            SettingsStore.Save();
+            BuildLibrary();
         }
 
         private bool InDownloads => _tab == Tab.Library && _libRailIndex >= 0 && _libRailIndex < _libRail.Count && _libRail[_libRailIndex].Kind == RailKind.Downloads;
@@ -304,7 +391,7 @@ namespace Scarlett.Pages
                 var url = job.Item.HeroUrl ?? job.Item.CoverUrl;
                 if (url != null)
                     _ = ArtworkService.GetUrlAsync(url, $"store_{job.Source}_{job.Item.Id}_{(job.Item.HeroUrl != null ? "hero" : "cover")}")
-                        .ContinueWith(t => DispatcherQueue.TryEnqueue(() => { if (t.Result != null) art.Source = new BitmapImage { UriSource = new Uri(t.Result), DecodePixelWidth = big ? 640 : 256 }; }), TaskScheduler.Default);
+                        .ContinueWith(t => DispatcherQueue.TryEnqueue(() => { if (t.Status == TaskStatus.RanToCompletion && t.Result != null) art.Source = new BitmapImage { UriSource = new Uri(t.Result), DecodePixelWidth = big ? 640 : 256 }; }), TaskScheduler.Default);
 
                 var status = new TextBlock { FontSize = big ? 15 : 13, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis };
                 var progress = new ProgressBar { Height = big ? 6 : 4, Minimum = 0, Maximum = 1, Foreground = new SolidColorBrush(Colors.White), Background = new SolidColorBrush(ColorHelper.FromArgb(0x33, 255, 255, 255)) };
@@ -443,7 +530,7 @@ namespace Scarlett.Pages
                     CornerRadius = new CornerRadius(8),
                     Children =
                     {
-                        new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center },
+                        new TextBlock { Text = label, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, count == null ? 0 : 35, 0) },
                     }
                 };
                 result.Add(row);
@@ -480,25 +567,93 @@ namespace Scarlett.Pages
 
         private void SelectLibRail(int index)
         {
-            _libRailIndex = index;
+            if (index < 0 || index >= _libRail.Count) return;
+            _activeLibrarySection = _libRail[index].Key;
+            if (!_libRail[index].Category && SettingsStore.Data.LibrarySection != _activeLibrarySection)
+            {
+                SettingsStore.Data.LibrarySection = _activeLibrarySection;
+                SettingsStore.Save();
+            }
             BuildLibrary();
             UiSound.Play(ElementSoundKind.MoveNext);
         }
 
         private void Sort_Tapped(object sender, TappedRoutedEventArgs e) { if (LibraryHasSort) OpenSortAndFilter(); }
 
-        /// <summary>Sorting and the store filter apply to the game lists (not Apps or Hidden).</summary>
+        private static void ToggleMembership<T>(HashSet<T> items, T item)
+        {
+            if (!items.Add(item)) items.Remove(item);
+        }
+
+        private void AddLibraryOrganizeRows(List<PadRow> rows, LibraryEntry game)
+        {
+            var data = SettingsStore.Data;
+            void Change(Action action)
+            {
+                action();
+                SettingsStore.Save();
+                CloseAllPanels();
+                BuildLibrary();
+            }
+            rows.Add(new PadRow
+            {
+                Label = data.LibraryFavourites.Contains(game.Key) ? "Remove from favourites" : "Add to favourites",
+                Invoke = () => Change(() => ToggleMembership(data.LibraryFavourites, game.Key)),
+            });
+            foreach (var (name, members) in data.LibraryCollections.OrderBy(pair => pair.Key, StringComparer.CurrentCultureIgnoreCase))
+                rows.Add(new PadRow
+                {
+                    Label = members.Contains(game.Key) ? $"Remove from {name}" : $"Add to {name}",
+                    Invoke = () => Change(() => ToggleMembership(members, game.Key)),
+                });
+        }
+
+        private void OpenNewCollection()
+        {
+            var box = new TextBox { PlaceholderText = "Collection name", MaxLength = 60, Margin = new Thickness(0, 0, 0, 16) };
+            var panel = new PadPanel(PanelSide.Right, "Custom collections", "New collection") { Extra = box };
+            void SaveCollection()
+            {
+                string name = box.Text.Trim();
+                var data = SettingsStore.Data;
+                if (name.Length == 0 || data.LibraryCollections.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))
+                {
+                    ShowToast("Enter a unique collection name.");
+                    return;
+                }
+                data.LibraryCollections.Add(name, new());
+                data.LibraryCollectionsCollapsed = false;
+                _activeLibrarySection = data.LibrarySection = $"collection:{name}";
+                SettingsStore.Save();
+                CloseAllPanels();
+                BuildLibrary();
+            }
+            box.KeyDown += (_, e) =>
+            {
+                if (e.Key != Windows.System.VirtualKey.Enter) return;
+                e.Handled = true;
+                SaveCollection();
+            };
+            panel.List.SetRows(new List<PadRow>
+            {
+                new() { Label = L10n.Get("TypeAName"), Invoke = () => box.Focus(FocusState.Programmatic) },
+                new() { Label = L10n.Get("Save"), Invoke = SaveCollection },
+            });
+            Push(panel);
+        }
+
         private bool LibraryHasSort => _libRailIndex >= 0 && _libRailIndex < _libRail.Count && _libRail[_libRailIndex].Kind is not (RailKind.Apps or RailKind.Hidden);
 
         private static string SortName(LibrarySort mode) => mode switch
         {
             LibrarySort.Alphabetical => L10n.Get("AZ"),
             LibrarySort.MostPlayed => L10n.Get("MostPlayed"),
+            LibrarySort.Installation => "Installation status",
             _ => L10n.Get("RecentlyPlayed"),
         };
 
         /// <summary>
-        /// X in the Library: how the games are sorted and which store they're from. A applies a choice straight away
+        /// X in the Library: how the games are sorted and how the sidebar is configured. A applies a choice straight away
         /// (the list updates behind the panel); B closes it.
         /// </summary>
         private void OpenSortAndFilter()
@@ -507,26 +662,69 @@ namespace Scarlett.Pages
             void Fill(int focus)
             {
                 var rows = new List<PadRow> { PadRow.Section(L10n.Get("SortBy")) };
-                foreach (var mode in new[] { LibrarySort.Recent, LibrarySort.Alphabetical, LibrarySort.MostPlayed })
+                foreach (var mode in Enum.GetValues<LibrarySort>())
                     rows.Add(new PadRow
                     {
                         Label = SortName(mode), Glyph = _sort == mode ? "\uE73E" : "",
                         Detail = mode == LibrarySort.MostPlayed ? L10n.Get("ByTimePlayedFromYourLaunchersAndScarlett") : null,
                         Invoke = () => { int at = panel.List.Index; _sort = mode; BuildLibrary(); UpdateFooter(); Fill(at); },
                     });
-                rows.Add(PadRow.Section(L10n.Get("Store")));
-                var stores = new List<GameSource?> { null };
-                foreach (GameSource src in Enum.GetValues<GameSource>())
-                    if (Entries.Any(e => e.Sources.Contains(src))) stores.Add(src);
-                foreach (var store in stores)
+                var settings = SettingsStore.Data;
+                var entry = _libRail[_libRailIndex];
+                void Change(Action apply)
+                {
+                    apply();
+                    SettingsStore.Save();
+                    BuildLibrary();
+                    Fill(panel.List.Index);
+                }
+                rows.Add(PadRow.Section("Library sidebar"));
+                if (entry.Source is GameSource storefront)
+                    rows.Add(new PadRow { Label = "Installed only in this storefront",
+                        Value = () => settings.LibraryInstalledStores.Contains(storefront) ? "On" : "Off",
+                        Invoke = () => Change(() => ToggleMembership(settings.LibraryInstalledStores, storefront)) });
+                rows.Add(new PadRow { Label = "Search scope", Value = () => settings.LibrarySearchAll ? "Entire library" : "Current section",
+                    Invoke = () => Change(() => settings.LibrarySearchAll = !settings.LibrarySearchAll) });
+                rows.Add(new PadRow { Label = "Sidebar counts", Value = () => settings.LibraryHideCounts ? "Off" : "On",
+                    Invoke = () => Change(() => settings.LibraryHideCounts = !settings.LibraryHideCounts) });
+                rows.Add(new PadRow { Label = "Store logos on artwork", Value = () => settings.LibraryHideStoreBadges ? "Off" : "On",
+                    Invoke = () => Change(() => settings.LibraryHideStoreBadges = !settings.LibraryHideStoreBadges) });
+                rows.Add(new PadRow { Label = "Hide unused storefronts", Value = () => settings.LibraryHideEmptyStores ? "On" : "Off",
+                    Invoke = () => Change(() => settings.LibraryHideEmptyStores = !settings.LibraryHideEmptyStores) });
+                rows.Add(new PadRow { Label = "New collection", Invoke = OpenNewCollection });
+                if (entry.Kind == RailKind.Collection)
+                    rows.Add(new PadRow { Label = "Delete collection", Invoke = () =>
+                        Confirm(PanelSide.Right, $"Delete {entry.Label}?", "Delete", () =>
+                        {
+                            settings.LibraryCollections.Remove(entry.Label);
+                            _activeLibrarySection = settings.LibrarySection = RailKind.Collections.ToString();
+                            SettingsStore.Save();
+                            CloseAllPanels();
+                            BuildLibrary();
+                        }) });
+                rows.Add(PadRow.Section("Storefront order and visibility"));
+                foreach (var store in OrderedStorefronts())
                     rows.Add(new PadRow
                     {
-                        Label = store is GameSource s ? StoreName(s) : "All stores", Glyph = _storeFilter == store ? "\uE73E" : "",
-                        Invoke = () => { int at = panel.List.Index; _storeFilter = store; BuildLibrary(); UpdateFooter(); Fill(at); },
+                        Label = StoreName(store), Detail = "Left/right to move · A to show or hide",
+                        Value = () => settings.LibraryHiddenStores.Contains(store) ? "Hidden" : "Shown",
+                        Invoke = () => Change(() => ToggleMembership(settings.LibraryHiddenStores, store)),
+                        Adjust = direction =>
+                        {
+                            var order = OrderedStorefronts();
+                            int at = order.IndexOf(store);
+                            int next = at + direction;
+                            if (next < 0 || next >= order.Count) return;
+                            (order[at], order[next]) = (order[next], order[at]);
+                            settings.LibraryStoreOrder = order;
+                            SettingsStore.Save();
+                            BuildLibrary();
+                            Fill(panel.List.Index + direction);
+                        },
                     });
                 panel.List.SetRows(rows, focus);
             }
-            Fill(1 + Array.IndexOf(new[] { LibrarySort.Recent, LibrarySort.Alphabetical, LibrarySort.MostPlayed }, _sort));
+            Fill(1 + Array.IndexOf(Enum.GetValues<LibrarySort>(), _sort));
             panel.SetHints(("A", L10n.Get("Choose")), ("B", L10n.Get("Done")));
             Push(panel);
         }
