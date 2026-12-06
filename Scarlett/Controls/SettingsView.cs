@@ -104,6 +104,8 @@ namespace Scarlett.Controls
             ShowPage(_categories[0]);
         }
 
+        public bool EmbeddedNavigation { get; set; }
+
         public bool Handle(PadButton button)
         {
             if (button is PadButton.LB or PadButton.RB)
@@ -247,12 +249,12 @@ namespace Scarlett.Controls
         {
             if (_editingValue) _host.SetHints(("←→", "Change value"), ("A / B", "Done"));
             else if (!_onRail && ActivePage.SettingsHints is { } hints) _host.SetHints(hints);
-            else if (_onRail) _host.SetHints(("↑↓", "Move"), ("LB / RB", "Switch category"), ("A", L10n.Get("OpenCategory")), ("B", L10n.Get("CloseSettings")));
+            else if (_onRail) _host.SetHints(("↑↓", "Move"), (EmbeddedNavigation ? "↑↓" : "LB / RB", EmbeddedNavigation ? "Move" : "Switch category"), ("A", L10n.Get("OpenCategory")), ("B", EmbeddedNavigation ? L10n.Get("Home") : L10n.Get("CloseSettings")));
             else if (_history.Count == 1)
-                _host.SetHints(("LB / RB", "Switch category"), ("A", CanEditValue ? "Edit value" : "Select"), ("← / B", "Back to categories"));
+                _host.SetHints((EmbeddedNavigation ? "↑↓" : "LB / RB", EmbeddedNavigation ? "Move" : "Switch category"), ("A", CanEditValue ? "Edit value" : "Select"), ("← / B", "Back to categories"));
             else if (ActivePage.List.Visibility == Visibility.Collapsed)
-                _host.SetHints(("LB / RB", "Switch category"), ("B", L10n.Get("Back")));
-            else _host.SetHints(("LB / RB", "Switch category"), ("A", L10n.Get("Select")), ("← / B", "Back"));
+                _host.SetHints((EmbeddedNavigation ? "↑↓" : "LB / RB", EmbeddedNavigation ? "Move" : "Switch category"), ("B", L10n.Get("Back")));
+            else _host.SetHints((EmbeddedNavigation ? "↑↓" : "LB / RB", EmbeddedNavigation ? "Move" : "Switch category"), ("A", L10n.Get("Select")), ("← / B", "Back"));
         }
 
         private void UpdatePreview()

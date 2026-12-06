@@ -306,6 +306,8 @@
 
         <!-- ── Friends (built in ShellPage.Friends.cs) ─────────────── -->
         <Grid x:Name="FriendsView" Margin="48,80,48,52"/>
+        <Grid x:Name="BladeSettingsView" Margin="48,80,48,52" Visibility="Collapsed"/>
+        <Canvas x:Name="BladeRail" Margin="0,72,0,48" Visibility="Collapsed"/>
 
         <!-- ── Header ──────────────────────────────────────────────── -->
         <Grid Height="72" VerticalAlignment="Top" Padding="40,0">
@@ -316,7 +318,7 @@
                 <TextBlock x:Name="UserText" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="22" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel x:Name="ClassicNavigation" Orientation="Horizontal" Spacing="22" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Border Style="{StaticResource PillGlyph}" Tapped="PrevTab_Tapped"><TextBlock Text="LB" Style="{StaticResource GlyphText}"/></Border>
                 <Grid x:Name="TabStripHost">
                     <StackPanel x:Name="TabStrip" Orientation="Horizontal" Spacing="26"/>

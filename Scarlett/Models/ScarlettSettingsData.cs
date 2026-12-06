@@ -5,6 +5,7 @@ namespace Scarlett.Models
 {
     public sealed class ScarlettSettingsData
     {
+        public bool BladesLayout { get; set; }
         public bool OnboardingCompleted { get; set; }
         public bool WelcomeTourCompleted { get; set; }
         public string? DeviceProfile { get; set; }

@@ -29,8 +29,8 @@ namespace Scarlett.Pages
     /// </summary>
     public sealed partial class ShellPage : UserControl
     {
-        private enum Tab { Home, Library, GamePass, Store, Friends }
-        private static readonly string[] TabNames = { L10n.Get("Home"), L10n.Get("Library"), L10n.Get("GamePass"), L10n.Get("Store"), L10n.Get("Friends") };
+        private enum Tab { Home, Library, GamePass, Store, Friends, Settings }
+        private static readonly string[] TabNames = { L10n.Get("Home"), L10n.Get("Library"), L10n.Get("GamePass"), L10n.Get("Store"), L10n.Get("Friends"), L10n.Get("Settings") };
 
         // Home row geometry (effective pixels) and animation speeds (exponential ease-out, per second)
         private const double FocusH = 210, WideTileH = 126, TileSquare = 150, PortraitTileH = 180, TileGap = 14, RowLeft = 64, RingPad = 6;
@@ -77,7 +77,7 @@ namespace Scarlett.Pages
             InitializeComponent();
             _input = new ControllerInput(DispatcherQueue);
             _input.Pressed += OnPad;
-            _views = new FrameworkElement[] { HomeView, LibraryView, GamePassView, StoreView, FriendsView };
+            _views = new FrameworkElement[] { HomeView, LibraryView, GamePassView, StoreView, FriendsView, BladeSettingsView };
 
             var fade = TimeSpan.FromMilliseconds(260);
             for (int i = 1; i < _views.Length; i++)
@@ -113,6 +113,7 @@ namespace Scarlett.Pages
                 _tabLabels.Add(label);
                 TabStrip.Children.Add(label);
             }
+            InitBlades();
             ApplyVisibleTabs();
 
             ApplyProfileName();
@@ -367,6 +368,7 @@ namespace Scarlett.Pages
         {
             ElementSoundPlayer.State = SettingsStore.Data.Sounds ? ElementSoundPlayerState.On : ElementSoundPlayerState.Off;
             UpdateStatus();
+            ApplyBladeLayout();
         }
 
         // ── Input ───────────────────────────────────────────────────────
@@ -378,6 +380,12 @@ namespace Scarlett.Pages
             if (_menuOpen) { GameMenuInput(b); return; }
             if (_mediaOpen) { MediaInput(b); return; }
             if (_pageOpen) { GamePageInput(b); return; }
+            if (_tab == Tab.Settings && b is not (PadButton.LB or PadButton.RB))
+            {
+                if (_bladeSettings?.Handle(b) == true) return;
+                if (b == PadButton.B) ShowTab(Tab.Home);
+                return;
+            }
             if (CatalogSearchInput(b)) return;
             switch (b)
             {
@@ -430,6 +438,7 @@ namespace Scarlett.Pages
             Tab.GamePass => !SettingsStore.Data.HideGamePass,
             Tab.Store => !SettingsStore.Data.HideStore,
             Tab.Friends => !SettingsStore.Data.HideFriends,
+            Tab.Settings => SettingsStore.Data.BladesLayout,
             _ => true,
         };
 
@@ -438,6 +447,7 @@ namespace Scarlett.Pages
             for (int i = 0; i < _tabLabels.Count; i++)
                 _tabLabels[i].Visibility = IsTabVisible((Tab)i) ? Visibility.Visible : Visibility.Collapsed;
             if (!IsTabVisible(_tab)) ShowTab(Tab.Home);
+            UpdateBladeRail();
         }
 
         internal void ApplyOnboardingPreferences(bool epicLinked)
@@ -464,8 +474,10 @@ namespace Scarlett.Pages
                 _tabTransition.Stop();
                 _tabTransition.Start();
             }
+            if (_tab == Tab.Settings && tab != Tab.Settings) ClearBladeSettings();
             int to = (int)tab;
             _tab = tab;
+            if (tab == Tab.Settings && _bladeSettings == null) OpenSettings(true);
             _zone = Zone.Content;
             for (int i = 0; i < _views.Length; i++)
             {
@@ -474,7 +486,7 @@ namespace Scarlett.Pages
                 _views[i].Opacity = on ? 1 : 0;
                 _views[i].IsHitTestVisible = on;
                 // Tabs sit side by side: views to the left of the current one slide left, to the right slide right.
-                _views[i].Translation = new Vector3(on ? 0 : (i < to ? -60 : 60), 0, 0);
+                _views[i].Translation = new Vector3(on ? 0 : (i < to ? (SettingsStore.Data.BladesLayout ? -220 : -60) : (SettingsStore.Data.BladesLayout ? 220 : 60)), 0, 0);
             }
             HomeBackdrop.Opacity = tab == Tab.Home ? 1 : 0;
             PlainBackdrop.Opacity = tab == Tab.Home ? 0 : 1;
@@ -484,6 +496,7 @@ namespace Scarlett.Pages
                 _tabLabels[i].Opacity = i == to ? 1 : 0.6;
             }
             PlaceTabLine();
+            UpdateBladeRail();
             RefreshPresentation();
             UpdateFooter();
             RefreshFocusVisuals();

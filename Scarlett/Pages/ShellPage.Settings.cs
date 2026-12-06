@@ -18,7 +18,7 @@ namespace Scarlett.Pages
 {
     public sealed partial class ShellPage
     {
-        private SettingsView? ActiveSettings => _panels.Count > 0 ? _panels[^1].Body as SettingsView : null;
+        private SettingsView? ActiveSettings => _panels.Count > 0 ? _panels[^1].Body as SettingsView : _tab == Tab.Settings ? _bladeSettings : null;
         private StartupTask? _livingRoomStartup;
         private DispatcherQueueTimer? _powerHandBack;
         private bool _changingStartup;
@@ -124,8 +124,13 @@ namespace Scarlett.Pages
             PushSettingsPage(p, L10n.Get("Language"), L10n.Get("RestartToChangeLanguage"));
         }
 
-        private async void OpenSettings()
+        private async void OpenSettings(bool embedded = false)
         {
+            if (!embedded && SettingsStore.Data.BladesLayout && _panels.Count == 0 && !_menuOpen && !_pageOpen)
+            {
+                ShowTab(Tab.Settings);
+                return;
+            }
             if (ActiveSettings != null) return;
             var d = SettingsStore.Data;
             var detectedDevice = DeviceProfile.Detected;
@@ -223,6 +228,9 @@ namespace Scarlett.Pages
                 new(L10n.Get("Home"), "\uE80F", new PadRow[]
                 {
                     PadRow.Section(L10n.Get("Look")),
+                    new() { Label = "Dashboard layout", Glyph = "\uE8A3", Detail = "Switch between the original dashboard and animated Blades.",
+                        Value = () => d.BladesLayout ? "Blades" : "Classic",
+                        Adjust = _ => { d.BladesLayout = !d.BladesLayout; Save(); } },
                     new() { Label = L10n.Get("Theme"), Glyph = "\uE790",
                         PreviewDetail = L10n.Get("ThemeDescription"),
                         Value = () => HomeTheme.FromId(d.HomeTileStyle).Title,
@@ -426,7 +434,16 @@ namespace Scarlett.Pages
             var settings = new SettingsView(panel, categories.Where(category => category.Rows.Count != 0).ToArray());
             panel.SetBody(settings);
             panel.ExtraInput = settings.Handle;
-            Push(panel);
+            if (embedded)
+            {
+                _bladeSettings = settings;
+                settings.EmbeddedNavigation = true;
+                panel.Show();
+                panel.Padding = new Thickness(10, 8, 10, 8);
+                BladeSettingsView.Children.Add(panel);
+                settings.Refresh();
+            }
+            else Push(panel);
             Focus(FocusState.Programmatic);
 
             try
