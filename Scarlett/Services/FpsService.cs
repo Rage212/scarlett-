@@ -10,13 +10,14 @@ namespace Scarlett.Services
     /// <summary>
     /// Frame rate of the game in front, from Intel PresentMon (bundled in Tools\PresentMon, MIT licence).
     /// PresentMon reads the Windows graphics event trace, which needs admin rights or membership of the
-    /// "Performance Log Users" group (set up once). It runs only while the overlay is on.
+    /// "Performance Log Users" group (set up once). The overlay and Auto TDP share one capture.
     /// </summary>
     public static class FpsService
     {
         private static readonly object Gate = new();
         private static Process? _proc;
         private static DateTime _retryAt;
+        private static bool _overlayWanted, _adaptivePowerWanted;
         private static readonly Dictionary<int, (string Name, Queue<(DateTime At, double Ms)> Frames)> _byPid = new();
 
         /// <summary>Why there is no frame rate (null when it works or hasn't been tried).</summary>
@@ -75,13 +76,33 @@ namespace Scarlett.Services
             }
         }
 
-        public static void Ensure(bool wanted)
+        public static void Ensure(bool wanted) => SetConsumer(wanted, adaptivePower: false);
+
+        internal static void EnsureForAdaptivePower(bool wanted) => SetConsumer(wanted, adaptivePower: true);
+
+        private static void SetConsumer(bool wanted, bool adaptivePower)
         {
             lock (Gate)
             {
-                if (!wanted || !Ready) { Stop(); return; }
+                if (adaptivePower) _adaptivePowerWanted = wanted;
+                else _overlayWanted = wanted;
+                if ((!_overlayWanted && !_adaptivePowerWanted) || !Ready) { Stop(); return; }
                 if (_proc is { HasExited: false } || DateTime.UtcNow < _retryAt) return;
                 Start();
+            }
+        }
+
+        internal static (double MeanMs, double SlowMs)? RecentAppFrames(int pid)
+        {
+            lock (_byPid)
+            {
+                if (!_byPid.TryGetValue(pid, out var presenter)) return null;
+                var cutoff = DateTime.UtcNow.AddSeconds(-2);
+                var frames = presenter.Frames.Where(frame => frame.At > cutoff && double.IsFinite(frame.Ms))
+                    .Select(frame => frame.Ms).ToArray();
+                if (frames.Length < 12) return null;
+                Array.Sort(frames);
+                return (frames.Average(), frames[(int)((frames.Length - 1) * 0.9)]);
             }
         }
 
@@ -105,8 +126,8 @@ namespace Scarlett.Services
                 p.Start();
                 _proc = p;
                 Problem = null;
-                _ = Task.Run(() => ReadOutput(p));
-                _ = Task.Run(() => ReadErrors(p));
+                _ = Task.WhenAll(Task.Run(() => ReadOutput(p)), Task.Run(() => ReadErrors(p)))
+                    .ContinueWith(_ => p.Dispose(), TaskScheduler.Default);
                 DebugLogger.Log("[FPS] PresentMon started");
             }
             catch (Exception ex)

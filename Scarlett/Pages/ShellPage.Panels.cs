@@ -533,9 +533,11 @@ namespace Scarlett.Pages
                 Label = source == PowerSource.Battery ? "On battery" : "Plugged in",
                 Detail = PowerService.Source == source ? "Applies right now" : null,
                 Glyph = source == PowerSource.Battery ? "\uE859" : "\uE83E",
-                Value = () => PowerService.GameWatts(g, source) is int w && w >= 0
-                    ? PowerService.Describe(w)
-                    : "Default (" + PowerService.Describe(PowerService.DefaultWatts(source)) + ")",
+                Value = () => PowerService.AdaptiveSupported && PowerService.AdaptiveProfile(g, source) is { } adaptive
+                    ? $"Auto TDP · {adaptive.TargetFps} FPS"
+                    : PowerService.GameWatts(g, source) is int w && w >= 0
+                        ? PowerService.Describe(w)
+                        : "Default (" + PowerService.Describe(PowerService.DefaultWatts(source)) + ")",
                 Adjust = dir => { PowerService.SetGameWatts(g, source, PowerService.StepGame(PowerService.GameWatts(g, source), dir)); UpdateHeroMeta(); },
                 Invoke = () => { PowerService.SetGameWatts(g, source, -1); UpdateHeroMeta(); },
             };
@@ -557,16 +559,62 @@ namespace Scarlett.Pages
                 return;
             }
             var p = new PadPanel(PanelSide.Right, L10n.Get("PowerLimits"), g.Name, 440);
-            p.List.SetRows(new[]
+            var rows = new List<PadRow> { Row(PowerSource.Battery), Row(PowerSource.Plugged) };
+            if (PowerService.AdaptiveSupported)
             {
-                Row(PowerSource.Battery),
-                Row(PowerSource.Plugged),
-                PadRow.Section(L10n.Get("HowItWorks")),
-                new PadRow { Label = PowerService.Oem(L10n.Get("ScarlettSetsTheseExactLimitsWhile")), Enabled = false },
-                new PadRow { Label = L10n.Get("PowerDrawNow"), Enabled = false, Value = () => PowerService.SystemDrawWatts is double w ? $"{w:0.0} W" : "— (plugged in)" },
-            }, PowerService.Source == PowerSource.Battery ? 0 : 1);
-            p.SetHints(("←", "→"), ("A", L10n.Get("UseDefault")), ("B", L10n.Get("Back")));
+                rows.Add(new PadRow { Label = "Auto TDP on battery", Invoke = () => OpenAdaptivePower(g, PowerSource.Battery) });
+                rows.Add(new PadRow { Label = "Auto TDP plugged in", Invoke = () => OpenAdaptivePower(g, PowerSource.Plugged) });
+            }
+            rows.Add(PadRow.Section(L10n.Get("HowItWorks")));
+            rows.Add(new PadRow { Label = PowerService.Oem(L10n.Get("ScarlettSetsTheseExactLimitsWhile")), Enabled = false });
+            rows.Add(new PadRow { Label = L10n.Get("PowerDrawNow"), Enabled = false,
+                Value = () => PowerService.SystemDrawWatts is double w ? $"{w:0.0} W" : "— (plugged in)" });
+            p.List.SetRows(rows, PowerService.Source == PowerSource.Battery ? 0 : 1);
+            p.SetHints(("←", "→"), ("A", L10n.Get("Select")), ("B", L10n.Get("Back")));
             Push(p);
+        }
+
+        private void OpenAdaptivePower(Game game, PowerSource source)
+        {
+            int max = PowerService.MaxWatts;
+            var current = PowerService.AdaptiveProfile(game, source);
+            var draft = current ?? new AdaptivePowerProfile(60, 12, Math.Min(max, source == PowerSource.Battery ? 20 : 25));
+            int lower = Math.Clamp(draft.MinimumWatts, PowerService.MinWatts, max);
+            draft = draft with { MinimumWatts = lower, MaximumWatts = Math.Clamp(draft.MaximumWatts, lower, max) };
+            var panel = new PadPanel(PanelSide.Right, "Auto TDP (experimental)", PowerService.SourceName(source), 440);
+            void Save(AdaptivePowerProfile? profile)
+            {
+                PowerService.SetAdaptiveProfile(game, source, profile);
+                Pop();
+            }
+
+            void Preset(int fps, int min, int limit)
+            {
+                draft = new(fps, Math.Max(PowerService.MinWatts, min), Math.Min(max, limit));
+                panel.List.RefreshValues();
+            }
+
+            panel.List.SetRows(new[]
+            {
+                new PadRow { Label = "Target FPS", Value = () => draft.TargetFps.ToString(), Adjust = direction =>
+                    {
+                        var targets = PowerService.AdaptiveFrameTargets;
+                        int index = Array.IndexOf(targets, draft.TargetFps);
+                        draft = draft with { TargetFps = targets[Math.Clamp(index + direction, 0, targets.Length - 1)] };
+                    } },
+                new PadRow { Label = "Minimum power", Value = () => $"{draft.MinimumWatts} W", Adjust = direction =>
+                    draft = draft with { MinimumWatts = Math.Clamp(draft.MinimumWatts + direction, PowerService.MinWatts, draft.MaximumWatts) } },
+                new PadRow { Label = "Maximum power", Value = () => $"{draft.MaximumWatts} W", Adjust = direction =>
+                    draft = draft with { MaximumWatts = Math.Clamp(draft.MaximumWatts + direction, draft.MinimumWatts, max) } },
+                PadRow.Section("Presets"),
+                new PadRow { Label = "Battery Saver", Invoke = () => Preset(30, 7, 15) },
+                new PadRow { Label = "Balanced", Invoke = () => Preset(45, 12, 20) },
+                new PadRow { Label = "Performance", Invoke = () => Preset(60, 17, source == PowerSource.Battery ? 25 : 30) },
+                new PadRow { Label = "Apply profile", Detail = "For games with frame generation off", Invoke = () => Save(draft) },
+                new PadRow { Label = "Disable Auto TDP", Enabled = current != null, Invoke = () => Save(null) },
+            });
+            panel.SetHints(("←", "→"), ("A", L10n.Get("Select")), ("B", L10n.Get("Back")));
+            Push(panel);
         }
 
         private void OfferArtworkRefresh()

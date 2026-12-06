@@ -32,6 +32,7 @@ namespace Scarlett.Models
         public HashSet<GameSource> LibraryInstalledStores { get; set; } = new();
         public HashSet<string> LibraryFavourites { get; set; } = new();
         public Dictionary<string, HashSet<string>> LibraryCollections { get; set; } = new();
+        public Dictionary<string, AdaptivePowerProfile> AdaptivePowerProfiles { get; set; } = new();
         public bool HideGamePass { get; set; }
         public bool HideStore { get; set; }
         public bool HideFriends { get; set; }

@@ -24,7 +24,7 @@ namespace Scarlett.Services.Power
     /// the device's <see cref="IPowerBackend"/> writes and keeps it. Applies while a library game runs (in front or
     /// not); the default comes back when it closes. 0 W = leave everything to the firmware.
     /// </summary>
-    public static class PowerService
+    public static partial class PowerService
     {
         /// <summary>Lowest limit on every supported device (the Ally's and the Legion Go's are both 7 W).</summary>
         public const int MinWatts = AllyModel.MinWatts;
@@ -236,6 +236,7 @@ namespace Scarlett.Services.Power
 
         public static void SetGameWatts(Game g, PowerSource s, int watts)
         {
+            SettingsStore.Data.AdaptivePowerProfiles.Remove(ManualKey(g, s));
             if (watts < 0) GameMap(s).Remove(g.Key);
             else GameMap(s)[g.Key] = watts;
             SettingsStore.Save();
@@ -286,6 +287,7 @@ namespace Scarlett.Services.Power
             if (!Supported)
             {
                 // The living-room profile on a device with power control: give back what was applied and stay out.
+                ResetAdaptivePower();
                 if (_applied > 0) backend.Restore();
                 _applied = -1;
                 return;
@@ -295,11 +297,12 @@ namespace Scarlett.Services.Power
             {
                 // Armoury Crate is in charge. It can't be switched from outside (it ignores power-plan changes and
                 // its settings), so Scarlett doesn't touch power at all here; per-game limits need Scarlett control.
+                ResetAdaptivePower();
                 if (_applied > 0) { DebugLogger.Log($"[Power] {backend.OemSoftware} in charge"); backend.Restore(); }
                 _applied = -1;
                 return;
             }
-            int target = EffectiveWatts(ForegroundGame, source);
+            int target = AdaptiveTarget(source) ?? EffectiveWatts(ForegroundGame, source);
             // A suspended game no longer owns its per-game limit. Keep the handheld at idle power while
             // Scarlett is in front, and go back to the normal profile when another app takes the screen.
             if (ForegroundGame == null && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames)

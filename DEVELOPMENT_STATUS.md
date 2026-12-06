@@ -10,10 +10,18 @@ The library sort and filter panel controls logo badges, sidebar counts, search s
 
 Windows validation remains open. Use a library with an Epic entitlement and the same title installed through Steam to check the Epic installed-only filter. Verify focus, touch scrolling, category expansion, retained section after restart and storefront icons with both the original and a custom theme. Test a library with enough storefront and collection rows to require scrolling at the Ally X display scale.
 
+## Auto TDP checkpoint
+
+There is a first opt-in implementation for recognised ROG Xbox Ally X and X20 models when Scarlett manages power and PresentMon is ready. Profile settings live under a game's Options → Power limits. Battery and plugged-in profiles each have a target FPS and wattage range. Auto TDP shares one PresentMon capture with the HUD, uses the presenting game's foreground PID, and returns to the existing static power profile when telemetry is unavailable or the game loses focus. Adjusting a game's fixed power limit disables its adaptive profile for that power source.
+
+Test with frame generation off. PresentMon observes application Present calls, and this implementation cannot reliably separate all in-game or third-party frame generation. Scene transitions, frame pacing, the thermal sensor, power source changes and fallback behaviour all require physical validation.
+
+On the Ally X, record a fixed-limit baseline in a repeatable game scene, then enable a narrow Auto TDP range on battery. Compare game FPS, frame times, watts and temperatures for several minutes. Repeat plugged in with an independently configured profile. Verify a fixed power adjustment stops Auto TDP, then test overlay focus changes, closing a game, suspend and wake, and missing telemetry. Do not deliberately overheat the device. Check `LaunchTrace.log` for applied limit changes.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.
-2. Inventory existing FPS telemetry, power profiles, thermal guards and device capabilities. Develop Auto TDP's testable control policy before connecting it to hardware writes.
+2. Validate Auto TDP bounds, telemetry fallback and power restoration on the Ally X before tuning the policy.
 3. Expand verified hardware controls and shared monitoring, then wire the performance HUD and per-game profiles to those services.
 4. Expand appearance settings and validate packaged startup with default, valid custom and invalid persisted profiles.
 5. Investigate reliable download signals and implement safely bounded display-off sessions with cleanup on every exit path.
@@ -25,4 +33,4 @@ Windows validation remains open. Use a library with an Epic entitlement and the 
 
 Branch pushes package and smoke-test checkpoints. To publish a validated new version, dispatch the Build workflow on this branch with “Publish a new validated experimental version” selected.
 
-The next task is to inspect the library checkpoint's Windows build and fix any compilation or startup regressions before starting Auto TDP.
+The next task is to inspect the checkpoint Windows build and fix compilation or startup regressions. Then extend the supported performance controls and HUD using the existing Command Center metrics.

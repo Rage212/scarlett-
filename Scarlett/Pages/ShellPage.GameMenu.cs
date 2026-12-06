@@ -914,12 +914,13 @@ namespace Scarlett.Pages
             if (st == null) return;
             bool game = Obj(st, "game") != null && MenuProfileOn(st);
             string scope = game ? "game" : "default", src = MenuSource(st);
-            if (MenuWatts(st) == watts && (MenuMode(st) == "manual") == (manual && watts > 0)) return; // nothing changes (held at an end)
+            if (MenuAdaptiveTarget(st) == null && MenuWatts(st) == watts && (MenuMode(st) == "manual") == (manual && watts > 0)) return; // nothing changes (held at an end)
             Local(s2 =>
             {
                 var w = Sub(s2, "watts");
                 Sub(w, scope)[src] = watts;
                 Sub(Sub(w, "manual"), scope)[src] = manual && watts > 0;
+                if (game) Obj(w, "adaptive")?.Remove(src);
             });
             CommandCenterBridge.Run(new JsonObject { ["t"] = "watts", ["scope"] = scope, ["src"] = src, ["w"] = watts, ["manual"] = manual });
         }
@@ -928,9 +929,13 @@ namespace Scarlett.Pages
 
         private static readonly string[] QuickModes = { "silent", "perf", "turbo", "manual" };
 
+        private double? MenuAdaptiveTarget(JsonObject st) =>
+            MenuProfileOn(st) ? Num(Obj(Obj(st, "watts"), "adaptive"), MenuSource(st)) : null;
+
         private string MenuModeLabel(JsonObject st)
         {
             if (Bool(st, "scarlett") == false) return PowerService.OemSoftware;
+            if (MenuAdaptiveTarget(st) is double fps) return $"Auto TDP · {fps:0} FPS target";
             int w = MenuWatts(st);
             string mode = MenuMode(st);
             string name = mode == "manual" ? "Manual" : MenuModes.First(x => x.Id == mode).Label;
@@ -948,7 +953,7 @@ namespace Scarlett.Pages
                 return;
             }
             string cur = MenuMode(st);
-            int i = Array.IndexOf(QuickModes, cur);
+            int i = MenuAdaptiveTarget(st) == null ? Array.IndexOf(QuickModes, cur) : -1;
             int next = i < 0 ? (dir > 0 ? 0 : QuickModes.Length - 1) : Math.Clamp(i + dir, 0, QuickModes.Length - 1);
             if (next == i) return;
             string id = QuickModes[next];

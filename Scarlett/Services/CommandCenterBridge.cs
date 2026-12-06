@@ -272,6 +272,12 @@ namespace Scarlett.Services
                     };
                     if (game != null)
                         watts["game"] = new JsonObject { ["battery"] = PowerService.GameWatts(game, PowerSource.Battery), ["plugged"] = PowerService.GameWatts(game, PowerSource.Plugged) };
+                    if (game != null && PowerService.AdaptiveSupported)
+                        watts["adaptive"] = new JsonObject
+                        {
+                            ["battery"] = PowerService.AdaptiveProfile(game, PowerSource.Battery)?.TargetFps,
+                            ["plugged"] = PowerService.AdaptiveProfile(game, PowerSource.Plugged)?.TargetFps,
+                        };
                     watts["manual"] = new JsonObject
                     {
                         ["default"] = new JsonObject { ["battery"] = PowerService.IsManual(null, PowerSource.Battery), ["plugged"] = PowerService.IsManual(null, PowerSource.Plugged) },
@@ -383,11 +389,13 @@ namespace Scarlett.Services
                     }
                 }
                 catch { }
-                o["cpuT"] = Sensor(0x00120094);
+                o["cpuT"] = CpuTemperature();
                 o["gpuT"] = Sensor(0x00120097);
                 o["fan"] = Sensor(0x00110013) is int f ? f * 100 : null;
                 return o;
             }
+
+            internal static int? CpuTemperature() => Sensor(0x00120094);
 
             private static int? Sensor(uint dev) =>
                 AsusAcpi.Get(dev) is int v && (v & 0x00010000) != 0 && (v & 0xFFFF) > 0 ? v & 0xFFFF : null;

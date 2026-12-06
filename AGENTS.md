@@ -6,4 +6,4 @@ Check the working tree and fetch the current branch before changing it. Preserve
 
 Run `dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release` and `python scripts/check-translations.py`. Use the Build workflow to validate WinUI/XAML and the widget on Windows x64. A compilation pass still requires a packaged-startup check. Retain both package identities, publisher compatibility and the fork-only release feed. Signing uses the existing GitHub workflow secrets. Publish only after validating the combined release.
 
-Use [the Ally X Enhanced Sleep procedure](docs/enhanced-sleep-testing.md) for physical sleep and wake tests. Record device-specific results and open limitations in the development status.
+See [plugin developer documentation](docs/plugin-development.md) for the declarative catalogue and supported permissions. Use [the Ally X Enhanced Sleep procedure](docs/enhanced-sleep-testing.md) for physical sleep and wake tests. Record device-specific results and open limitations in the development status.
