@@ -49,6 +49,8 @@ namespace Scarlett
             {
                 await LaunchAsync();
                 _startupFinished = true;
+                if (SettingsStore.Data.LauncherStartupSound && SettingsStore.Data.Sounds)
+                    UiSound.Play(ElementSoundKind.Show);
                 DebugLogger.Log("[Startup] launch completed");
             }
             catch (Exception ex)

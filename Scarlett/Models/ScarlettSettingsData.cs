@@ -6,6 +6,9 @@ namespace Scarlett.Models
     public sealed class ScarlettSettingsData
     {
         public bool BladesLayout { get; set; }
+        public string AllyRingColour { get; set; } = "#00FF80";
+        public int AllyRingBrightness { get; set; } = 75;
+        public bool LauncherStartupSound { get; set; }
         public bool OnboardingCompleted { get; set; }
         public bool WelcomeTourCompleted { get; set; }
         public string? DeviceProfile { get; set; }

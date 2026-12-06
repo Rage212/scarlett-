@@ -391,6 +391,10 @@ namespace Scarlett.Pages
                             ScheduleLivingRoomPowerHandBack();
                         } },
                 }),
+                new("Remote Play", "\uE968", RemotePlayRows()),
+                new("Storage and backups", "\uE8B7", StorageAndBackupRows()),
+                new("Ally RGB lighting", "\uE790", AllyLightingRows()),
+                new("Startup experience", "\uE7E8", StartupExperienceRows()),
                 new("Plugins", "\uE74C", PluginRows()),
                 new("Themes and Appearance", "\uE790", AppearanceRows()),
                 new(L10n.Get("Controller"), "\uE7FC", ControllerSettingsRows()),
