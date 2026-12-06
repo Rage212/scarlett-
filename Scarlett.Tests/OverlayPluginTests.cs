@@ -8,6 +8,7 @@ public sealed class OverlayPluginTests
 {
     [Theory]
     [InlineData("battery.read", 1, "battery-glance", true)]
+    [InlineData("lossless-scaling.open", 1, "lossless-scaling", true)]
     [InlineData("none", 1, "info", true)]
     [InlineData("process.run", 1, "battery-glance", false)]
     [InlineData("battery.read", 2, "battery-glance", false)]

@@ -47,11 +47,20 @@ namespace Scarlett.Pages
                         SettingsStore.Save();
                         RefreshPlugins();
                     } });
+                rows.Add(new() { Label = "Pin to overlay top bar",
+                    Detail = "Enabled plugins appear in the LB/RB tab sequence when you reopen the overlay.",
+                    Value = () => settings.PinnedOverlayPlugins.Contains(id) ? "Pinned" : "Unpinned",
+                    Adjust = _ =>
+                    {
+                        if (!settings.PinnedOverlayPlugins.Remove(id)) settings.PinnedOverlayPlugins.Add(id);
+                        SettingsStore.Save();
+                    } });
             }
             rows.Add(new() { Label = "Uninstall", Invoke = () =>
             {
                 settings.EnabledPlugins.Remove(id);
                 settings.Plugins.Remove(id);
+                settings.PinnedOverlayPlugins.Remove(id);
                 SettingsStore.Save();
                 panel.Back?.Invoke();
                 RefreshPlugins();

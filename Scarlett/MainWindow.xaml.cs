@@ -54,7 +54,7 @@ namespace Scarlett
 
             _hwnd = WindowNative.GetWindowHandle(this);
             _keyboardShortcuts = new LivingRoomHotkeys(_hwnd,
-                () => DispatcherQueue.TryEnqueue(() => HandleMenuRequest(openWidgetInLauncher: false, keyboard: true)),
+                () => DispatcherQueue.TryEnqueue(() => HandleMenuRequest(allowHomeOverlay: false, keyboard: true)),
                 () => DispatcherQueue.TryEnqueue(ReturnLivingRoomHome));
             App.MainHwnd = _hwnd;
             int square = DwmSquareCorners;
@@ -122,7 +122,7 @@ namespace Scarlett
             bool enabled = ready && SettingsStore.Data.InGameMenu;
             if (ready && DeviceProfile.IsLivingRoom) _keyboardShortcuts.Enable();
             else _keyboardShortcuts.Dispose();
-            ApplyWindowsShortcuts(enabled && (SettingsStore.Data.SuppressOverlayGameBar ?? DeviceProfile.IsLivingRoom));
+            ApplyWindowsShortcuts(enabled && (SettingsStore.Data.SuppressOverlayGameBar ?? (DeviceProfile.IsLivingRoom || SettingsStore.Data.XboxButtonMenu)));
             if (enabled == _menuShortcut.IsRunning) return;
             _menuPress.Reset();
             _xboxTap.Reset();
@@ -153,17 +153,17 @@ namespace Scarlett
 
         private void PollMenuShortcut()
         {
-            bool inGame = !GameSession.IsForeground(_hwnd) || ShellPageControl.GameMenuOpen;
             bool xboxButton = SettingsStore.Data.XboxButtonMenu;
-            BackgroundGamepad.SetShortcutActive(inGame && !xboxButton);
-            if (!inGame || xboxButton) _menuPress.Reset();
-            if (!inGame || !xboxButton) _xboxTap.Reset();
-            if (!inGame) return;
+            bool listenForChord = !GameSession.IsForeground(_hwnd) || ShellPageControl.GameMenuOpen;
+            BackgroundGamepad.SetShortcutActive(listenForChord && !xboxButton);
+            if (!listenForChord || xboxButton) _menuPress.Reset();
+            if (!xboxButton) _xboxTap.Reset();
+            if (!xboxButton && !listenForChord) return;
             // One menu button at a time: a tap of the Xbox button, or View and Menu pressed together.
             bool pressed = xboxButton
                 ? _xboxTap.Poll(ControllerInput.IsXboxButtonDown(), Environment.TickCount64)
                 : _menuPress.Poll(ControllerInput.IsMenuChordDown());
-            if (pressed) HandleMenuRequest(openWidgetInLauncher: false);
+            if (pressed) HandleMenuRequest(allowHomeOverlay: xboxButton);
         }
 
         private void FinishOnboarding()
@@ -286,11 +286,10 @@ namespace Scarlett
             // On a Legion Go the two Legion buttons belong to Legion Space while it runs: it opens itself on them,
             // and Scarlett taking the screen right after would fight it. They are Scarlett's once it is in control.
             if (LegionModel.Current != null && !PowerService.ScarlettControl) return;
-            // With Scarlett in charge of performance, the Command Center button opens Scarlett's Command Center
-            // widget in Game Bar (which also sits in Armoury Crate's old spot, left of Home).
+            // The dedicated Command Center button opens native Quick Access when Scarlett controls the device.
             if (code == AllyButtons.CommandCenterPress && !DeviceProfile.IsLivingRoom && PowerService.ScarlettControl)
             {
-                DispatcherQueue.TryEnqueue(() => HandleMenuRequest(openWidgetInLauncher: true));
+                DispatcherQueue.TryEnqueue(() => HandleMenuRequest(allowHomeOverlay: true));
                 return;
             }
 
@@ -303,7 +302,7 @@ namespace Scarlett
 
         private void OnWidgetMenuRequested()
         {
-            if (DeviceProfile.IsLivingRoom) HandleMenuRequest(openWidgetInLauncher: false);
+            if (DeviceProfile.IsLivingRoom) HandleMenuRequest(allowHomeOverlay: false);
             else OnAllyButton(AllyButtons.CommandCenterPress);
         }
 
@@ -314,32 +313,25 @@ namespace Scarlett
             App.ForceForeground();
         }
 
-        private void HandleMenuRequest(bool openWidgetInLauncher, bool keyboard = false)
+        private void HandleMenuRequest(bool allowHomeOverlay, bool keyboard = false)
         {
             if (!SettingsStore.Data.OnboardingCompleted || _shuttingDown) return;
-            if (SettingsStore.Data.InGameMenu)
-            {
-                if (GameSession.IsForeground(_hwnd) && ShellPageControl.TryOpenTourMenu()) return;
-                if (ShellPageControl.GameMenuOpen) { ShellPageControl.ResumeFromMenu(); return; }
-                if (!ShellPageControl.GameStarting)
-                {
-                    var target = LaunchMonitor.Foreground;
-                    var game = PowerService.GameForForegroundProcess(GameSession.ForegroundProcessId);
-                    if (game != null && target == LaunchMonitor.Foreground) { OpenGameMenu(game, target, preferKeyboard: keyboard); return; }
-                }
-                else if (openWidgetInLauncher) return;
-            }
-            if (openWidgetInLauncher) OpenWidget();
-            else if (!GameSession.IsForeground(_hwnd)) ReturnLivingRoomHome();
-        }
+            if (!SettingsStore.Data.InGameMenu) return;
+            bool atHome = GameSession.IsForeground(_hwnd);
+            if (atHome && ShellPageControl.TryOpenTourMenu()) return;
+            if (ShellPageControl.GameMenuOpen) { ShellPageControl.ResumeFromMenu(); return; }
+            if (ShellPageControl.GameStarting || _menuOpening) return;
 
-        private static void OpenWidget()
-        {
-            var uri = ArmouryCrateServices.WidgetUri;
-            DebugLogger.Log($"[AllyButtons] Command Center -> {uri}");
-            // Opened through the shell (like Start-Process), which Game Bar accepts; Launcher.LaunchUriAsync didn't.
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(uri) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) { DebugLogger.Log($"[AllyButtons] widget launch failed: {ex.Message}"); App.ShowTabFromRedirect("system"); }
+            var target = LaunchMonitor.Foreground;
+            var game = PowerService.GameForForegroundProcess(GameSession.ForegroundProcessId);
+            if (target != LaunchMonitor.Foreground) return;
+            if (game != null)
+            {
+                OpenGameMenu(game, target, preferKeyboard: keyboard);
+                return;
+            }
+            if (allowHomeOverlay) ShellPageControl.OpenQuickAccess(atHome ? IntPtr.Zero : target);
+            else if (!atHome) ReturnLivingRoomHome();
         }
 
         private async void OpenGameMenu(Game game, IntPtr hwnd, bool preferKeyboard)

@@ -670,6 +670,7 @@ namespace Scarlett.Pages
                 });
             }
             rows.Add(PadRow.Section("Scarlett"));
+            rows.Add(new PadRow { Label = "Quick Access overlay", Glyph = "\uE713", Invoke = () => OpenQuickAccess(IntPtr.Zero) });
             if (DeviceProfile.IsLivingRoom)
             {
                 rows.Add(new PadRow { Label = "Quick Settings", Glyph = "\uE713", Invoke = OpenLivingRoomQuickSettings });

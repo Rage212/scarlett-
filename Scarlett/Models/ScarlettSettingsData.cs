@@ -14,6 +14,7 @@ namespace Scarlett.Models
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool X20DeviceProfileMigrated { get; set; }
         public bool? SuppressOverlayGameBar { get; set; }
+        public List<string> PinnedOverlayPlugins { get; set; } = new();
         public bool PluginSafeMode { get; set; }
         public Dictionary<string, string> Plugins { get; set; } = new();
         public HashSet<string> EnabledPlugins { get; set; } = new();

@@ -3,6 +3,11 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.4 (2026-12-06)
+
+- Route the Xbox and supported Command Center buttons to Scarlett Quick Access, including from Home.
+- Pin enabled plugins to the overlay tab strip. Add a Lossless Scaling launcher that opens the installed app's settings through Steam.
+
 ## 0.2.3 (2026-12-06)
 
 - Extend Scarlett’s standalone in-game overlay with handheld controller shortcuts, system actions, and a Plugins tab.

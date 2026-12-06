@@ -58,6 +58,9 @@ namespace Scarlett.Pages
         private TextBlock? _menuStatus;
         private TextBlock? _menuPauseLabel;
         private FontIcon? _menuPauseIcon;
+        private OverlayPlugin[] _pinnedMenuPlugins = Array.Empty<OverlayPlugin>();
+        private int MenuTabCount => MenuTabs.Length + _pinnedMenuPlugins.Length;
+
         private readonly List<Border> _menuTabEls = new();
         private Grid? _menuBody;
         private string _menuClose = "";          // "" / ask / closing
@@ -167,14 +170,17 @@ namespace Scarlett.Pages
         /// <summary>How much the softened copy of the game covers it behind the menu (0 = sharp game, 1 = fully soft).</summary>
         private const double MenuBlurAmount = 1.0;
 
-        internal void OpenGameMenu(Game g, IntPtr hwnd, bool paused, bool allowFreeze, bool preferKeyboard)
+        internal void OpenQuickAccess(IntPtr previousWindow) =>
+            OpenGameMenu(null, previousWindow, paused: false, allowFreeze: false, preferKeyboard: true);
+
+        internal void OpenGameMenu(Game? g, IntPtr hwnd, bool paused, bool allowFreeze, bool preferKeyboard)
         {
             HideWelcomeTour();
             CloseAllPanels();
             _menuGame = g;
             _menuHwnd = hwnd;
             _menuPaused = paused;
-            _menuTab = 0;
+            _menuTab = g == null ? 3 : 0;
             _menuFocus = 0;
             _menuClose = "";
             _menuState = null;
@@ -195,7 +201,7 @@ namespace Scarlett.Pages
                 _menuTimer.Start();
                 RefreshMenuState();
                 UiSound.Play(ElementSoundKind.Show);
-                DebugLogger.Log($"[GameMenu] opened for {g.Name} (paused={paused})");
+                DebugLogger.Log($"[GameMenu] opened for {g?.Name ?? "Quick Access"} (paused={paused})");
             }
             catch
             {
@@ -259,7 +265,7 @@ namespace Scarlett.Pages
         private void RefreshMenuPauseStatus()
         {
             if (_menuPauseIcon != null) _menuPauseIcon.Glyph = MenuGamePaused ? "\uE769" : "\uE768";
-            if (_menuPauseLabel != null) _menuPauseLabel.Text = MenuGamePaused ? "Paused" : "Running";
+            if (_menuPauseLabel != null) _menuPauseLabel.Text = _menuGame == null && !_tourMenuShowing ? "Quick Access" : MenuGamePaused ? "Paused" : "Running";
             ApplyMenuState();
         }
 
@@ -370,7 +376,9 @@ namespace Scarlett.Pages
         }
 
         /// <summary>Back to the game: give it the screen again and unpause it.</summary>
-        public async void ResumeFromMenu(bool unpause = true)
+        public async void ResumeFromMenu(bool unpause = true) => await ResumeFromMenuAsync(unpause);
+
+        private async Task ResumeFromMenuAsync(bool unpause = true)
         {
             if (!_menuOpen || _menuResuming) return;
             _menuResuming = true;
@@ -470,11 +478,16 @@ namespace Scarlett.Pages
             if (ms == null) ShowToast("Couldn't bring " + g.Name + " back");
         }
 
-        private void MenuWidget()
+        private async void OpenLosslessScaling()
         {
-            ResumeFromMenu(unpause: false);
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ArmouryCrateServices.WidgetUri) { UseShellExecute = true })?.Dispose(); }
-            catch (Exception ex) { DebugLogger.Log("[GameMenu] widget failed: " + ex.Message); }
+            if (!PluginCatalogue.Active().Any(p => p.Permission == "lossless-scaling.open")) return;
+            await ResumeFromMenuAsync();
+            try
+            {
+                if (!await Windows.System.Launcher.LaunchUriAsync(new Uri("steam://run/993090")))
+                    DebugLogger.Log("[Plugins] Steam could not open Lossless Scaling");
+            }
+            catch (Exception ex) { DebugLogger.Log($"[Plugins] Lossless Scaling launch failed: {ex.Message}"); }
         }
 
         // ── Closing the game ────────────────────────────────────────────
@@ -636,8 +649,8 @@ namespace Scarlett.Pages
                 case PadButton.LT: if (PowerService.Supported) StepPowerMode(-1); return;
                 case PadButton.RT: if (PowerService.Supported) StepPowerMode(+1); return;
                 case PadButton.B: ResumeFromMenu(); return;
-                case PadButton.LB: SetMenuTab((_menuTab + MenuTabs.Length - 1) % MenuTabs.Length); return;
-                case PadButton.RB: SetMenuTab((_menuTab + 1) % MenuTabs.Length); return;
+                case PadButton.LB: SetMenuTab((_menuTab + MenuTabCount - 1) % MenuTabCount); return;
+                case PadButton.RB: SetMenuTab((_menuTab + 1) % MenuTabCount); return;
             }
             if (_menuItems.Count == 0) return;
             var cur = _menuItems[Math.Clamp(_menuFocus, 0, _menuItems.Count - 1)];
@@ -1094,21 +1107,30 @@ namespace Scarlett.Pages
                 },
             });
 
-            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 22, VerticalAlignment = VerticalAlignment.Center };
-            tabs.Children.Add(TabGlyph("LB"));
-            for (int i = 0; i < MenuTabs.Length; i++)
+            var activePlugins = previewHost == null ? PluginCatalogue.Active().ToDictionary(p => p.Id) : null;
+            _pinnedMenuPlugins = activePlugins == null ? Array.Empty<OverlayPlugin>() : SettingsStore.Data.PinnedOverlayPlugins
+                .Distinct().Where(activePlugins.ContainsKey).Select(id => activePlugins[id]).ToArray();
+            var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 20, VerticalAlignment = VerticalAlignment.Center };
+            for (int i = 0; i < MenuTabCount; i++)
             {
-                var label = new TextBlock { Text = MenuTabs[i], FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center };
-                var bar = new Border { Width = 26, Height = 3, CornerRadius = new CornerRadius(2), Background = Brush(0xFF, 0xFF, 0xFF, 0xFF), HorizontalAlignment = HorizontalAlignment.Center };
+                string title = i < MenuTabs.Length ? MenuTabs[i] : _pinnedMenuPlugins[i - MenuTabs.Length].Name;
+                var label = new TextBlock { Text = title, FontSize = 18, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 180, TextTrimming = TextTrimming.CharacterEllipsis };
+                var bar = new Border { Width = 26, Height = 3, CornerRadius = new CornerRadius(2),
+                    Background = Appearance.Brush(ThemeRole.Focus, 0xFFFFFFFF), HorizontalAlignment = HorizontalAlignment.Center };
                 var t = new Border { Background = Brush(0, 0, 0, 0), Child = new StackPanel { Spacing = 4, Children = { label, bar } }, Padding = new Thickness(0, 7, 0, 0) };
                 int idx = i;
                 if (previewHost == null) t.Tapped += (_, _) => SetMenuTab(idx);
                 _menuTabEls.Add(t);
                 tabs.Children.Add(t);
             }
-            tabs.Children.Add(TabGlyph("RB"));
-            Grid.SetColumn(tabs, 1);
-            top.Children.Add(tabs);
+            var tabStrip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+            tabStrip.Children.Add(TabGlyph("LB"));
+            tabStrip.Children.Add(new ScrollViewer { Content = tabs, MaxWidth = 680,
+                HorizontalScrollMode = ScrollMode.Enabled, HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+                VerticalScrollMode = ScrollMode.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden });
+            tabStrip.Children.Add(TabGlyph("RB"));
+            Grid.SetColumn(tabStrip, 1);
+            top.Children.Add(tabStrip);
 
             _menuStatus = new TextBlock { FontSize = 15, FontWeight = FontWeights.Medium, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
             Grid.SetColumn(_menuStatus, 2);
@@ -1157,6 +1179,7 @@ namespace Scarlett.Pages
                 label.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
                 label.Foreground = on ? Brush(0xFF, 0xFF, 0xFF, 0xFF) : Brush(0xFF, 0xB8, 0xBF, 0xBB);
                 parts.Children[1].Opacity = on ? 1 : 0;
+                if (on && _pinnedMenuPlugins.Length > 0) _menuTabEls[i].StartBringIntoView();
             }
             _menuBody.Children.Clear();
             _menuItems.Clear();
@@ -1192,7 +1215,18 @@ namespace Scarlett.Pages
         // Game tab
         private void BuildMenuGameTab()
         {
-            var g = _menuGame!;
+            if (_menuGame == null)
+            {
+                var root = new StackPanel { Padding = new Thickness(50, 24, 50, 24), Spacing = 16 };
+                root.Children.Add(new TextBlock { Text = "Quick Access", FontSize = 30 });
+                var close = new Border { Padding = new Thickness(18), Background = Appearance.Brush(ThemeRole.Card, 0xFF222725),
+                    Child = new TextBlock { Text = "Close Quick Access", FontSize = 18 } };
+                root.Children.Add(close);
+                AddItem(close, 0, 0, () => ResumeFromMenu());
+                _menuBody!.Children.Add(root);
+                return;
+            }
+            var g = _menuGame;
             var others = _tourMenuShowing
                 ? new List<SuspendedGame> { new() { Key = "tour:fablewood", Name = "Fablewood", At = DateTime.Now.AddMinutes(-14) } }
                 : QuickResume.Games.Where(x => x.Key != g.Key).GroupBy(x => x.Key).Select(x => x.First()).OrderByDescending(x => x.At).ToList();
@@ -1238,7 +1272,7 @@ namespace Scarlett.Pages
                 ("\uE80F", "Home", MenuGoHome, false),
                 ("\uE769", "Suspend", MenuSuspend, false),
                 ("\uE711", "Close game", MenuAskClose, false),
-                ("\uE712", "More", () => OpenPicker("More", new List<(string, bool, Action)> { ("Screenshot", false, MenuScreenshot), ("Command Center widget", false, MenuWidget) }), false),
+                ("\uE712", "More", () => OpenPicker("More", new List<(string, bool, Action)> { ("Screenshot", false, MenuScreenshot), ("Quick Access", false, () => SetMenuTab(3)) }), false),
             };
             foreach (var d in defs)
             {
@@ -1602,16 +1636,20 @@ namespace Scarlett.Pages
                     }, enabled: st => Num(Obj(st, "disp"), "bright") != null, fraction: st => Num(Obj(st, "disp"), "bright") / 100);
                 });
             }
-            else if (tab == 5)
+            else if (tab == 5 || tab >= MenuTabs.Length)
             {
-                AddCard("Plugins", body =>
+                var plugins = tab == 5 ? PluginCatalogue.Active().ToArray() : new[] { _pinnedMenuPlugins[tab - MenuTabs.Length] };
+                AddCard(tab == 5 ? "Plugins" : plugins[0].Name, body =>
                 {
-                    var plugins = PluginCatalogue.Active().ToArray();
                     if (plugins.Length == 0)
                         Row(body, "No enabled plugins", _ => "", null, null, "Install and enable plugins from Scarlett Settings.");
                     foreach (var plugin in plugins)
-                        Row(body, plugin.Name, state => plugin.Permission == "battery.read" && Num(Obj(state, "m"), "bat") is double percent
-                            ? $"{percent:0}%" : "", null, null, plugin.Description);
+                    {
+                        bool lossless = plugin.Permission == "lossless-scaling.open";
+                        Row(body, lossless ? "Open Lossless Scaling settings" : plugin.Name,
+                            state => plugin.Permission == "battery.read" && Num(Obj(state, "m"), "bat") is double percent
+                                ? $"{percent:0}%" : "", lossless ? OpenLosslessScaling : null, null, plugin.Description);
+                    }
                 });
             }
             else if (tab == 4)

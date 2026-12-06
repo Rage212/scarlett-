@@ -20,7 +20,7 @@ namespace Scarlett.Services
             string? description = Read("description", 240);
             string? permission = Read("permission", 24);
             if (id == null || id.Any(c => !(c is >= 'a' and <= 'z' or >= '0' and <= '9' or '-')) ||
-                name == null || description == null || permission is not ("none" or "battery.read") ||
+                name == null || description == null || permission is not ("none" or "battery.read" or "lossless-scaling.open") ||
                 !System.Version.TryParse(Read("version", 24), out var version) || version.Build < 0 || version.Revision >= 0)
                 return null;
             return new(id, version, name, description, permission, item.GetRawText());

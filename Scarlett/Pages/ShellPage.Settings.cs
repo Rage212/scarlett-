@@ -167,8 +167,18 @@ namespace Scarlett.Pages
                             Save();
                             ActiveSettings?.ReplaceCategoryRows(L10n.Get("InGame"), InGameRows());
                         } });
+                rows.Add(new() { Label = "Use Xbox button for Quick Access", Glyph = "\uE7FC",
+                    Detail = "Open Scarlett's native overlay from Home or a game and suppress the Windows Game Bar shortcut while Scarlett is running.",
+                    Invoke = () =>
+                    {
+                        d.InGameMenu = true;
+                        d.XboxButtonMenu = true;
+                        d.SuppressOverlayGameBar = true;
+                        Save();
+                        ActiveSettings?.ReplaceCategoryRows(L10n.Get("InGame"), InGameRows());
+                    } });
                 rows.Add(new() { Label = "Suppress Windows shortcut", Detail = "While Scarlett is running, suppress the Windows action for the selected overlay shortcut where Windows permits.",
-                    Value = () => OnOff(d.SuppressOverlayGameBar ?? DeviceProfile.IsLivingRoom), Adjust = _ => { d.SuppressOverlayGameBar = !(d.SuppressOverlayGameBar ?? DeviceProfile.IsLivingRoom); Save(); } });
+                    Value = () => OnOff(d.SuppressOverlayGameBar ?? (DeviceProfile.IsLivingRoom || d.XboxButtonMenu)), Adjust = _ => { d.SuppressOverlayGameBar = !(d.SuppressOverlayGameBar ?? (DeviceProfile.IsLivingRoom || d.XboxButtonMenu)); Save(); } });
                 return rows.ToArray();
             }
             PadRow[] SystemRows() => new PadRow[]

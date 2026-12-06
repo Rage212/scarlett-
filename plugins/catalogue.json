@@ -6,5 +6,13 @@
     "name": "Battery Glance",
     "description": "Show the current battery percentage on the overlay Plugins tab.",
     "permission": "battery.read"
+  },
+  {
+    "api": 1,
+    "id": "lossless-scaling",
+    "version": "1.0.0",
+    "name": "Lossless Scaling",
+    "description": "Open your Steam copy of Lossless Scaling to configure its scaling, frame generation, and profiles.",
+    "permission": "lossless-scaling.open"
   }
 ]
