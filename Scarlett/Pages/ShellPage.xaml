@@ -307,10 +307,9 @@
         <!-- ── Friends (built in ShellPage.Friends.cs) ─────────────── -->
         <Grid x:Name="FriendsView" Margin="48,80,48,52"/>
         <Grid x:Name="BladeSettingsView" Margin="48,80,48,52" Visibility="Collapsed"/>
-        <Canvas x:Name="BladeRail" Margin="0,72,0,48" Visibility="Collapsed"/>
 
         <!-- ── Header ──────────────────────────────────────────────── -->
-        <Grid Height="72" VerticalAlignment="Top" Padding="40,0">
+        <Grid x:Name="HeaderBar" Height="72" VerticalAlignment="Top" Padding="40,0">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" HorizontalAlignment="Left">
                 <Border Width="34" Height="34" CornerRadius="17" BorderBrush="{StaticResource GlyphStroke}" BorderThickness="1.5">
                     <TextBlock x:Name="AvatarText" FontWeight="SemiBold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -328,7 +327,7 @@
                 <Border Style="{StaticResource PillGlyph}" Tapped="NextTab_Tapped"><TextBlock Text="RB" Style="{StaticResource GlyphText}"/></Border>
             </StackPanel>
 
-            <StackPanel Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <StackPanel x:Name="HeaderStatus" Orientation="Horizontal" Spacing="14" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Border x:Name="DownloadIndicator" Height="36" Padding="12,0" CornerRadius="18" Background="#1AFFFFFF" BorderThickness="2" BorderBrush="Transparent"
                         Visibility="Collapsed" Tapped="DownloadIndicator_Tapped">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
@@ -354,6 +353,8 @@
 
         <!-- ── Footer hints (built per tab) ────────────────────────── -->
         <StackPanel x:Name="FooterHints" Orientation="Horizontal" Spacing="22" Height="48" Padding="40,0" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+        <!-- Full-height blade rail above dashboard content, below modal overlays. -->
+        <Canvas x:Name="BladeRail" Visibility="Collapsed"/>
 
         <!-- ── Game page: one page for every game (play / install / buy / download / loading) ── -->
         <Grid x:Name="GamePageOverlay" Background="{StaticResource AppearanceBackgroundFF0D0F0E}" Opacity="0" IsHitTestVisible="False" RequestedTheme="Dark">

@@ -1656,6 +1656,15 @@ namespace Scarlett.Pages
                             ChangeMenuDisplay(0, 0, r);
                         }))).ToList());
                     }, null, dropdown: true);
+                    Row(body, "Frame-rate limit", _ => FrameRateLimitText(), () =>
+                    {
+                        var state = AmdGraphics.ReadFrameLimit();
+                        var options = SupportedFrameRatePresets(state);
+                        if (options.Length == 0) { ShowToast("Frame-rate control is not available on this graphics driver."); return; }
+                        OpenPicker("Frame-rate limit", options.Select(fps =>
+                            (FrameRatePresetLabel(fps), fps == CurrentFrameRatePreset(state),
+                                (Action)(() => { SetFrameRatePreset(fps); ApplyMenuState(); }))).ToList());
+                    }, StepFrameRatePreset, "Unlimited, 30, 40, 60, 90 or 120 FPS", enabled: _ => AmdGraphics.ReadFrameLimit().Supported, dropdown: true);
                     if (!DeviceProfile.IsLivingRoom)
                         Row(body, "Brightness", st => Num(Obj(st, "disp"), "bright") is double b ? $"{b:0}%" : "—", null, dir =>
                     {

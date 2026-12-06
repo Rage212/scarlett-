@@ -68,6 +68,46 @@ namespace Scarlett.Pages
             PushSettingsPage(panel, label, $"What the {label.ToLowerInvariant()} overlay shows, in this order.");
         }
 
+        // Zero means unlimited (disable the global AMD target). Never advertise a
+        // preset the driver cannot apply exactly, or turn an unsupported request into another FPS.
+        private static readonly int[] FrameRatePresets = { 0, 30, 40, 60, 90, 120 };
+
+        private static int[] SupportedFrameRatePresets(AmdGraphics.FrameLimit state) =>
+            !state.Supported ? Array.Empty<int>() : FrameRatePresets.Where(fps => fps == 0 ||
+                (fps >= state.Min && fps <= state.Max && state.Step > 0 && (fps - state.Min) % state.Step == 0)).ToArray();
+
+        private static string FrameRatePresetLabel(int fps) => fps == 0 ? "Unlimited" : $"{fps} FPS";
+        private static int CurrentFrameRatePreset(AmdGraphics.FrameLimit state) => state.Enabled ? state.Fps : 0;
+        private static string FrameRateLimitText()
+        {
+            var state = AmdGraphics.ReadFrameLimit();
+            return !state.Supported ? "Not available" : FrameRatePresetLabel(CurrentFrameRatePreset(state));
+        }
+
+        private void SetFrameRatePreset(int fps)
+        {
+            var state = AmdGraphics.ReadFrameLimit();
+            if (!SupportedFrameRatePresets(state).Contains(fps))
+            {
+                ShowToast("That FPS preset is not available on this graphics driver.");
+                return;
+            }
+            var error = fps == 0 ? AmdGraphics.SetFrameLimit(false, null) : AmdGraphics.SetFrameLimit(true, fps);
+            if (error != null) ShowToast(error);
+        }
+
+        private void StepFrameRatePreset(int dir)
+        {
+            var state = AmdGraphics.ReadFrameLimit();
+            var options = SupportedFrameRatePresets(state);
+            if (options.Length == 0) return;
+            int current = CurrentFrameRatePreset(state);
+            int index = Array.IndexOf(options, current);
+            if (index < 0) index = Array.FindLastIndex(options, fps => fps < current);
+            int next = Math.Clamp(index + Math.Sign(dir), 0, options.Length - 1);
+            SetFrameRatePreset(options[next]);
+        }
+
         private IReadOnlyList<PadRow> GraphicsSettingsRows()
         {
             string OnOff(AmdGraphics.Feature f) => !f.Supported ? "Not available" : f.On ? "On" : "Off";
@@ -78,14 +118,10 @@ namespace Scarlett.Pages
             return new List<PadRow>
             {
                 PadRow.Section(L10n.Get("AMDRadeon")),
-                new() { Label = "Frame-rate limiter (experimental)", Glyph = "\uE9D9",
-                    Detail = "Global AMD driver limit for supported games and GPUs. Separate from Auto TDP. Changes may require restarting the game.",
-                    Value = () => { var f = AmdGraphics.ReadFrameLimit(); return !f.Supported ? "Not available" : f.Enabled ? "On" : "Off"; },
-                    Adjust = _ => { var f = AmdGraphics.ReadFrameLimit(); Report(f.Supported ? AmdGraphics.SetFrameLimit(!f.Enabled, null) : "Frame-rate target control is not available on this graphics driver."); } },
-                new() { Label = "Maximum FPS", Glyph = "\uE9D9",
-                    Detail = "Uses the range and increment reported by the AMD driver.",
-                    Value = () => { var f = AmdGraphics.ReadFrameLimit(); return f.Supported ? $"{f.Fps} FPS" : "Not available"; },
-                    Adjust = dir => { var f = AmdGraphics.ReadFrameLimit(); if (f.Supported) Report(AmdGraphics.SetFrameLimit(null, f.Fps + Math.Sign(dir) * f.Step)); } },
+                new() { Label = "Frame-rate limit", Glyph = "\uE9D9",
+                    Detail = "Unlimited or 30, 40, 60, 90 and 120 FPS, where supported. Changes may require restarting the game.",
+                    Value = FrameRateLimitText,
+                    Adjust = StepFrameRatePreset },
                 new() { Label = L10n.Get("FSRRadeonSuperResolution"), Glyph = "",
                     Detail = L10n.Get("FSRRadeonSuperResolutionDescription"),
                     Value = () => OnOff(AmdGraphics.Read().Fsr),

@@ -272,7 +272,8 @@ namespace Scarlett.Pages
         /// </summary>
         private void FitHero()
         {
-            double width = Root.ActualWidth, height = Root.ActualHeight;
+            bool blades = SettingsStore.Data.BladesLayout;
+            double width = blades && _bladeContentWidth > 0 ? _bladeContentWidth : Root.ActualWidth, height = Root.ActualHeight;
             if (width <= 0 || height <= 0) return;
             // The artwork follows the width, but on a very wide screen that is taller than the screen itself: keep
             // its faded lower edge behind the row instead of below the screen.
@@ -288,7 +289,8 @@ namespace Scarlett.Pages
             double fromSpacing = Math.Min(shortBy / 4, spacing - 4); // four gaps between the hero's lines
             logo -= fromLogo;
 
-            HeroPanel.Margin = new Thickness(64, top - fromTop, 0, 0);
+            HeroPanel.Margin = new Thickness(blades ? 24 : 64, top - fromTop, 0, 0);
+            HeroPanel.Width = blades ? Math.Clamp(width - 48, 160, 700) : 700;
             HeroPanel.Spacing = spacing - fromSpacing;
             HeroLogoBox.Height = logo;
             HeroLogo.MaxHeight = logo;

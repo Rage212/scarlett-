@@ -3,6 +3,13 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.9 (2026-12-06)
+
+- Extend the curved blade rail to the full screen height and keep profile, status and footer hints between the blade stacks.
+- Match the active blade background colour, constrain dashboard artwork and content, and measure labels before rotation so longer names fit.
+- Add Unlimited, 30, 40, 60, 90 and 120 FPS presets (subject to exact driver support) to Quick Access > Display and Graphics settings.
+- Enable the signed Blades experimental release path after the Windows build and installer smoke test. Ally UI and driver verification remain pending.
+
 ## 0.2.8 (2026-12-06)
 
 Blades experimental checkpoint.

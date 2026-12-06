@@ -61,7 +61,7 @@ jobs:
         env:
           PFX: ${{ secrets.FORK_SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.FORK_SIGNING_PFX_PASSWORD }}
-          PUBLISH_EXPERIMENTAL: ${{ inputs.publish_experimental || false }}
+          PUBLISH_EXPERIMENTAL: ${{ inputs.publish_experimental || (github.event_name == 'push' && github.ref == 'refs/heads/feature/blades-layout' && github.repository == 'Rage212/scarlett-') }}
         run: |
           if (-not $env:PFX) {
             if ($env:PUBLISH_EXPERIMENTAL -eq 'true') {
@@ -160,8 +160,10 @@ jobs:
   publish-experimental:
     needs: smoke-experimental
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.publish_experimental &&
-      github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
+      github.repository == 'Rage212/scarlett-' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/feature/blades-layout') ||
+      (github.event_name == 'workflow_dispatch' && inputs.publish_experimental &&
+      (github.ref == 'refs/heads/enhanced-sleep-experimental' || github.ref == 'refs/heads/feature/blades-layout')))
     runs-on: windows-2022
     permissions:
       contents: write
