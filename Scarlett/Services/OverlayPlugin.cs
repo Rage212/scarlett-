@@ -6,6 +6,19 @@ namespace Scarlett.Services
 {
     internal sealed record OverlayPlugin(string Id, Version Version, string Name, string Description, string Permission, string Json)
     {
+        internal string Category => Permission switch
+        {
+            "battery.read" => "System",
+            "lossless-scaling.open" => "Graphics",
+            _ => "General",
+        };
+
+        internal bool Matches(string query) =>
+            Name.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            Description.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            Category.Contains(query, StringComparison.CurrentCultureIgnoreCase) ||
+            Id.Contains(query, StringComparison.OrdinalIgnoreCase);
+
         internal static OverlayPlugin? Parse(JsonElement item)
         {
             if (item.ValueKind != JsonValueKind.Object || item.EnumerateObject().Count() != 6 ||

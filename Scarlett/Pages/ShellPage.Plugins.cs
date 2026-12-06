@@ -69,6 +69,36 @@ namespace Scarlett.Pages
             PushSettingsPage(panel, plugin?.Name ?? id);
         }
 
+        private void OpenCataloguePlugin(OverlayPlugin plugin, Action refreshCatalogue)
+        {
+            var old = PluginCatalogue.Installed(plugin.Id);
+            bool canInstall = old == null || old.Version < plugin.Version;
+            string action = old == null ? "Install" : "Update";
+            var panel = new PadPanel(PanelSide.Full, "Plugin catalogue", plugin.Name, settingsRows: true);
+            panel.List.SetRows(new[]
+            {
+                new PadRow { Label = plugin.Category, Detail = plugin.Description, Enabled = false },
+                new PadRow { Label = "Catalogue version", Value = () => plugin.Version.ToString() },
+                new PadRow { Label = "Installed version", Value = () => old?.Version.ToString() ?? "None" },
+                new PadRow { Label = "Permission", Value = () => plugin.Permission },
+                new PadRow
+                {
+                    Label = action, Enabled = canInstall,
+                    Invoke = () => Confirm(PanelSide.Full,
+                        $"{action} {plugin.Name} {plugin.Version}? Permission: {plugin.Permission}. It will be disabled until you enable it.", action, () =>
+                        {
+                            SettingsStore.Data.Plugins[plugin.Id] = plugin.Json;
+                            SettingsStore.Data.EnabledPlugins.Remove(plugin.Id);
+                            SettingsStore.Save();
+                            RefreshPlugins();
+                            panel.Back?.Invoke();
+                            refreshCatalogue();
+                        }),
+                },
+            }, canInstall ? 4 : 1);
+            PushSettingsPage(panel, plugin.Name);
+        }
+
         private async void BrowsePlugins()
         {
             var settings = ActiveSettings;
@@ -80,25 +110,40 @@ namespace Scarlett.Pages
                 var entries = await PluginCatalogue.FetchAsync();
                 if (settings != ActiveSettings) return;
                 var panel = new PadPanel(PanelSide.Full, "", "Plugin catalogue", settingsRows: true);
-                panel.List.SetRows(entries.Select(plugin =>
+                string? query = null;
+                void Fill()
                 {
-                    var old = PluginCatalogue.Installed(plugin.Id);
-                    bool install = old == null || old.Version < plugin.Version;
-                    return new PadRow
+                    var rows = new List<PadRow>
                     {
-                        Label = plugin.Name, Value = () => install ? (old == null ? "Install" : "Update") : "Installed",
-                        Detail = $"Version {plugin.Version} · permission: {plugin.Permission}. {plugin.Description}",
-                        Enabled = install,
-                        Invoke = () => Confirm(PanelSide.Full, $"Install {plugin.Name} {plugin.Version}? Permission: {plugin.Permission}. It will be disabled until you enable it.", "Install", () =>
-                        {
-                            SettingsStore.Data.Plugins[plugin.Id] = plugin.Json;
-                            SettingsStore.Data.EnabledPlugins.Remove(plugin.Id);
-                            SettingsStore.Save();
-                            panel.Back?.Invoke();
-                            RefreshPlugins();
-                        }),
+                        new() { Label = "Search plugins", Value = () => query ?? "All plugins", Invoke = () =>
+                            EditText("Search plugins", "Name, description or category", query, value =>
+                            {
+                                query = value;
+                                Fill();
+                            }) },
                     };
-                }));
+                    var matches = entries.Where(plugin => plugin.Matches(query ?? ""))
+                        .OrderBy(plugin => plugin.Category).ThenBy(plugin => plugin.Name, StringComparer.CurrentCultureIgnoreCase);
+                    foreach (var category in matches.GroupBy(plugin => plugin.Category))
+                    {
+                        rows.Add(PadRow.Section(category.Key));
+                        foreach (var plugin in category)
+                        {
+                            var old = PluginCatalogue.Installed(plugin.Id);
+                            bool install = old == null || old.Version < plugin.Version;
+                            rows.Add(new PadRow
+                            {
+                                Label = plugin.Name, Value = () => install ? (old == null ? "Install" : "Update") : "Installed",
+                                Detail = $"Version {plugin.Version} · permission: {plugin.Permission}. {plugin.Description}",
+                                OpensPage = true,
+                                Invoke = () => OpenCataloguePlugin(plugin, Fill),
+                            });
+                        }
+                    }
+                    if (rows.Count == 1) rows.Add(new PadRow { Label = "No matching plugins", Enabled = false });
+                    panel.List.SetRows(rows);
+                }
+                Fill();
                 PushSettingsPage(panel, "Plugin catalogue");
             }
             catch (Exception ex)

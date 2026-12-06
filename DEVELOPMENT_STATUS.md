@@ -36,6 +36,12 @@ The existing Downloads page offers a display-off session for Scarlett-managed St
 
 The Ally X and its Windows power policy still need physical validation. Confirm a managed job keeps making progress with the display off, that a wake or cancellation clears Scarlett's entries in `powercfg /requests`, and that a failed job never triggers shutdown. The mode does not track transfers started outside Scarlett. Hibernation is pending.
 
+## Plugin catalogue checkpoint
+
+The existing repository catalogue now supports search by name, description, ID and category. Entries are grouped by the capability they expose. The details page shows both versions and the required permission before confirmation. Install and update still require a separate enable action.
+
+The manifest format remains API 1. Screenshots, dependency resolution, package signatures and executable plugins are pending. Start with the [declarative plugin documentation](docs/plugin-development.md) and the bundled example entries.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.

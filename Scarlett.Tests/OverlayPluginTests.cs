@@ -19,4 +19,16 @@ public sealed class OverlayPluginTests
             new { api, id, version = "1.0.0", name = "Battery", description = "Battery status", permission }));
         Assert.Equal(valid, OverlayPlugin.Parse(json.RootElement) != null);
     }
+    [Theory]
+    [InlineData("GRAPHICS", true)]
+    [InlineData("scaling", true)]
+    [InlineData("Steam", true)]
+    [InlineData("system", false)]
+    public void SearchesNameDescriptionIdAndCapabilityCategory(string query, bool matches)
+    {
+        var plugin = new OverlayPlugin("lossless-scaling", new System.Version(1, 0, 0),
+            "Lossless Scaling", "Open a Steam installation", "lossless-scaling.open", "{}");
+
+        Assert.Equal(matches, plugin.Matches(query));
+    }
 }
