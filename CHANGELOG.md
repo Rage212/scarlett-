@@ -3,6 +3,14 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.5 (2026-12-06)
+
+- Organize the library sidebar into storefronts, favourites, recently played games, and custom collections. Add adjustable library card sizes.
+- Add opt-in Auto TDP profiles for supported Xbox Ally X models, frame-time graphs, HUD opacity, and dedicated GPU memory telemetry where available.
+- Add Enhanced Sleep observations and a bounded display-off mode for Scarlett-managed Steam and Xbox downloads.
+- Add searchable plugins, pinned overlay tab ordering, Quick Access recents, and controller profile import and export.
+- Experimental checkpoint. Ally X hardware validation is pending.
+
 ## 0.2.4 (2026-12-06)
 
 - Route the Xbox and supported Command Center buttons to Scarlett Quick Access, including from Home.
