@@ -159,8 +159,7 @@ namespace Scarlett.Pages
                 };
                 // A living-room PC has one menu button, and Windows' own shortcut on it is off while Scarlett runs
                 // (MainWindow.ApplyWindowsShortcuts).
-                if (DeviceProfile.IsLivingRoom)
-                    rows.Insert(0, new() { Label = L10n.Get("MenuButton"), Glyph = "\uE7FC", Detail = L10n.Get("MenuButtonDescription"),
+                rows.Insert(0, new() { Label = L10n.Get("MenuButton"), Glyph = "\uE7FC", Detail = L10n.Get("MenuButtonDescription"),
                         Value = () => d.XboxButtonMenu ? L10n.Get("MenuButtonXbox") : L10n.Get("MenuButtonViewAndMenu"),
                         Adjust = _ =>
                         {
@@ -168,6 +167,8 @@ namespace Scarlett.Pages
                             Save();
                             ActiveSettings?.ReplaceCategoryRows(L10n.Get("InGame"), InGameRows());
                         } });
+                rows.Add(new() { Label = "Suppress Windows shortcut", Detail = "While Scarlett is running, suppress the Windows action for the selected overlay shortcut where Windows permits.",
+                    Value = () => OnOff(d.SuppressOverlayGameBar ?? DeviceProfile.IsLivingRoom), Adjust = _ => { d.SuppressOverlayGameBar = !(d.SuppressOverlayGameBar ?? DeviceProfile.IsLivingRoom); Save(); } });
                 return rows.ToArray();
             }
             PadRow[] SystemRows() => new PadRow[]
@@ -369,6 +370,7 @@ namespace Scarlett.Pages
                             ScheduleLivingRoomPowerHandBack();
                         } },
                 }),
+                new("Plugins", "\uE74C", PluginRows()),
                 new("Themes and Appearance", "\uE790", AppearanceRows()),
                 new(L10n.Get("Controller"), "\uE7FC", ControllerSettingsRows()),
                 new(L10n.Get("System"), "\uE713", SystemRows()),

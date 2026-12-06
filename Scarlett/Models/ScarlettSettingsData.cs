@@ -13,6 +13,10 @@ namespace Scarlett.Models
         public int InterfaceSize { get; set; } = 100;
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool X20DeviceProfileMigrated { get; set; }
+        public bool? SuppressOverlayGameBar { get; set; }
+        public bool PluginSafeMode { get; set; }
+        public Dictionary<string, string> Plugins { get; set; } = new();
+        public HashSet<string> EnabledPlugins { get; set; } = new();
         public bool EnhancedSleep { get; set; }
         public bool AutoSuspendOnSwitch { get; set; } = true;
         public bool HideGamePass { get; set; }

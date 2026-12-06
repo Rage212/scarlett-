@@ -3,6 +3,11 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.3 (2026-12-06)
+
+- Extend Scarlett’s standalone in-game overlay with handheld controller shortcuts, system actions, and a Plugins tab.
+- Add a declarative repository plugin catalogue with permission review and safe mode.
+
 ## 0.2.2 (2026-12-06)
 
 - Add Update Now, download progress, and a signed in-place installer that reopens Scarlett automatically.

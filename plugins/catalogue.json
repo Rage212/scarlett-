@@ -1,0 +1,10 @@
+[
+  {
+    "api": 1,
+    "id": "battery-glance",
+    "version": "1.0.0",
+    "name": "Battery Glance",
+    "description": "Show the current battery percentage on the overlay Plugins tab.",
+    "permission": "battery.read"
+  }
+]

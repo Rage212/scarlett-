@@ -41,7 +41,7 @@ namespace Scarlett.Pages
             public SuspendedGame? Suspended;
         }
 
-        internal static readonly string[] MenuTabs = { "Game", "Performance", "Display", "System", "Controller" };
+        internal static readonly string[] MenuTabs = { "Game", "Performance", "Display", "System", "Controller", "Plugins" };
         private static readonly (string Id, int Watts, string Label)[] MenuModes = { ("windows", 0, "Windows"), ("silent", 13, "Silent"), ("perf", 17, "Performance"), ("turbo", 25, "Turbo"), ("manual", -1, "Manual") };
         private static readonly (string Id, string Label)[] MenuOverlayStyles = { ("off", "Off"), ("minimal", "Minimal"), ("row", "Row"), ("compact", "Compact"), ("full", "Full") };
         private static readonly (string Id, string Label)[] MenuOverlayPos = { ("top-left", "Top left"), ("top", "Top"), ("top-right", "Top right"), ("bottom-left", "Bottom left"), ("bottom-right", "Bottom right") };
@@ -186,7 +186,7 @@ namespace Scarlett.Pages
             {
                 BuildGameMenu();
                 // Leave the game selected in Xbox mode so the shell keeps presenting it.
-                if (preferKeyboard || !allowFreeze || !TryShowMenuOverGame(hwnd))
+                if (preferKeyboard || !TryShowMenuOverGame(hwnd))
                 {
                     ShowMenuInShell();
                 }
@@ -234,9 +234,9 @@ namespace Scarlett.Pages
             {
                 bool visible = _menuWindow?.IsOnScreen == true && visuals.ActualWidth > 0;
                 DebugLogger.Log($"[GameMenu] native overlay visible={visible} width={visuals.ActualWidth:0}");
-                if (visible && GameSession.IsForeground(gameWindow))
+                if (allowFreeze && visible && GameSession.IsForeground(gameWindow))
                     _menuFreeze = GameSession.TryFreezeWindow(gameWindow);
-                if (_menuFreeze == null)
+                if (!visible || (allowFreeze && _menuFreeze == null))
                 {
                     ShowMenuInShell();
                     await Task.Delay(125);
@@ -1614,6 +1614,18 @@ namespace Scarlett.Pages
                 if (!DeviceProfile.IsLivingRoom)
                     AddCard("AMD", body => { Soon(body, "FSR 4.1 upscaling"); Soon(body, "Fluid Motion Frames"); Soon(body, "Radeon Super Resolution"); });
             }
+            else if (tab == 5)
+            {
+                AddCard("Plugins", body =>
+                {
+                    var plugins = PluginCatalogue.Active().ToArray();
+                    if (plugins.Length == 0)
+                        Row(body, "No enabled plugins", _ => "", null, null, "Install and enable plugins from Scarlett Settings.");
+                    foreach (var plugin in plugins)
+                        Row(body, plugin.Name, state => plugin.Permission == "battery.read" && Num(Obj(state, "m"), "bat") is double percent
+                            ? $"{percent:0}%" : "", null, null, plugin.Description);
+                });
+            }
             else if (tab == 4)
             {
                 AddCard("Controller mapping", body =>
@@ -1651,6 +1663,13 @@ namespace Scarlett.Pages
                 if (DeviceProfile.IsLivingRoom)
                     AddCard("Quick Settings", body => Row(body, "Audio, display and connections",
                         _ => "", () => { MenuGoHome(); OpenLivingRoomQuickSettings(); }, null));
+                AddCard("Connections and battery", body =>
+                {
+                    Row(body, "Battery", st => Num(Obj(st, "m"), "bat") is double percent
+                        ? $"{percent:0}%" + (Num(Obj(st, "m"), "leftMin") is double min ? $" · {min:0} min" : "") : "—", null, null);
+                    Row(body, "Wi-Fi settings", _ => "", () => { ResumeFromMenu(); _ = OpenUriAsync("ms-settings:network-wifi"); }, null);
+                    Row(body, "Bluetooth settings", _ => "", () => { ResumeFromMenu(); _ = OpenUriAsync("ms-settings:bluetooth"); }, null);
+                });
                 AddCard("Sound", body =>
                 {
                     Row(body, "Volume", st => Num(Obj(st, "sys"), "vol") is double v ? $"{v:0}" : "—", null, dir =>
@@ -1685,6 +1704,8 @@ namespace Scarlett.Pages
                         var (game, paused) = CloseMenuForSleep();
                         EnhancedSleepService.RequestSleep(game, paused);
                     }, null, SettingsStore.Data.EnhancedSleep ? L10n.Get("EnhancedSleepDescription") : null);
+                    Row(body, "Restart", _ => "", () => { MenuGoHome(); Confirm(PanelSide.Full, "Restart Windows?", "Restart", PowerActions.Restart); }, null);
+                    Row(body, "Shut down", _ => "", () => { MenuGoHome(); Confirm(PanelSide.Full, "Shut down Windows?", "Shut down", PowerActions.ShutDown); }, null);
                     Row(body, "Task Manager", _ => "", () => { HideGameMenu(); CommandCenterBridge.Run(new JsonObject { ["t"] = "action", ["name"] = "taskmgr" }); }, null);
                 });
             }

@@ -22,6 +22,7 @@
   <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
   <ItemGroup>
     <Compile Include="../Scarlett/Models/ThemePalette.cs" Link="Models/ThemePalette.cs" />
+    <Compile Include="../Scarlett/Services/OverlayPlugin.cs" Link="Services/OverlayPlugin.cs" />
     <Compile Include="../Scarlett/Services/UpdatePayload.cs" Link="Services/UpdatePayload.cs" />
     <Compile Include="../Scarlett/Services/ForkRelease.cs" Link="Services/ForkRelease.cs" />
     <Compile Include="../Scarlett/Services/WakeSignInPolicy.cs" Link="Services/WakeSignInPolicy.cs" />
