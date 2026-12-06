@@ -26,6 +26,7 @@ namespace Scarlett.Models
         public bool LibraryHideEmptyStores { get; set; }
         public bool LibraryHideCounts { get; set; }
         public bool LibraryHideStoreBadges { get; set; }
+        public int LibraryCardSize { get; set; }
         public bool LibrarySearchAll { get; set; }
         public List<GameSource> LibraryStoreOrder { get; set; } = new();
         public HashSet<GameSource> LibraryHiddenStores { get; set; } = new();

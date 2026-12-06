@@ -42,6 +42,12 @@ The existing repository catalogue now supports search by name, description, ID a
 
 The manifest format remains API 1. Screenshots, dependency resolution, package signatures and executable plugins are pending. Start with the [declarative plugin documentation](docs/plugin-development.md) and the bundled example entries.
 
+## Appearance checkpoint
+
+Themes and Appearance includes a library card size setting with compact, original and large layouts. It uses the existing virtualised grid and saved preferences. Reset Appearance restores the original size. The colourway resources and startup dictionary sequence are unchanged.
+
+Verify focus and scrolling at each size with controller and touch, including a window resize and a saved custom colourway. The existing theme JSON format still exports colours. Complete appearance profiles and media customisation are pending.
+
 ## Roadmap
 
 1. Validate the library checkpoint on Windows and verify large-library scrolling, artwork behaviour and cross-store launches on device.

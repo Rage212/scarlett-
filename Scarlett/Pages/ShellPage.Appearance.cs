@@ -27,13 +27,23 @@ namespace Scarlett.Pages
                         int i = Math.Max(0, Array.FindIndex(options, x => x.Id == d.Colourway));
                         SelectAppearance(options[(i + (dir < 0 ? options.Length - 1 : 1)) % options.Length].Id);
                     } },
+                new() { Label = "Library card size", Glyph = "\uECAA",
+                    Value = () => d.LibraryCardSize switch { -1 => "Compact", 1 => "Large", _ => "Original" },
+                    Adjust = dir =>
+                    {
+                        d.LibraryCardSize = Math.Clamp(Math.Clamp(d.LibraryCardSize, -1, 1) + dir, -1, 1);
+                        ApplyLibraryCardSize();
+                        SettingsStore.Save();
+                    } },
                 new() { Label = "Edit custom colours", Glyph = "\uE70F", Invoke = EditAppearance },
                 new() { Label = "Import theme JSON", Glyph = "\uE8E5", Invoke = ImportAppearance },
                 new() { Label = "Export theme JSON", Glyph = "\uE74E", Invoke = ExportAppearance },
                 new() { Label = "Reset appearance", Glyph = "\uE777", Invoke = () => Confirm(PanelSide.Full,
-                    "Restore Original Scarlett and remove the saved custom palette?", "Reset appearance", () =>
+                    "Restore Original Scarlett, reset the library card size and remove the saved custom palette?", "Reset appearance", () =>
                     {
                         d.CustomThemeJson = null;
+                        d.LibraryCardSize = 0;
+                        ApplyLibraryCardSize();
                         SelectAppearance("original");
                     }) },
             };

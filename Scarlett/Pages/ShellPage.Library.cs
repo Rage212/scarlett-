@@ -94,8 +94,20 @@ namespace Scarlett.Pages
         private List<StoreItem> _gamePass = new();
         private readonly Dictionary<GameSource, List<StoreItem>> _owned = new();
 
+        private void ApplyLibraryCardSize()
+        {
+            switch (SettingsStore.Data.LibraryCardSize)
+            {
+                case -1: LibGrid.SetAspectColumns(8, 150d / 232); break;
+                case 1: LibGrid.SetAspectColumns(4, 150d / 232); break;
+                default: LibGrid.SetColumns(6, 150, 232); break;
+            }
+            if (LibGrid.IsLoaded) DispatcherQueue.TryEnqueue(() => LibGrid.BringIntoView(animate: false));
+        }
+
         private void InitLibraryAndStores()
         {
+            ApplyLibraryCardSize();
             LibGrid.Activated += item =>
             {
                 if (item.Tag is LibraryEntry e) OpenLaunchEntry(e);
