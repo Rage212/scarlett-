@@ -23,4 +23,6 @@ Windows validation remains open. Use a library with an Epic entitlement and the 
 9. Extend the native overlay using the shared services and profile data. Verify game focus and controller restoration.
 10. Complete stability and performance validation, then build and smoke-test the signed Windows x64 packages. Publish only when the combined release is ready for Update Now.
 
+Branch pushes package and smoke-test checkpoints. To publish a validated new version, dispatch the Build workflow on this branch with “Publish a new validated experimental version” selected.
+
 The next task is to inspect the library checkpoint's Windows build and fix any compilation or startup regressions before starting Auto TDP.

@@ -12,6 +12,10 @@ on:
         description: Build Scarlett Fork experimental installer
         type: boolean
         default: false
+      publish_experimental:
+        description: Publish a new validated experimental version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -25,7 +29,7 @@ jobs:
     # windows-2022 still ships Visual Studio's UWP workload, which the widget (.NET Native) needs.
     runs-on: windows-2022
     env:
-      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || (github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental') }}
+      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || inputs.publish_experimental || (github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -128,7 +132,9 @@ jobs:
 
   smoke-experimental:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
+    if: >-
+      github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-' &&
+      (github.event_name == 'push' || inputs.enhanced_sleep_installer || inputs.publish_experimental)
     runs-on: windows-2025
     permissions:
       contents: read
@@ -149,7 +155,9 @@ jobs:
 
   publish-experimental:
     needs: smoke-experimental
-    if: github.event_name == 'push' && github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.publish_experimental &&
+      github.ref == 'refs/heads/enhanced-sleep-experimental' && github.repository == 'Rage212/scarlett-'
     runs-on: windows-2022
     permissions:
       contents: write
