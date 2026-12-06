@@ -78,6 +78,14 @@ namespace Scarlett.Pages
             return new List<PadRow>
             {
                 PadRow.Section(L10n.Get("AMDRadeon")),
+                new() { Label = "Frame-rate limiter (experimental)", Glyph = "\uE9D9",
+                    Detail = "Global AMD driver limit for supported games and GPUs. Separate from Auto TDP. Changes may require restarting the game.",
+                    Value = () => { var f = AmdGraphics.ReadFrameLimit(); return !f.Supported ? "Not available" : f.Enabled ? "On" : "Off"; },
+                    Adjust = _ => { var f = AmdGraphics.ReadFrameLimit(); Report(f.Supported ? AmdGraphics.SetFrameLimit(!f.Enabled, null) : "Frame-rate target control is not available on this graphics driver."); } },
+                new() { Label = "Maximum FPS", Glyph = "\uE9D9",
+                    Detail = "Uses the range and increment reported by the AMD driver.",
+                    Value = () => { var f = AmdGraphics.ReadFrameLimit(); return f.Supported ? $"{f.Fps} FPS" : "Not available"; },
+                    Adjust = dir => { var f = AmdGraphics.ReadFrameLimit(); if (f.Supported) Report(AmdGraphics.SetFrameLimit(null, f.Fps + Math.Sign(dir) * f.Step)); } },
                 new() { Label = L10n.Get("FSRRadeonSuperResolution"), Glyph = "",
                     Detail = L10n.Get("FSRRadeonSuperResolutionDescription"),
                     Value = () => OnOff(AmdGraphics.Read().Fsr),

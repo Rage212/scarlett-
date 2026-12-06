@@ -15,6 +15,11 @@ namespace Scarlett.Services
         public sealed record Feature(bool Supported, bool On, int Sharpness = 0, int Min = 0, int Max = 0);
         public sealed record Snapshot(Feature Fsr, Feature FrameGen, Feature Sharpening);
 
+        public sealed record FrameLimit(bool Supported, bool Enabled, int Fps = 0, int Min = 0, int Max = 0, int Step = 1);
+        private static readonly FrameLimit NoFrameLimit = new(false, false);
+        private static FrameLimit? _frameLimitCached;
+        private static DateTime _frameLimitCachedAt;
+
         private static readonly Feature None = new(false, false);
         private static readonly object Gate = new();
         private static IntPtr _system;
@@ -171,6 +176,84 @@ namespace Scarlett.Services
             }
             catch (Exception ex) { DebugLogger.Log($"[AMD] image sharpening: {ex.Message}"); return None; }
             finally { Release(ris); Release(gpu); Release(list); Release(svc); }
+        }
+
+        // Global driver frame-rate target, separate from Auto TDP's measured FPS target.
+        // ADLX SDK I3DSettings.h: GetFrameRateTargetControl slot 9;
+        // IsSupported 3, IsEnabled 4, GetFPSRange 5, GetFPS 6, SetEnabled 7, SetFPS 8.
+        public static FrameLimit ReadFrameLimit()
+        {
+            lock (Gate)
+            {
+                if (_frameLimitCached != null && DateTime.UtcNow - _frameLimitCachedAt < TimeSpan.FromSeconds(5))
+                    return _frameLimitCached;
+                _frameLimitCached = AccessFrameLimit(null, null, out _);
+                _frameLimitCachedAt = DateTime.UtcNow;
+                return _frameLimitCached;
+            }
+        }
+
+        public static string? SetFrameLimit(bool? enabled, int? fps)
+        {
+            lock (Gate)
+            {
+                var state = AccessFrameLimit(enabled, fps, out var error);
+                _frameLimitCached = null;
+                return error ?? (!state.Supported ? "AMD frame-rate target control is unavailable on this driver." : null);
+            }
+        }
+
+        private static FrameLimit AccessFrameLimit(bool? enable, int? fps, out string? error)
+        {
+            error = null;
+            IntPtr svc = IntPtr.Zero, list = IntPtr.Zero, gpu = IntPtr.Zero, target = IntPtr.Zero;
+            try
+            {
+                svc = Services();
+                if (svc == IntPtr.Zero) return NoFrameLimit;
+                if (!Ok(((delegate* unmanaged<IntPtr, IntPtr*, int>)Vtbl(_system)[1])(_system, &list)) || list == IntPtr.Zero) return NoFrameLimit;
+                // Do not silently choose a GPU on a multi-GPU system.
+                if (((delegate* unmanaged<IntPtr, uint>)Vtbl(list)[3])(list) != 1) return NoFrameLimit;
+                if (!Ok(((delegate* unmanaged<IntPtr, uint, IntPtr*, int>)Vtbl(list)[11])(list, 0, &gpu)) || gpu == IntPtr.Zero) return NoFrameLimit;
+                if (!Ok(((delegate* unmanaged<IntPtr, IntPtr, IntPtr*, int>)Vtbl(svc)[9])(svc, gpu, &target)) || target == IntPtr.Zero) return NoFrameLimit;
+                var v = Vtbl(target);
+                byte supported = 0, enabled = 0;
+                IntRange range = default;
+                int current = 0;
+                if (!Ok(((delegate* unmanaged<IntPtr, byte*, int>)v[3])(target, &supported)) || supported == 0 ||
+                    !Ok(((delegate* unmanaged<IntPtr, byte*, int>)v[4])(target, &enabled)) ||
+                    !Ok(((delegate* unmanaged<IntPtr, IntRange*, int>)v[5])(target, &range)) ||
+                    range.Min <= 0 || range.Max < range.Min || range.Max > 1000 || range.Step <= 0 ||
+                    !Ok(((delegate* unmanaged<IntPtr, int*, int>)v[6])(target, &current)))
+                    return NoFrameLimit;
+
+                if (fps is int desired)
+                {
+                    int clamped = Math.Clamp(desired, range.Min, range.Max);
+                    int value = range.Min + (clamped - range.Min) / range.Step * range.Step;
+                    int result = ((delegate* unmanaged<IntPtr, int, int>)v[8])(target, value);
+                    Log("frame-rate limit", result);
+                    if (!Ok(result)) error = "The graphics driver rejected the requested FPS limit.";
+                    else if (!Ok(((delegate* unmanaged<IntPtr, int*, int>)v[6])(target, &current)) || current != value)
+                        error = "The requested FPS limit could not be verified.";
+                }
+                if (enable is bool on && error == null)
+                {
+                    int result = ((delegate* unmanaged<IntPtr, byte, int>)v[7])(target, (byte)(on ? 1 : 0));
+                    Log("frame-rate limit toggle", result);
+                    if (!Ok(result)) error = "The graphics driver rejected the frame-rate limiter change.";
+                    else if (!Ok(((delegate* unmanaged<IntPtr, byte*, int>)v[4])(target, &enabled)) || (enabled != 0) != on)
+                        error = "The frame-rate limiter state could not be verified.";
+                }
+                return new FrameLimit(true, enabled != 0, current, range.Min, range.Max, range.Step);
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[AMD] frame-rate target: {ex.Message}");
+                error = "AMD frame-rate target control could not be accessed.";
+                return NoFrameLimit;
+            }
+            finally { Release(target); Release(gpu); Release(list); Release(svc); }
         }
 
         private static void Log(string what, int result) =>

@@ -82,3 +82,23 @@ The local suite passes 176 tests and the translation validator passes. The lates
 [Windows CI](https://github.com/Rage212/scarlett-/actions/runs/47659211538) packaged the app and widget at checkpoint `2f98c13`, opened the installer UI and verified a signed upgrade from 0.2.1.0 to 0.2.4.0. The upgrade relaunched Scarlett, updated the widget and preserved seeded test preferences. The hosted test certificate does not establish signing continuity on an existing Ally X installation.
 
 Settings → Overlay and Command Center can select dedicated GPU memory in a HUD style. The reading uses Windows GPU Adapter Memory counters, aggregates dedicated usage across adapters and skips the metric when unavailable. Shared memory and per-game GPU allocations are outside this reading. Validate it on the Ally X against Task Manager while a game is running and compare HUD overhead with the metric enabled and disabled.
+
+
+## Blades expansion — approved scope and next checkpoints
+
+Keep all work on feature/blades-layout, protect Classic and Enhanced Sleep, and use branch CI without publishing. The following are separate checkpoints, not claims of completed features.
+
+1. Complete theme packs: versioned data-only profiles for colours, fonts, backgrounds, sounds, animations and layouts; validate assets and retain Classic fallback.
+2. Advanced controller controls: button chords, long presses, radial menus and capability-gated gyro/dead-zone configuration; retain existing maps.
+3. Remote Play hub: detect installed supported Moonlight, Xbox and PlayStation streaming clients; launch through documented routes, no bundled credentials.
+4. Save manager: opt-in local versioned backups, explicit supported save paths, restore preview, conflicts and optional cloud sync; never overwrite live saves silently.
+5. Game compatibility profiles: suggested settings with provenance, opt-in changes and rollback; avoid arbitrary config writes.
+6. Storage manager: inspect free space and installed game locations; move titles only through supported storefront mechanisms with verification.
+7. External download tracking: read supported launcher status without duplicating or interfering with their download queues.
+8. Custom startup experience: opt-in Scarlett splash/sound and safe media formats, not modification of Windows boot files.
+9. Docked mode: independently detect display/power changes and apply saved profiles with revert/restore; do not equate AC power alone with docking.
+10. Plugin expansion: external catalogues, package integrity and explicit permissions; executable extensions require a separately reviewed isolation boundary.
+11. Ally RGB: joystick-ring colour, brightness, supported effects, off, theme matching and per-game profiles. Identify the exact controller model and supported Windows lighting interface (LampArray or verified ASUS backend); avoid writing arbitrary HID reports, avoid conflict with Armoury Crate and Dynamic Lighting, restore after resume only when supported. Not implemented yet.
+12. Frame limiter: first checkpoint adds experimental global AMD ADLX Frame Rate Target Control in Settings → Graphics. It checks the single-GPU driver capability, reports rejection, uses the driver's supported range and reads back changes. Auto TDP remains separate. Validate actual frame pacing in a supported game on the Ally X; some drivers or graphics modes do not support FRTC. Per-game profiles, quick-access controls and an optional verified fallback such as RTSS are pending. No hardware or Windows runtime verification yet.
+
+First pass must validate Blades navigation and packaged startup, then verify supported AMD FPS enforcement on physical hardware. Do not publish until tested.
