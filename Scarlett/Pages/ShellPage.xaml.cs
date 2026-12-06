@@ -103,6 +103,7 @@ namespace Scarlett.Pages
                 _tabTransition.Stop();
                 for (int i = 0; i < _views.Length; i++)
                     if (i != (int)_tab) _views[i].Visibility = Visibility.Collapsed;
+                if (SettingsStore.Data.BladesLayout) DebugLogger.Log($"[Blades] settled {_tab}");
             };
 
             foreach (var name in TabNames)
@@ -467,6 +468,16 @@ namespace Scarlett.Pages
 
         private void ShowTab(Tab tab)
         {
+            if (SettingsStore.Data.BladesLayout && _tabTransition.IsEnabled && tab != _tab) return;
+            bool blades = SettingsStore.Data.BladesLayout;
+            if (blades) DebugLogger.Log($"[Blades] begin {_tab} -> {tab}");
+            try { ShowTabCore(tab); }
+            catch (Exception ex) { DebugLogger.Log($"[Blades] navigation failed: {ex}"); throw; }
+            if (blades) DebugLogger.Log($"[Blades] end {tab}");
+        }
+
+        private void ShowTabCore(Tab tab)
+        {
             if (!IsTabVisible(tab)) return;
             if (_tab != tab)
             {
@@ -474,7 +485,7 @@ namespace Scarlett.Pages
                 _tabTransition.Stop();
                 _tabTransition.Start();
             }
-            if (_tab == Tab.Settings && tab != Tab.Settings) ClearBladeSettings();
+            // Keep embedded settings alive across transitions; avoid destroying live visual trees.
             int to = (int)tab;
             _tab = tab;
             if (tab == Tab.Settings && _bladeSettings == null) OpenSettings(true);
@@ -511,6 +522,7 @@ namespace Scarlett.Pages
 
         private void PlaceTabLine()
         {
+            if (SettingsStore.Data.BladesLayout) return;
             var text = _tabLabels[(int)_tab];
             if (!text.IsLoaded || !TabStrip.IsLoaded) return; // re-placed from TabStrip.SizeChanged once laid out
             double x;

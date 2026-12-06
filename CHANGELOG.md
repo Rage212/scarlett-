@@ -3,6 +3,12 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.7 (2026-12-06)
+
+- Serialize blade navigation and retain the Settings visual tree between tabs.
+- Add transition diagnostics and retro metallic blade styling.
+- Experimental; visual and crash validation pending.
+
 ## 0.2.6 (2026-12-06)
 
 - Add optional animated Blades dashboard with embedded Settings and Classic fallback.
