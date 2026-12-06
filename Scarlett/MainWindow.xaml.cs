@@ -118,8 +118,9 @@ namespace Scarlett
 
         private void UpdateMenuShortcut()
         {
-            bool enabled = !_shuttingDown && SettingsStore.Data.InGameMenu && SettingsStore.Data.OnboardingCompleted;
-            if (enabled && DeviceProfile.IsLivingRoom) _keyboardShortcuts.Enable();
+            bool ready = !_shuttingDown && SettingsStore.Data.OnboardingCompleted;
+            bool enabled = ready && SettingsStore.Data.InGameMenu;
+            if (ready && DeviceProfile.IsLivingRoom) _keyboardShortcuts.Enable();
             else _keyboardShortcuts.Dispose();
             ApplyWindowsShortcuts(enabled && (SettingsStore.Data.SuppressOverlayGameBar ?? DeviceProfile.IsLivingRoom));
             if (enabled == _menuShortcut.IsRunning) return;

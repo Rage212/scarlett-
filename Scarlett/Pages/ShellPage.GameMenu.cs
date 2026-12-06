@@ -1495,13 +1495,6 @@ namespace Scarlett.Pages
                 });
                 return el;
             }
-            void Soon(StackPanel host, string label)
-            {
-                var g = new Grid();
-                g.Children.Add(new TextBlock { Text = label, FontSize = 16, FontWeight = FontWeights.SemiBold, Opacity = 0.5 });
-                g.Children.Add(new TextBlock { Text = L10n.Get("ComingSoon"), FontSize = 13, Foreground = Brush(0xFF, 0x8F, 0x98, 0x92), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center });
-                host.Children.Add(new Border { Padding = new Thickness(23, 10, 23, 10), Child = g });
-            }
             static T Step<T>(IList<T> list, T cur, int dir)
             {
                 int i = list.IndexOf(cur);
@@ -1572,8 +1565,6 @@ namespace Scarlett.Pages
                         body.Children.Add(new TextBlock { FontSize = 13, Foreground = Brush(0xFF, 0xF5, 0x9E, 0x0B), TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(6, 4, 0, 0),
                             Text = FpsService.Status == "signin" ? "Frame counter set up: sign out and back in to turn it on." : "The frame counter needs a one-time setup: Command Center widget → Performance overlay." });
                 });
-                if (PowerService.Supported)
-                    AddCard("Coming soon", body => { Soon(body, "Frame rate limit"); Soon(body, "Fan mode"); Soon(body, "CPU boost"); });
             }
             else if (tab == 2)
             {
@@ -1610,9 +1601,6 @@ namespace Scarlett.Pages
                         CommandCenterBridge.Run(new JsonObject { ["t"] = "brightness", ["v"] = b });
                     }, enabled: st => Num(Obj(st, "disp"), "bright") != null, fraction: st => Num(Obj(st, "disp"), "bright") / 100);
                 });
-                // A living-room PC may have any graphics card.
-                if (!DeviceProfile.IsLivingRoom)
-                    AddCard("AMD", body => { Soon(body, "FSR 4.1 upscaling"); Soon(body, "Fluid Motion Frames"); Soon(body, "Radeon Super Resolution"); });
             }
             else if (tab == 5)
             {
