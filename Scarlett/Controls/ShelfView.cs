@@ -45,6 +45,18 @@ namespace Scarlett.Controls
         private readonly List<Row> _data = new();
         private HashSet<Tile> _visible = new();
         private bool _active = true, _artworkQueued;
+        private bool _retro;
+        internal void SetRetroStyle(bool enabled) { _retro = enabled; }
+        private static SolidColorBrush RetroGold => new(ColorHelper.FromArgb(255, 247, 244, 181));
+        private static LinearGradientBrush RetroFrame() => new()
+        {
+            StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+            GradientStops = {
+                new GradientStop { Offset = 0, Color = ColorHelper.FromArgb(145, 255, 255, 255) },
+                new GradientStop { Offset = .5, Color = ColorHelper.FromArgb(35, 255, 255, 255) },
+                new GradientStop { Offset = 1, Color = ColorHelper.FromArgb(60, 0, 0, 0) }
+            }
+        };
         private int _row, _col;
         private bool _ringVisible = true, _hasHeader, _inHeader;
         private FrontBlock? _header;
@@ -168,7 +180,8 @@ namespace Scarlett.Controls
                     row.Tiles.Add(tile);
                 }
                 // Added after the previous row, so the title draws over that row's glow.
-                _rows.Children.Add(new TextBlock { Text = shelf.Title, FontSize = 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(RowInset + 2, 7, RowInset, 0) });
+                var heading = new TextBlock { Text = shelf.Title, FontSize = _retro ? 18 : 17, FontWeight = FontWeights.SemiBold, Margin = new Thickness(RowInset + 2, 7, RowInset, 0) };
+                _rows.Children.Add(_retro ? new Border { Margin = new Thickness(RowInset, 3, RowInset, 0), CornerRadius = new CornerRadius(4), Background = RetroFrame(), Child = heading } : heading);
                 _rows.Children.Add(hs);
                 _data.Add(row);
             }
@@ -283,7 +296,7 @@ namespace Scarlett.Controls
             };
             var inner = new Grid
             {
-                CornerRadius = new CornerRadius(8),
+                CornerRadius = new CornerRadius(_retro ? 3 : 8),
                 Background = new SolidColorBrush(ColorHelper.FromArgb(255, 0x2A, 0x2E, 0x31)),
                 Children = { art, shade, title, badgeBox },
             };
@@ -292,8 +305,8 @@ namespace Scarlett.Controls
             double width = ranked ? CoverW : TileW;
             var tile = new Border
             {
-                Width = width + 6, Height = (ranked ? CoverH : TileH) + 6, Padding = new Thickness(3), CornerRadius = new CornerRadius(11),
-                BorderThickness = new Thickness(3), BorderBrush = NoRing, Child = inner,
+                Width = width + 6, Height = (ranked ? CoverH : TileH) + 6, Padding = new Thickness(3), CornerRadius = new CornerRadius(_retro ? 4 : 11),
+                Background = _retro ? RetroFrame() : null, BorderThickness = new Thickness(3), BorderBrush = NoRing, Child = inner,
             };
             // Same slot as the tile, inset by its 3 border and 3 padding to the visible card.
             var glow = new CardGlow();
@@ -345,7 +358,7 @@ namespace Scarlett.Controls
                 }
                 if (ringed != null)
                 {
-                    ringed.Border.BorderBrush = RingBrush;
+                    ringed.Border.BorderBrush = _retro ? RetroGold : RingBrush;
                     ringed.Glow.SetFocused(true);
                 }
                 _ringed = ringed;

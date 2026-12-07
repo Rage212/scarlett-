@@ -147,6 +147,7 @@ namespace Scarlett.Pages
 
         private void ShowStore()
         {
+            StoreShelves.SetRetroStyle(SettingsStore.Data.BladesLayout);
             bool showFront = _search == null && !_storeLoading;
             StoreShelves.ShowHeader(showFront);
             var shelves = new List<Shelf>();

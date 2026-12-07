@@ -685,6 +685,7 @@ namespace Scarlett.Pages
             };
             AddTile(libRoot, null);
             UpdateGroupDecor();
+            RebuildRetroHomeList();
             _rowSnap = true;
             UpdateHero();
             LayoutHomeRow();
@@ -939,6 +940,13 @@ namespace Scarlett.Pages
         private void HomeInput(PadButton b)
         {
             int last = _recent.Count; // the "Full library" tile
+            if (SettingsStore.Data.BladesLayout)
+            {
+                if (b == PadButton.Down && _homeIndex < last) { _homeIndex++; OnHomeFocusChanged(); return; }
+                if (b == PadButton.Up && _homeIndex > 0) { _homeIndex--; OnHomeFocusChanged(); return; }
+                if (b == PadButton.Right && HeroGame != null) { SetZone(Zone.Hero, 0); return; }
+                if (b == PadButton.Left && _homeIndex > 0) { _homeIndex--; OnHomeFocusChanged(); return; }
+            }
             switch (b)
             {
                 case PadButton.Left when _homeIndex > 0:
@@ -978,6 +986,7 @@ namespace Scarlett.Pages
 
         private void LayoutHomeRow()
         {
+            if (SettingsStore.Data.BladesLayout) { RefreshRetroHomeFocus(); StopHomeRowMotion(); return; }
             double viewport = RowViewport;
             if (!_homePresenting || _tiles.Count == 0 || viewport <= 0) return;
             _compactTile = TileSize(focused: false, viewport);

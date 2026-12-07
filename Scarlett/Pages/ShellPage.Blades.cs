@@ -127,6 +127,9 @@ namespace Scarlett.Pages
             if (!enabled && _tab == Tab.Settings) ShowTab(Tab.Home);
             ApplyLibraryCardSize();
             GpSearchResults.SetRetroList(enabled);
+            GpShelves.SetRetroStyle(enabled);
+            StoreShelves.SetRetroStyle(enabled);
+            SetRetroHomeVisible(enabled);
             ApplyVisibleTabs();
             UpdateBladeRail();
             foreach (var view in _views.Append(HomeBackdrop)) UpdateBladeClip(view);

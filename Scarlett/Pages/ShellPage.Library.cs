@@ -831,6 +831,7 @@ namespace Scarlett.Pages
 
         private void ShowGamePass()
         {
+            GpShelves.SetRetroStyle(SettingsStore.Data.BladesLayout);
             if (GamePassSearch.Query.Length > 0) { ShowGamePassResults(); return; }
             GpSearchResults.Visibility = Visibility.Collapsed;
             GpShelves.Visibility = Visibility.Visible;

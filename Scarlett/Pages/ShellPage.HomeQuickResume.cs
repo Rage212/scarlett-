@@ -297,6 +297,7 @@ namespace Scarlett.Pages
             HeroTitle.FontSize = fontSize;
             HeroTitle.LineHeight = lineHeight;
             HeroTitle.MaxLines = logo >= lineHeight * 2 ? 2 : 1;
+            FitRetroHome(width, height);
         }
 
         /// <summary>
