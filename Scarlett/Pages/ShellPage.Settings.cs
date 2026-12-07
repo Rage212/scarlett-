@@ -437,15 +437,15 @@ namespace Scarlett.Pages
                 Background = Appearance.Brush(ThemeRole.Background, 0xFF111412),
                 Padding = new Thickness(30, 24, 30, 20),
             };
-            var settings = new SettingsView(panel, categories.Where(category => category.Rows.Count != 0).ToArray());
+            var settings = new SettingsView(panel, categories.Where(category => category.Rows.Count != 0).ToArray(), retro: embedded);
             panel.SetBody(settings);
             panel.ExtraInput = settings.Handle;
             if (embedded)
             {
                 _bladeSettings = settings;
                 settings.EmbeddedNavigation = true;
-                panel.Show();
-                panel.Padding = new Thickness(10, 8, 10, 8);
+                panel.Embed();
+                panel.Padding = new Thickness(8, 4, 8, 4);
                 BladeSettingsView.Children.Add(panel);
                 settings.Refresh();
             }

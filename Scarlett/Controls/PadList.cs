@@ -63,6 +63,31 @@ namespace Scarlett.Controls
         private readonly StackPanel _rows = new();
         private readonly bool _settingsRows;
         private bool _editingValue;
+        private bool _retro;
+        private static SolidColorBrush RetroInk => new(ColorHelper.FromArgb(255, 28, 41, 39));
+        private static SolidColorBrush RetroEdge => new(ColorHelper.FromArgb(140, 57, 76, 72));
+        private static LinearGradientBrush RetroRow() => new()
+        {
+            StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+            GradientStops = {
+                new GradientStop { Offset = 0, Color = ColorHelper.FromArgb(80, 255, 255, 255) },
+                new GradientStop { Offset = .52, Color = ColorHelper.FromArgb(35, 255, 255, 255) },
+                new GradientStop { Offset = 1, Color = ColorHelper.FromArgb(28, 0, 0, 0) }
+            }
+        };
+
+        internal void SetRetroStyle()
+        {
+            if (_retro) return;
+            _retro = true;
+            _rows.Spacing = 2;
+            ItemHeight = 44;
+            _highlight.CornerRadius = new CornerRadius(4);
+            _highlight.Background = new SolidColorBrush(ColorHelper.FromArgb(70, 255, 255, 255));
+            _highlight.BorderBrush = RetroEdge;
+            var rows = _items.ToArray();
+            SetRows(rows, Math.Max(0, Index));
+        }
         private readonly List<PadRow> _items = new();
         private readonly List<TextBlock?> _values = new();
         private readonly Dictionary<int, (Border Fill, Border Knob)> _bars = new();
@@ -93,7 +118,7 @@ namespace Scarlett.Controls
         {
             _highlight.Opacity = focused || rail ? 1 : 0;
             _highlight.BorderThickness = focused ? new Thickness(2) : new Thickness(2, 0, 0, 0);
-            _highlight.BorderBrush = Appearance.Brush(ThemeRole.Focus,
+            _highlight.BorderBrush = _retro ? RetroEdge : Appearance.Brush(ThemeRole.Focus,
                 focused && !_editingValue ? 0xFFFFFFFF : 0xFF73BD83);
         }
 
@@ -144,7 +169,7 @@ namespace Scarlett.Controls
                 el = new TextBlock
                 {
                     Text = r.Label,
-                    Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF),
+                    Foreground = _retro ? RetroInk : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF),
                     FontSize = 13,
                     FontWeight = FontWeights.SemiBold,
                     Opacity = 0.6,
@@ -167,16 +192,16 @@ namespace Scarlett.Controls
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                 if (r.Glyph != null)
-                    grid.Children.Add(new FontIcon { Glyph = r.Glyph, FontSize = 18, VerticalAlignment = VerticalAlignment.Center });
+                    grid.Children.Add(new FontIcon { Glyph = r.Glyph, FontSize = 18, Foreground = _retro ? RetroInk : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), VerticalAlignment = VerticalAlignment.Center });
                 var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
-                text.Children.Add(new TextBlock { Text = r.Label, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+                text.Children.Add(new TextBlock { Text = r.Label, Foreground = _retro ? RetroInk : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 16, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
                 if (showDetail)
-                    text.Children.Add(new TextBlock { Text = r.Detail, Foreground = Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 12, Opacity = 0.65, TextTrimming = TextTrimming.CharacterEllipsis });
+                    text.Children.Add(new TextBlock { Text = r.Detail, Foreground = _retro ? RetroInk : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), FontSize = 12, Opacity = 0.65, TextTrimming = TextTrimming.CharacterEllipsis });
                 SetColumn(text, 1);
                 grid.Children.Add(text);
                 if (r.Value != null || r.Adjust != null || r.OpensPage)
                 {
-                    value = new TextBlock { FontSize = 15, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };
+                    value = new TextBlock { FontSize = 15, Opacity = 0.8, Foreground = _retro ? RetroInk : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF), VerticalAlignment = VerticalAlignment.Center };
                     FrameworkElement right = value;
                     if (r.Fraction != null)
                     {
@@ -203,7 +228,8 @@ namespace Scarlett.Controls
                     RowTapped?.Invoke();
                     if (alreadySelected) InvokeCurrent();
                 };
-                el = _settingsRows
+                el = _retro ? new Border { Background = RetroRow(), BorderBrush = RetroEdge, BorderThickness = new Thickness(0, 0, 0, 1), CornerRadius = new CornerRadius(4), Child = grid }
+                    : _settingsRows
                     ? new Border
                     {
                         Background = Appearance.Brush(ThemeRole.Card, 0xFF1D211E),

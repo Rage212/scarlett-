@@ -35,6 +35,10 @@ namespace Scarlett.Controls
         };
         private readonly StackPanel _preview = new() { Spacing = 12 };
         private readonly Border _previewPane;
+        private readonly Border _railPane;
+        private readonly Grid _menuPane;
+        private readonly bool _retro;
+        private static SolidColorBrush RetroInk => Brush(28, 41, 39);
         private readonly ColumnDefinition _previewColumn = new() { Width = new GridLength(0.9, GridUnitType.Star) };
         private readonly PadPanel _host;
         private readonly Page[] _categories;
@@ -45,12 +49,15 @@ namespace Scarlett.Controls
         public PadPanel ActivePage => _history[^1].Panel;
         private bool CanEditValue => ActivePage.List.Current is { Adjust: not null, Invoke: null };
 
-        public SettingsView(PadPanel host, IReadOnlyList<Category> categories)
+        public SettingsView(PadPanel host, IReadOnlyList<Category> categories, bool retro = false)
         {
             _host = host;
+            _retro = retro;
+            if (retro) { _rail.SetRetroStyle(); _breadcrumb.Foreground = RetroInk; _breadcrumb.FontSize = 19; }
             _categories = categories.Select(category =>
             {
                 var panel = new PadPanel(PanelSide.Full, "", category.Name, settingsRows: true);
+                if (retro) panel.List.SetRetroStyle();
                 panel.List.SetRows(category.Rows);
                 panel.Embed();
                 return new Page(category.Name, panel, null, false);
@@ -61,16 +68,16 @@ namespace Scarlett.Controls
             ColumnDefinitions.Add(_previewColumn);
             ColumnSpacing = 18;
 
-            var rail = new Border
+            var rail = _railPane = new Border
             {
-                BorderBrush = Divider,
-                BorderThickness = new Thickness(0, 0, 1, 0),
+                BorderBrush = retro ? null : Divider,
+                BorderThickness = retro ? new Thickness(0) : new Thickness(0, 0, 1, 0),
                 Padding = new Thickness(0, 0, 12, 0),
                 Child = _rail,
             };
             Children.Add(rail);
 
-            var menu = new Grid();
+            var menu = _menuPane = new Grid();
             menu.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             menu.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             menu.Children.Add(_breadcrumb);
@@ -81,9 +88,11 @@ namespace Scarlett.Controls
 
             _previewPane = new Border
             {
-                Background = Surface,
-                Padding = new Thickness(20),
-                CornerRadius = new CornerRadius(10),
+                Background = retro ? new SolidColorBrush(ColorHelper.FromArgb(25, 255, 255, 255)) : Surface,
+                BorderBrush = retro ? new SolidColorBrush(ColorHelper.FromArgb(90, 35, 54, 51)) : null,
+                BorderThickness = retro ? new Thickness(1) : new Thickness(0),
+                Padding = new Thickness(retro ? 14 : 20),
+                CornerRadius = new CornerRadius(retro ? 5 : 10),
                 IsHitTestVisible = false,
                 Child = new ScrollViewer
                 {
@@ -154,6 +163,7 @@ namespace Scarlett.Controls
         public void Push(PadPanel panel, string name, string? detail = null, bool wide = false)
         {
             RememberPage();
+            if (_retro) panel.List.SetRetroStyle();
             panel.Embed();
             ShowPage(new Page(name, panel, detail, wide));
             UiSound.Play(ElementSoundKind.Show);
@@ -240,6 +250,15 @@ namespace Scarlett.Controls
         private void SetRailFocus(bool value)
         {
             _onRail = value;
+            if (_retro)
+            {
+                ColumnDefinitions[0].Width = value ? new GridLength(1.15, GridUnitType.Star) : new GridLength(0);
+                ColumnDefinitions[1].Width = value ? new GridLength(0) : new GridLength(1.15, GridUnitType.Star);
+                _railPane.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+                _menuPane.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+                _previewPane.Visibility = !value && _history[^1].Wide ? Visibility.Collapsed : Visibility.Visible;
+                _previewColumn.Width = _previewPane.Visibility == Visibility.Visible ? new GridLength(.9, GridUnitType.Star) : new GridLength(0);
+            }
             _rail.SetHighlight(value, rail: true);
             ActivePage.List.SetHighlight(!value);
             UpdateHints();
@@ -275,13 +294,13 @@ namespace Scarlett.Controls
             else if (row?.Value?.Invoke() is { Length: > 0 } value) _preview.Children.Add(Text(value, 16));
         }
 
-        private static TextBlock Text(string text, double size, bool dim = false, bool dark = false) => new()
+        private TextBlock Text(string text, double size, bool dim = false, bool dark = false) => new()
         {
             Text = text,
             FontSize = size,
             FontWeight = dim ? FontWeights.Normal : FontWeights.SemiBold,
             Opacity = dim ? 0.75 : 1,
-            Foreground = dark ? Appearance.ButtonText(0xFF000000) : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF),
+            Foreground = _retro ? RetroInk : dark ? Appearance.ButtonText(0xFF000000) : Appearance.Brush(ThemeRole.Text, 0xFFFFFFFF),
             TextWrapping = TextWrapping.Wrap,
         };
 
