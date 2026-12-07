@@ -7,6 +7,7 @@ using Microsoft.UI.Xaml.Shapes;
 using Windows.UI;
 using Scarlett.Controls;
 using Scarlett.Services;
+using Scarlett.Services.Power;
 using System;
 using System.Linq;
 using System.Numerics;
@@ -264,6 +265,8 @@ namespace Scarlett.Pages
         private void ClearBladeSettings()
         {
             if (_bladeSettings == null) return;
+            _bladeSettings.Detach();
+            PowerService.ControlStatusChanged -= OnControlStatusChanged;
             BladeSettingsView.Children.Clear();
             _bladeSettings = null;
         }

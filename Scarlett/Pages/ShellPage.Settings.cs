@@ -1,16 +1,15 @@
 using Microsoft.UI;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Scarlett.Controls;
 using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Services.Downloads;
-using Scarlett.Services.Library;
 using Scarlett.Services.Power;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using Windows.ApplicationModel;
 
@@ -124,346 +123,214 @@ namespace Scarlett.Pages
             PushSettingsPage(p, L10n.Get("Language"), L10n.Get("RestartToChangeLanguage"));
         }
 
+        /// <summary>Home → Quick Resume → Position, in the order Settings lists them.</summary>
+        private static readonly string[] QuickResumePositions = { "row", "strip", "dock" };
+        /// <summary>Home → Gameplay clips, in the order Settings lists them.</summary>
+        private static readonly string[] ClipPlaces = { "both", "home", "menu", "off" };
+
+        /// <summary>The Home mock-up for Theme and Position, with this layout and theme and the tabs as they are set now.</summary>
+        private static Viewbox HomePreview(string layout, HomeTheme theme)
+        {
+            var d = SettingsStore.Data;
+            return ShellPreview.Home(layout, theme, gamePass: !d.HideGamePass, store: !d.HideStore, friends: !d.HideFriends);
+        }
+
+        /// <summary>
+        /// The holds Settings → In game has a row for, where one can work (MainWindow.HasHoldShortcut), left button first.
+        /// The same two buttons have different names on the two generations. The Allys without an Xbox button have
+        /// Command Center on the left and Armoury Crate on the right; the Xbox Allys have Armoury Crate on the left
+        /// (where Command Center was) and Library on the right. The left one's hold opens Game Bar and the right one's
+        /// Task View until changed (HoldShortcuts.Default). The right button's hold code on the older Allys counts
+        /// always; every hold the chip types as a key (both on the Xbox Allys, and the left one on the older Allys if
+        /// their chip types it too, which hasn't been seen yet) only counts while Scarlett is in charge: Armoury Crate
+        /// acts on those keys otherwise. Also what the update screen and first-run setup offer (FeatureSteps).
+        /// </summary>
+        internal static (string Slot, string Label, string Detail)[] HoldShortcutSlots() =>
+            HoldShortcutSlots(DeviceProfile.IsLivingRoom, PowerService.ScarlettControl);
+
+        /// <summary>For choices not saved yet: first-run setup asks before it saves the device it was told about.</summary>
+        internal static (string Slot, string Label, string Detail)[] HoldShortcutSlots(bool livingRoom, bool scarlettControl)
+        {
+            if (livingRoom || AllyModel.Current is not { } ally) return [];
+            if (ally.HasXboxButton) return scarlettControl ? XboxAllyHoldSlots() : [];
+            var armouryCrate = (HoldShortcuts.LibrarySlot, L10n.Get("HoldArmouryCrate"), L10n.Get("HoldArmouryCrateDescription"));
+            return scarlettControl
+                ? [(HoldShortcuts.CommandCenterSlot, L10n.Get("HoldCommandCenter"), L10n.Get("HoldCommandCenterDescription")), armouryCrate]
+                : [armouryCrate];
+        }
+
+        /// <summary>The Xbox Allys' two holds: Armoury Crate (their name for the left button) and Library.</summary>
+        internal static (string Slot, string Label, string Detail)[] XboxAllyHoldSlots() =>
+        [
+            (HoldShortcuts.CommandCenterSlot, L10n.Get("HoldArmouryCrate"), L10n.Get("HoldArmouryCrateDescription")),
+            (HoldShortcuts.LibrarySlot, L10n.Get("HoldLibrary"), L10n.Get("HoldLibraryDescription")),
+        ];
+
+        internal static string HoldActionName(string action) => action switch
+        {
+            HoldShortcuts.TaskView => L10n.Get("HoldActionTaskView"),
+            HoldShortcuts.GameBar => L10n.Get("HoldActionGameBar"),
+            HoldShortcuts.Screenshot => L10n.Get("HoldActionScreenshot"),
+            HoldShortcuts.Record => L10n.Get("HoldActionRecord"),
+            HoldShortcuts.Keyboard => L10n.Get("HoldActionKeyboard"),
+            HoldShortcuts.TaskManager => L10n.Get("HoldActionTaskManager"),
+            _ => L10n.Get("HoldActionNothing"),
+        };
+
+        // Category ids: stable (not localized), shared by both layouts. SettingsView.Rebuild finds the current category by them.
+        internal const string HomeId = "home", PerformanceId = "performance", InGameId = "inGame", OverlayId = "overlay",
+            QuickResumeId = "quickResume", SleepId = "sleep", LibraryId = "library", AccountsId = "accounts",
+            ControllerId = "controller", SystemId = "system", UpdatesId = "updates";
+
+        /// <summary>
+        /// The rail layout: ten categories in this order, so no setting is farther away than before the regrouping.
+        /// Each category is made of the row groups in ShellPage.SettingsRows.cs; Sleep is a section of Quick Resume here.
+        /// Called again by <see cref="SettingsView.Rebuild"/>; categories without rows are left out by SettingsView.
+        /// </summary>
+        private IReadOnlyList<SettingsView.Category> RailCategories() => new SettingsView.Category[]
+        {
+            new(HomeId, L10n.Get("Home"), "\uE80F", HomeRows(), HomeSummary),
+            new(PerformanceId, L10n.Get("Performance"), "\uE945", PerformanceRows(), PerformanceSummary),
+            new(InGameId, L10n.Get("InGame"), "\uE7FC", InGameRows(), InGameSummary),
+            new(OverlayId, L10n.Get("Overlay"), "\uE9D9", OverlaySettingsRows(), OverlaySummary),
+            new(QuickResumeId, L10n.Get("QuickResume"), "\uE768", [.. QuickResumeRows(), .. SleepSettingsRows()], QuickResumeSummary),
+            new(LibraryId, L10n.Get("Library"), "\uE8F1", LibraryRows(), LibrarySummary),
+            new(AccountsId, L10n.Get("Accounts"), "\uE77B", AccountsRows(), AccountsSummary),
+            new(ControllerId, L10n.Get("Controller"), "\uE7FC", Array.Empty<PadRow>(), ControllerSummary, ControllerCategoryPage),
+            new(SystemId, L10n.Get("System"), "\uE713", SystemRows(), SystemSummary),
+            new("remotePlay", "Remote Play", "\uE968", RemotePlayRows()),
+            new("storageBackups", "Storage and backups", "\uE8B7", StorageAndBackupRows()),
+            new("startupExperience", "Startup experience", "\uE7E8", StartupExperienceRows()),
+            new("plugins", "Plugins", "\uE74C", PluginRows()),
+            new("appearance", "Themes and Appearance", "\uE790", AppearanceRows()),
+            new(UpdatesId, L10n.Get("UpdatesAndAbout"), "\uE895", UpdatesAndAboutRows(), UpdatesSummary),
+        };
+
+        /// <summary>
+        /// The hub layout (eleven tiles; drawn by the hub view): the same groups, names and summaries as the rail, except
+        /// that Sleep is a tile of its own (only where the Sleep rows apply) instead of a section of Quick Resume.
+        /// Categories without rows are left out by SettingsView, as in the rail.
+        /// </summary>
+        internal IReadOnlyList<SettingsView.Category> HubCategories() => new SettingsView.Category[]
+        {
+            new(HomeId, L10n.Get("Home"), "\uE80F", HomeRows(), HomeSummary),
+            new(QuickResumeId, L10n.Get("QuickResume"), "\uE768", QuickResumeRows(), QuickResumeSummary),
+            new(SleepId, L10n.Get("Sleep"), "\uE708", SleepSettingsRows(header: false), SleepSummary),
+            new(InGameId, L10n.Get("InGame"), "\uE7FC", InGameRows(), InGameSummary),
+            new(OverlayId, L10n.Get("Overlay"), "\uE9D9", OverlaySettingsRows(), OverlaySummary),
+            new(PerformanceId, L10n.Get("Performance"), "\uE945", PerformanceRows(), PerformanceSummary),
+            new(ControllerId, L10n.Get("Controller"), "\uE7FC", Array.Empty<PadRow>(), ControllerSummary, ControllerCategoryPage),
+            new(LibraryId, L10n.Get("Library"), "\uE8F1", LibraryRows(), LibrarySummary),
+            new(AccountsId, L10n.Get("Accounts"), "\uE77B", AccountsRows(), AccountsSummary),
+            new(SystemId, L10n.Get("System"), "\uE713", SystemRows(), SystemSummary),
+            new("remotePlay", "Remote Play", "\uE968", RemotePlayRows()),
+            new("storageBackups", "Storage and backups", "\uE8B7", StorageAndBackupRows()),
+            new("startupExperience", "Startup experience", "\uE7E8", StartupExperienceRows()),
+            new("plugins", "Plugins", "\uE74C", PluginRows()),
+            new("appearance", "Themes and Appearance", "\uE790", AppearanceRows()),
+            new(UpdatesId, L10n.Get("UpdatesAndAbout"), "\uE895", UpdatesAndAboutRows(), UpdatesSummary),
+        };
+
         private void OpenSettings() => OpenSettings(false);
 
         private async void OpenSettings(bool embedded)
         {
-            if (!embedded && SettingsStore.Data.BladesLayout && _panels.Count == 0 && !_menuOpen && !_pageOpen)
-            {
-                ShowTab(Tab.Settings);
-                return;
-            }
+            if (!embedded && SettingsStore.Data.BladesLayout && _panels.Count == 0 && !_menuOpen && !_pageOpen) { ShowTab(Tab.Settings); return; }
             if (ActiveSettings != null) return;
-            var d = SettingsStore.Data;
-            var detectedDevice = DeviceProfile.Detected;
-            void Save() { SettingsStore.Save(); ApplySettings(); }
-            string OnOff(bool value) => value ? L10n.Get("On") : L10n.Get("Off");
-            // On a living-room PC the row only stays while Scarlett still holds an Ally's power, so it can be handed back.
-            bool ShowDeviceControl() => PowerService.Backend != null && (!DeviceProfile.IsLivingRoom || PowerService.ScarlettControl);
-            PadRow[] PerformanceRows() => ShowDeviceControl()
-                ? new PadRow[]
-                {
-                    new() { Label = L10n.Get("PerformanceControl"), Glyph = "\uE945",
-                        Detail = DeviceProfile.IsLivingRoom ? PowerService.Oem(L10n.Get("PerformanceControlLivingRoom"))
-                            : PowerService.UnavailableReason ?? PowerService.Oem(L10n.Get("PerformanceControlDescription")),
-                        // Still switchable back to Armoury Crate on a device where Scarlett can't control power.
-                        Enabled = PowerService.Supported || PowerService.ScarlettControl,
-                        Value = () => PowerService.ScarlettControl ? "Scarlett" : PowerService.OemSoftware,
-                        Invoke = TogglePowerControl,
-                        Adjust = _ => TogglePowerControl() },
-                }
-                : Array.Empty<PadRow>();
-            PadRow[] InGameRows()
-            {
-                var rows = new List<PadRow>
-                {
-                    new() { Label = L10n.Get("InGameMenu"), Glyph = "\uE7FC",
-                        Detail = DeviceProfile.IsLivingRoom ? L10n.Format("LivingRoomGameMenuShortcut", MenuButtonName) : L10n.Get("InGameMenuDescription"),
-                        Value = () => OnOff(d.InGameMenu), Adjust = _ => { d.InGameMenu = !d.InGameMenu; Save(); } },
-                    new() { Label = L10n.Get("PauseWhenTheMenuOpens"), Glyph = "\uE769",
-                        Detail = L10n.Get("PauseWhenTheMenuOpensDescription"),
-                        Value = () => OnOff(d.InGameMenuPause), Adjust = _ => { d.InGameMenuPause = !d.InGameMenuPause; Save(); } },
-                };
-                // A living-room PC has one menu button, and Windows' own shortcut on it is off while Scarlett runs
-                // (MainWindow.ApplyWindowsShortcuts).
-                rows.Insert(0, new() { Label = L10n.Get("MenuButton"), Glyph = "\uE7FC", Detail = L10n.Get("MenuButtonDescription"),
-                        Value = () => d.XboxButtonMenu ? L10n.Get("MenuButtonXbox") : L10n.Get("MenuButtonViewAndMenu"),
-                        Adjust = _ =>
-                        {
-                            d.XboxButtonMenu = !d.XboxButtonMenu;
-                            Save();
-                            ActiveSettings?.ReplaceCategoryRows(L10n.Get("InGame"), InGameRows());
-                        } });
-                rows.Add(new() { Label = "Use Xbox button for Quick Access", Glyph = "\uE7FC",
-                    Detail = "Open Scarlett's native overlay from Home or a game and suppress the Windows Game Bar shortcut while Scarlett is running.",
-                    Invoke = () =>
-                    {
-                        d.InGameMenu = true;
-                        d.XboxButtonMenu = true;
-                        d.SuppressOverlayGameBar = true;
-                        Save();
-                        ActiveSettings?.ReplaceCategoryRows(L10n.Get("InGame"), InGameRows());
-                    } });
-                rows.Add(new() { Label = "Suppress Windows shortcut", Detail = "While Scarlett is running, suppress the Windows action for the selected overlay shortcut where Windows permits.",
-                    Value = () => OnOff(d.SuppressOverlayGameBar ?? (DeviceProfile.IsLivingRoom || d.XboxButtonMenu)), Adjust = _ => { d.SuppressOverlayGameBar = !(d.SuppressOverlayGameBar ?? (DeviceProfile.IsLivingRoom || d.XboxButtonMenu)); Save(); } });
-                return rows.ToArray();
-            }
-            PadRow[] SystemRows() => new PadRow[]
-            {
-                new() { Label = L10n.Get("Language"), Glyph = "\uE774", OpensPage = true, Detail = L10n.Get("LanguageDescription"),
-                    Value = () => AppLanguage.Override is { Length: > 0 } tag ? AppLanguage.Name(tag) : L10n.Get("WindowsDefaultLanguage"),
-                    Invoke = OpenLanguagePage },
-                new() { Label = L10n.Get("InterfaceSize"), Glyph = "\uE8A3",
-                    Detail = DeviceProfile.IsLivingRoom ? L10n.Get("InterfaceSizeLivingRoomDescription") : L10n.Get("InterfaceSizeDescription"),
-                    Value = () => $"{d.InterfaceSize}%",
-                    Adjust = dir => { d.InterfaceSize = InterfaceScale.Step(d.InterfaceSize, dir); Save(); } },
-                new() { Label = L10n.Get("NavigationSounds"), Glyph = "\uE767", Detail = L10n.Get("NavigationSoundsDescription"),
-                    Value = () => OnOff(d.Sounds), Adjust = _ => { d.Sounds = !d.Sounds; Save(); } },
-                DeviceProfile.IsLivingRoom
-                    ? new() { Label = L10n.Get("StartScarlettAtSignIn"), Glyph = "\uE7FC",
-                        Detail = L10n.Get("StartScarlettAtSignInDescription"), Enabled = _livingRoomStartup != null,
-                        Value = () => OnOff(_livingRoomStartup?.State is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy),
-                        Invoke = ToggleLivingRoomStartup, Adjust = _ => ToggleLivingRoomStartup() }
-                    : new() { Label = L10n.Get("StartInXboxModeAtSignIn"), Glyph = "\uE7FC", Detail = L10n.Get("WindowsFullScreenExperienceSetting"),
-                        Value = () => OnOff(StartupToXboxMode), Adjust = _ => StartupToXboxMode = !StartupToXboxMode },
-                new() { Label = L10n.Get("ScarlettIsTheHomeApp"), Glyph = "\uE80F", Detail = L10n.Get("ScarlettIsTheHomeAppDescription"),
-                    Value = () => XboxMode.IsScarlettHomeApp ? L10n.Get("Yes") : L10n.Get("No") },
-                new() { Label = L10n.Get("SwitchToDesktopMode"), Glyph = "\uE7F4", OpensPage = true, Detail = L10n.Get("LeaveXboxModeAndCloseScarlett2"),
-                    Invoke = () => Confirm(PanelSide.Full, L10n.Get("SwitchToDesktopMode2"), L10n.Get("SwitchToDesktop"), () => ExitToDesktopRequested?.Invoke(this, EventArgs.Empty)) },
-            };
-            PadRow SourceToggle(string name) => new()
-            {
-                Label = name,
-                Glyph = "\uE8F1",
-                Value = () => OnOff(!d.DisabledSources.Contains(name)),
-                Detail = L10n.Format("IncludeGamesFrom0InYourLibrary", name),
-                Adjust = dir =>
-                {
-                    if (!d.DisabledSources.Remove(name)) d.DisabledSources.Add(name);
-                    Save();
-                    _ = LibraryService.ForceRefreshAsync();
-                },
-            };
-
-            var categories = new SettingsView.Category[]
-            {
-                new(L10n.Get("Home"), "\uE80F", new PadRow[]
-                {
-                    PadRow.Section(L10n.Get("Look")),
-                    new() { Label = "Dashboard layout", Glyph = "\uE8A3", Detail = "Switch between the original dashboard and animated Blades.",
-                        Value = () => d.BladesLayout ? "Blades" : "Classic",
-                        Adjust = _ => { d.BladesLayout = !d.BladesLayout; Save(); } },
-                    new() { Label = L10n.Get("Theme"), Glyph = "\uE790",
-                        PreviewDetail = L10n.Get("ThemeDescription"),
-                        Value = () => HomeTheme.FromId(d.HomeTileStyle).Title,
-                        Preview = () => ShellPreview.Home(d.HomeQuickResume, HomeTheme.FromId(d.HomeTileStyle), gamePass: !d.HideGamePass, store: !d.HideStore, friends: !d.HideFriends),
-                        Adjust = dir =>
-                        {
-                            var themes = HomeTheme.All;
-                            int i = Array.IndexOf(themes, HomeTheme.FromId(d.HomeTileStyle));
-                            d.HomeTileStyle = themes[(i + (dir < 0 ? themes.Length - 1 : 1)) % themes.Length].Id;
-                            Save(); Rebuild();
-                        } },
-                    new() { Label = L10n.Get("GameLogos"), Glyph = "\uE8D2",
-                        Detail = L10n.Get("GameLogosDescription"),
-                        Value = () => OnOff(!d.HideHomeGameLogos),
-                        Adjust = _ => { d.HideHomeGameLogos = !d.HideHomeGameLogos; Save(); _heroKey = null; BuildRecentRow(); } },
-                    new() { Label = L10n.Get("MinimalUi"), Glyph = "\uE8A9",
-                        Detail = L10n.Get("MinimalUiDescription"),
-                        Value = () => OnOff(d.MinimalHomeUi),
-                        Adjust = _ => { d.MinimalHomeUi = !d.MinimalHomeUi; Save(); UpdateJumpLabel(); UpdateHero(); } },
-                    new() { Label = L10n.Get("TimePlayedAndAchievements"), Glyph = "\uE734",
-                        PreviewDetail = L10n.Get("TimePlayedAndAchievementsDescription"),
-                        Value = () => OnOff(!d.HidePlayStats), Adjust = _ => { d.HidePlayStats = !d.HidePlayStats; Save(); _heroKey = null; UpdateHeroMeta(); } },
-                    PadRow.Section(L10n.Get("QuickResume")),
-                    new() { Label = L10n.Get("EnhancedSleep"), Glyph = "\uE708",
-                        Detail = L10n.Get("EnhancedSleepDescription"), Value = () => OnOff(d.EnhancedSleep),
-                        Adjust = _ => { d.EnhancedSleep = !d.EnhancedSleep; Save(); EnhancedSleepService.OnSettingChanged(); } },
-                    new() { Label = "Sleep diagnostics", Glyph = "\uE9D9", OpensPage = true, Invoke = OpenSleepDiagnostics },
-                    new() { Label = L10n.Get("ConsoleModeSignIn"), Glyph = "\uE72E",
-                        Detail = L10n.Get("ConsoleModeDetail"), Invoke = OpenConsoleMode },
-                    new() { Label = L10n.Get("SuspendWhenSwitchingGames"), Glyph = "\uE769",
-                        Detail = L10n.Get("SuspendWhenSwitchingGamesDescription"),
-                        Value = () => OnOff(d.AutoSuspendOnSwitch), Adjust = _ => { d.AutoSuspendOnSwitch = !d.AutoSuspendOnSwitch; Save(); } },
-                    new() { Label = L10n.Get("GamePassPage"), Glyph = "\uE7FC",
-                        Value = () => OnOff(!d.HideGamePass), Adjust = _ => { d.HideGamePass = !d.HideGamePass; Save(); ApplyVisibleTabs(); } },
-                    new() { Label = L10n.Get("StorePage"), Glyph = "\uE719",
-                        Value = () => OnOff(!d.HideStore), Adjust = _ => { d.HideStore = !d.HideStore; Save(); ApplyVisibleTabs(); } },
-                    new() { Label = L10n.Get("FriendsPage"), Glyph = "\uE716",
-                        Value = () => OnOff(!d.HideFriends), Adjust = _ => { d.HideFriends = !d.HideFriends; Save(); ApplyVisibleTabs(); } },
-                    new() { Label = L10n.Get("Position"), Glyph = "\uE768",
-                        PreviewDetail = L10n.Get("PositionDescription"),
-                        Value = () => d.HomeQuickResume switch { "strip" => L10n.Get("Strip"), "dock" => L10n.Get("Panel"), _ => L10n.Get("Row") },
-                        Preview = () => ShellPreview.Home(d.HomeQuickResume, HomeTheme.FromId(d.HomeTileStyle), gamePass: !d.HideGamePass, store: !d.HideStore, friends: !d.HideFriends),
-                        Adjust = dir =>
-                        {
-                            var order = new[] { "row", "strip", "dock" };
-                            int i = Math.Max(0, Array.IndexOf(order, d.HomeQuickResume));
-                            d.HomeQuickResume = order[(i + (dir < 0 ? order.Length - 1 : 1)) % order.Length];
-                            Save(); QrStrip.Tag = null; _qrMembers = null; RefreshQuickResumeUi(); Rebuild();
-                        } },
-                    new() { Label = L10n.Get("Background"), Glyph = "\uEB9F",
-                        Detail = L10n.Get("BackgroundDescription"),
-                        Value = () => d.QuickResumeFrameHero ? L10n.Get("FrozenFrame") : L10n.Get("GameArt"),
-                        Adjust = _ => { d.QuickResumeFrameHero = !d.QuickResumeFrameHero; Save(); _heroKey = null; UpdateHero(); } },
-                    new() { Label = L10n.Get("GameplayClips"), Glyph = "\uE714",
-                        Detail = L10n.Get("GameplayClipsDescription"),
-                        Value = () => d.QuickResumeClipsWhere switch { "home" => L10n.Get("HomeOnly"), "menu" => L10n.Get("InGameMenuOnly"), "off" => L10n.Get("Off"), _ => L10n.Get("HomeAndMenu") },
-                        Adjust = dir =>
-                        {
-                            var order = new[] { "both", "home", "menu", "off" };
-                            int i = Math.Max(0, Array.IndexOf(order, d.QuickResumeClipsWhere));
-                            d.QuickResumeClipsWhere = order[(i + (dir < 0 ? order.Length - 1 : 1)) % order.Length];
-                            Save(); QrStrip.Tag = null; _qrMembers = null; RefreshQuickResumeUi();
-                        } },
-                    new() { Label = L10n.Get("ClipStarts"), Glyph = "\uE916",
-                        Detail = L10n.Get("ClipStartsDescription"),
-                        Value = () => d.ClipsRecord ? L10n.Format("Text0SBefore", d.QuickResumeClipOffset) : "—",
-                        Adjust = dir =>
-                        {
-                            var order = new[] { 0, 5, 10, 15, 20, 30 };
-                            int i = Math.Max(0, Array.IndexOf(order, d.QuickResumeClipOffset));
-                            d.QuickResumeClipOffset = order[Math.Clamp(i + dir, 0, order.Length - 1)];
-                            Save();
-                        } },
-                    PadRow.Section(L10n.Get("JumpBackIn")),
-                    new() { Label = L10n.Get("GamesShown"), Glyph = "\uE80F", Detail = L10n.Get("GamesShownDescription"),
-                        Value = () => d.RecentCount.ToString(),
-                        Adjust = dir => { d.RecentCount = Math.Clamp(d.RecentCount + dir, 3, 30); Save(); Rebuild(); } },
-                    new() { Label = L10n.Get("Clock"), Glyph = "\uE823", Detail = L10n.Get("ChooseTheTimeFormatInTheLauncherHeader"),
-                        Value = () => d.Clock24h ? L10n.Get("Text24Hour") : L10n.Get("Text12Hour"),
-                        Adjust = _ => { d.Clock24h = !d.Clock24h; Save(); } },
-                }),
-                new(L10n.Get("Performance"), "\uE945", PerformanceRows()),
-                new(L10n.Get("InGame"), "\uE7FC", InGameRows()),
-                new(L10n.Get("Overlay"), "", OverlaySettingsRows()),
-                new(L10n.Get("Graphics"), "", GraphicsSettingsRows()),
-                new(L10n.Get("Library"), "\uE8F1", new PadRow[]
-                {
-                    PadRow.Section(L10n.Get("Sources")),
-                    SourceToggle("Steam"), SourceToggle("Xbox"), SourceToggle("Epic"), SourceToggle("GOG"),
-                    PadRow.Section(L10n.Get("ManageLibrary")),
-                    new() { Label = L10n.Get("AddAGame2"), Glyph = "\uE710", OpensPage = true,
-                        Detail = L10n.Get("AddAGame2Description"), Invoke = () => OpenAddPicker(false) },
-                    new() { Label = L10n.Get("AddAnApp2"), Glyph = "\uE710", OpensPage = true,
-                        Detail = L10n.Get("AddAnApp2Description"), Invoke = () => OpenAddPicker(true) },
-                    new() { Label = L10n.Get("RefreshLibraryNow"), Glyph = "\uE72C", Detail = L10n.Get("ScanYourSourcesForChanges"),
-                        Invoke = () => { _ = LibraryService.ForceRefreshAsync(); ShowToast(L10n.Get("RefreshingLibrary")); } },
-                    PadRow.Section(L10n.Get("Artwork")),
-                    new() { Label = L10n.Get("ReDownloadAllArtwork"), Glyph = "\uE91B", OpensPage = true,
-                        Detail = L10n.Get("ReDownloadAllArtworkDescription"),
-                        Invoke = () => Confirm(PanelSide.Full, L10n.Get("DeleteAllCachedArtworkAndDownloadItAgain"), L10n.Get("ReDownload"), () => { ArtworkService.ClearAll(); _heroKey = null; _heroPath = null; Rebuild(); ShowToast(L10n.Get("DownloadingArtwork")); }) },
-                    PadRow.Section(L10n.Get("Store")),
-                    new() { Label = L10n.Get("RefreshStoreLists"), Glyph = "\uE72C", Detail = L10n.Get("ReloadTheStoreAndGamePassListings"),
-                        Invoke = () => { _gpLoaded = false; _storeLoaded = false; if (_tab == Tab.GamePass) EnsureGamePassLoaded(true); if (_tab == Tab.Store) EnsureStoreLoaded(true); ShowToast(L10n.Get("StoreListsWillRefresh")); } },
-                    new() { Label = L10n.Get("EpicInstallFolder"), Glyph = "\uE8B7", Detail = Legendary.InstallBase },
-                }),
-                new(L10n.Get("Accounts"), "\uE77B", new PadRow[]
-                {
-                    new() { Label = L10n.Get("YourName"), Glyph = "\uE77B", OpensPage = true,
-                        Detail = L10n.Get("YourNameDescription"),
-                        Value = () => d.ProfileName ?? Environment.UserName,
-                        Invoke = () => EditText(L10n.Get("YourName"), Environment.UserName, d.ProfileName, v => { d.ProfileName = v; Save(); ApplyProfileName(); }) },
-                    new() { Label = L10n.Get("EpicGamesAccount"), Glyph = "\uE77B", OpensPage = true,
-                        Detail = L10n.Get("EpicGamesAccountDescription"),
-                        Value = () => _epicSignedIn ? L10n.Get("SignedIn") : L10n.Get("NotSignedIn"), Invoke = () => OpenEpicSignIn(null) },
-                    new() { Label = L10n.Get("SteamAccount"), Glyph = "\uE77B", OpensPage = true,
-                        Detail = L10n.Get("SteamAccountDescription"),
-                        Value = () => d.LinkedSteamId == null ? L10n.Get("NotLinked") : L10n.Get("Linked"), Invoke = OpenSteamSignIn },
-                    new() { Label = L10n.Get("XboxFriends"), Glyph = "\uE77B", OpensPage = true,
-                        Detail = L10n.Get("XboxFriendsDescription"),
-                        Value = () => !XboxFriends.Available ? L10n.Get("ComingSoon") : XboxFriends.SignedIn ? XboxFriends.Gamertag ?? L10n.Get("SignedIn") : L10n.Get("NotSignedIn"),
-                        Invoke = () => { if (XboxFriends.Available) OpenXboxSignIn(); } },
-                    new() { Label = L10n.Get("OpenXboxApp"), Glyph = "\uE77B",
-                        Detail = L10n.Get("OpenXboxAppDescription"),
-                        Invoke = OpenXboxApp },
-                    new() { Label = "Store setup", Glyph = "\uE719", OpensPage = true,
-                        Detail = "Sign in to store clients or check Xbox components.", Invoke = OpenStoreSetup },
-                    PadRow.Section(L10n.Get("APIKeys")),
-                    new() { Label = L10n.Get("SteamGridDBAPIKey"), Glyph = "\uE8D7", OpensPage = true,
-                        Detail = L10n.Get("SteamGridDBAPIKeyDescription"),
-                        Value = () => KeyState(d.SteamGridDbApiKey),
-                        Invoke = () => EditText(L10n.Get("SteamGridDBAPIKey"), "steamgriddb.com → Preferences → API", d.SteamGridDbApiKey, v => { d.SteamGridDbApiKey = v; Save(); ArtworkService.ClearMisses(); Rebuild(); }) },
-                    new() { Label = L10n.Get("IsThereAnyDealAPIKey"), Glyph = "\uE8D7", OpensPage = true,
-                        Detail = L10n.Get("LookUpEpicAndGOGPricesInYourCurrency"),
-                        Value = () => KeyState(d.IsThereAnyDealKey),
-                        Invoke = () => EditText(L10n.Get("IsThereAnyDealAPIKey"), "isthereanydeal.com → Apps → API key", d.IsThereAnyDealKey, v => { d.IsThereAnyDealKey = v; Save(); }) },
-                }),
-                new(L10n.Get("Device"), "\uE772", new PadRow[]
-                {
-                    new() { Label = L10n.Get("HardwareDetected"), Glyph = "\uE7F4",
-                        Value = () => detectedDevice?.DisplayName ?? AllyModel.Unrecognized?.Name ?? L10n.Get("OtherWindowsPC"),
-                        Preview = detectedDevice == null ? null : () => ControllerMapPreview.Create(detectedDevice) },
-                    new() { Label = L10n.Get("DeviceProfile"), Glyph = "\uE7FC",
-                        Detail = L10n.Get("DeviceProfileDescription"),
-                        Value = () => DeviceProfile.Get(d.DeviceProfile).DisplayName,
-                        Preview = () => ControllerMapPreview.Create(DeviceProfile.Get(d.DeviceProfile)),
-                        Adjust = dir =>
-                        {
-                            int i = Array.IndexOf(DeviceProfile.All, DeviceProfile.Get(d.DeviceProfile));
-                            d.DeviceProfile = DeviceProfile.All[(i + dir + DeviceProfile.All.Length) % DeviceProfile.All.Length].Id;
-                            _controllerPreview = PreviewMode.Auto;
-                            Save();
-                            ActiveSettings?.ReplaceCategoryRows(L10n.Get("Controller"), ControllerSettingsRows());
-                            ActiveSettings?.ReplaceCategoryRows(L10n.Get("System"), SystemRows());
-                            ActiveSettings?.ReplaceCategoryRows(L10n.Get("Performance"), PerformanceRows());
-                            ActiveSettings?.ReplaceCategoryRows(L10n.Get("InGame"), InGameRows());
-                            ScheduleLivingRoomPowerHandBack();
-                        } },
-                }),
-                new("Remote Play", "\uE968", RemotePlayRows()),
-                new("Storage and backups", "\uE8B7", StorageAndBackupRows()),
-                new("Ally RGB lighting", "\uE790", AllyLightingRows()),
-                new("Startup experience", "\uE7E8", StartupExperienceRows()),
-                new("Plugins", "\uE74C", PluginRows()),
-                new("Themes and Appearance", "\uE790", AppearanceRows()),
-                new(L10n.Get("Controller"), "\uE7FC", ControllerSettingsRows()),
-                new(L10n.Get("System"), "\uE713", SystemRows()),
-                new(L10n.Get("Updates"), "\uE895", new PadRow[]
-                {
-                    new() { Label = "Scarlett", Glyph = "\uE946", Value = () => AppVersion },
-                    new() { Label = L10n.Get("CheckForUpdates"), Glyph = "\uE895", Value = () => UpdateCheck.StatusText,
-                        Detail = L10n.Get("CheckForUpdatesDescription"),
-                        Invoke = CheckForUpdate },
-                    new() { Label = "Update channel", Glyph = "\uE895",
-                        Detail = "Stable uses regular fork releases. Experimental also includes prereleases.",
-                        Value = () => d.ExperimentalUpdates ? "Experimental" : "Stable",
-                        Adjust = dir => { d.ExperimentalUpdates = !d.ExperimentalUpdates; Save(); _ = AnnounceUpdateAsync(); } },
-                    new() { Label = "Update Now", Glyph = "\uE896", Invoke = UpdateNow },
-                    new() { Label = "Release notes", Glyph = "\uE8A5", Invoke = ShowForkReleaseNotes },
-                    new() { Label = "Repair Scarlett", Glyph = "\uE90F", Invoke = RepairScarlett },
-                    new() { Label = L10n.Get("UpdateMessages"), Glyph = "\uEA8F",
-                        Detail = L10n.Get("UpdateMessagesDescription"),
-                        Value = () => OnOff(d.UpdateNotify), Adjust = _ => { d.UpdateNotify = !d.UpdateNotify; Save(); UpdateUpdateDot(); } },
-                    new() { Label = L10n.Get("InstallUpdatesAutomatically"), Glyph = "\uE777",
-                        Detail = L10n.Get("InstallUpdatesAutomaticallyDescription"),
-                        Value = () => OnOff(d.AutoUpdate), Adjust = dir => { d.AutoUpdate = !d.AutoUpdate; Save(); if (d.AutoUpdate) _ = AnnounceUpdateAsync(); } },
-                    new() { Label = L10n.Get("WhatSNew"), Glyph = "\uE8A5", Detail = L10n.Get("OpenTheReleaseNotesOnGitHub"),
-                        Invoke = () => _ = OpenUriAsync(UpdateCheck.ReleasesPage) },
-                }),
-                new(L10n.Get("About"), "\uE946", new PadRow[]
-                {
-                    new() { Label = "Scarlett", Glyph = "\uE946", Value = () => AppVersion },
-                    new() { Label = L10n.Get("TakeTheTour"), Glyph = "\uE7BE", Detail = L10n.Get("TakeTheTourDescription"),
-                        Invoke = RestartWelcomeTour },
-                    new() { Label = L10n.Get("License"), Glyph = "\uE8A1", Value = () => L10n.Get("MIT"), Detail = L10n.Get("LicenseDescription") },
-                    new() { Label = L10n.Get("ThanksToOmniConsole"), Glyph = "\uE734", Detail = L10n.Get("ThanksToOmniConsoleDescription") },
-                    new() { Label = "Recent log", Glyph = "\uE838", OpensPage = true, Invoke = OpenDiagnosticLog },
-                }),
-            };
+            _sleepPreviewDownload = false;
 
             var panel = new PadPanel(PanelSide.Full, "", L10n.Get("Settings"))
             {
-                Background = Appearance.Brush(ThemeRole.Background, 0xFF111412),
+                Background = new SolidColorBrush(ColorHelper.FromArgb(255, 17, 20, 18)),
                 Padding = new Thickness(30, 24, 30, 20),
             };
-            var settings = new SettingsView(panel, categories.Where(category => category.Rows.Count != 0).ToArray(), retro: embedded);
-            panel.SetBody(settings);
-            panel.ExtraInput = settings.Handle;
+            // SettingsView draws its own head ("Settings", the layout switch, the hub's device and page heads).
+            panel.HideHead();
+            var view = ShowSettingsView(panel, null);
+            // Control apps that start or stop while Settings is open show in the Performance control row.
+            PowerService.ControlStatusChanged -= OnControlStatusChanged;
+            PowerService.ControlStatusChanged += OnControlStatusChanged;
+            panel.Closed += () => PowerService.ControlStatusChanged -= OnControlStatusChanged;
             if (embedded)
             {
-                _bladeSettings = settings;
-                settings.EmbeddedNavigation = true;
+                _bladeSettings = view;
                 panel.Embed();
                 panel.Padding = new Thickness(8, 4, 8, 4);
                 BladeSettingsView.Children.Add(panel);
-                settings.Refresh();
             }
             else Push(panel);
             Focus(FocusState.Programmatic);
 
             try
             {
+                bool hadStartup = _livingRoomStartup != null;
                 _livingRoomStartup = await StartupTask.GetAsync("ScarlettStartup");
-                if (ActiveSettings == settings) settings.ReplaceCategoryRows(L10n.Get("System"), SystemRows());
+                // The living-room Start at sign-in row can only be used once the startup task is known.
+                // (ActiveSettings, not the view made above: the layout may have been switched meanwhile.)
+                if (!hadStartup && DeviceProfile.IsLivingRoom && _panels.Count > 0 && _panels[^1] == panel) ActiveSettings?.Rebuild();
             }
             catch (Exception ex) { DebugLogger.Log($"[Startup] {ex.Message}"); }
             try
             {
                 _epicSignedIn = await Legendary.IsSignedInAsync();
-                if (ActiveSettings == settings) settings.Refresh();
+                if (_panels.Count > 0 && _panels[^1] == panel) ActiveSettings?.Refresh();
             }
             catch (Exception ex) { DebugLogger.Log($"[Settings] Epic status check failed: {ex.Message}"); }
+        }
+
+        /// <summary>Settings → System → Settings layout: the tiles ("hub") rather than the sidebar ("rail").</summary>
+        private static bool SettingsHubLayout => !SettingsStore.Data.BladesLayout && SettingsPlaces.IsHub(SettingsStore.Data.SettingsLayout);
+
+        /// <summary>
+        /// Put a Settings view of the chosen layout into the Settings panel (replacing the one there), opened at
+        /// <paramref name="start"/> (the other layout's place) or at the top.
+        /// </summary>
+        private SettingsView ShowSettingsView(PadPanel panel, SettingsView.Position? start)
+        {
+            bool hub = SettingsHubLayout;
+            var view = new SettingsView(panel, hub ? HubCategories : RailCategories, hub, start, retro: SettingsStore.Data.BladesLayout)
+            {
+                Device = SettingsDevice,
+            };
+            panel.SetBody(view);
+            panel.ExtraInput = view.Handle;
+            return view;
+        }
+
+        /// <summary>Save the layout choice: the Settings layout row, and the setup and update screens' page (FeatureSteps).</summary>
+        internal static void SaveSettingsLayout(bool hub)
+        {
+            SettingsStore.Data.SettingsLayout = SettingsPlaces.Layout(hub);
+            SettingsStore.Save();
+        }
+
+        /// <summary>Save the layout choice and, when Settings is open in the other layout, switch it there.</summary>
+        private void SetSettingsLayout(bool hub)
+        {
+            SaveSettingsLayout(hub);
+            if (SettingsStore.Data.BladesLayout) return;
+            if (ActiveSettings is not { } old || old.IsHub == hub) return;
+            // After the press that asked for it has finished with the old view.
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (ActiveSettings != old || old.IsHub == SettingsHubLayout) return;
+                var where = old.Where();
+                // Sleep is a tile of its own only on the hub; in the rail it is a section of Quick Resume.
+                if (!SettingsHubLayout && where.Id == SleepId) where = where with { Id = QuickResumeId };
+                old.Detach();
+                ShowSettingsView(_panels[^1], where);
+                Focus(FocusState.Programmatic);
+            });
+        }
+
+        /// <summary>The hub header's device: the detected hardware, and the chosen Device profile when it is another one.</summary>
+        private static (string Glyph, string Name, string? Profile) SettingsDevice()
+        {
+            var detected = DeviceProfile.Detected;
+            var chosen = DeviceProfile.Get(SettingsStore.Data.DeviceProfile);
+            string name = detected?.DisplayName ?? AllyModel.Unrecognized?.Name ?? L10n.Get("OtherWindowsPC");
+            string? profile = chosen == detected ? null : L10n.Format("DeviceProfile0", chosen.DisplayName);
+            return (DeviceProfile.IsLivingRoom ? "\uE7F4" : "\uE7FC", name, profile);
         }
 
         private async void OpenXboxApp()

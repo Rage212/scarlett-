@@ -36,6 +36,7 @@ namespace Scarlett.Pages
             return
             [
                 PadRow.Section(L10n.Get("Look")),
+                new() { Label = "Dashboard layout", Glyph = "\uE8A3", Options = new[] { "Classic", "Blades" }, Selected = () => d.BladesLayout ? 1 : 0, Choose = i => { d.BladesLayout = i == 1; SaveAndApply(); } },
                 new() { Label = L10n.Get("Theme"), Glyph = "",
                     PreviewDetail = L10n.Get("ThemeDescription"),
                     Options = HomeTheme.All.Select(theme => theme.Title).ToArray(),
@@ -552,6 +553,8 @@ namespace Scarlett.Pages
                 rows.Add(new() { Label = L10n.Get("LauncherDisplay"), Glyph = "", OpensPage = true,
                     Detail = L10n.Get("ChooseWhichDisplayScarlettOpensOn"),
                     Value = LauncherDisplayName, Invoke = OpenLauncherDisplays });
+            rows.Add(new PadRow { Label = "Console mode sign-in", Invoke = OpenConsoleMode });
+            rows.Add(new PadRow { Label = "Sleep diagnostics", Invoke = OpenSleepDiagnostics });
             rows.AddRange(StickLightingRows());
             return rows.ToArray();
         }
@@ -574,6 +577,8 @@ namespace Scarlett.Pages
                 new() { Label = L10n.Get("CheckForUpdates"), Glyph = "", Value = () => UpdateCheck.StatusText,
                     Detail = L10n.Get("CheckForUpdatesDescription"),
                     Invoke = CheckForUpdate },
+                new() { Label = "Update channel", Value = () => d.ExperimentalUpdates ? "Experimental" : "Stable", Adjust = _ => { d.ExperimentalUpdates = !d.ExperimentalUpdates; SaveAndApply(); _ = AnnounceUpdateAsync(); } },
+                new() { Label = "Release notes", Invoke = ShowForkReleaseNotes },
                 new() { Label = L10n.Get("RepairScarlett"), Glyph = "", Invoke = RepairScarlett },
                 new() { Label = L10n.Get("UpdateMessages"), Glyph = "",
                     Detail = L10n.Get("UpdateMessagesDescription"),
