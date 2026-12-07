@@ -358,6 +358,12 @@ namespace Scarlett.Pages
                 BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(Colors.Transparent),
                 Child = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center, Children = { icon, text } },
             };
+            if (SettingsStore.Data.BladesLayout)
+            {
+                b.CornerRadius = new CornerRadius(6);
+                b.Background = RetroGloss(BladeBrush(0xFF537D31).Color);
+                text.Foreground = icon.Foreground = BladeBrush(0xFFFFFFFF);
+            }
             b.Tapped += (_, e) => { e.Handled = true; tapped(); };
             return b;
         }
@@ -413,6 +419,12 @@ namespace Scarlett.Pages
 
                 var status = new TextBlock { FontSize = big ? 15 : 13, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis };
                 var progress = new ProgressBar { Height = big ? 6 : 4, Minimum = 0, Maximum = 1, Foreground = new SolidColorBrush(Colors.White), Background = new SolidColorBrush(ColorHelper.FromArgb(0x33, 255, 255, 255)) };
+                if (SettingsStore.Data.BladesLayout)
+                {
+                    progress.Height = big ? 9 : 6;
+                    progress.Foreground = BladeBrush(0xFFCEE68E);
+                    progress.Background = BladeBrush(0xFF2A471D);
+                }
                 var info = new StackPanel { Spacing = big ? 10 : 6, VerticalAlignment = VerticalAlignment.Center };
                 info.Children.Add(new TextBlock { Text = job.Item.Source == GameSource.Xbox ? "Xbox" : job.Item.Source.ToString(), FontSize = 12, Opacity = 0.6 });
                 info.Children.Add(new TextBlock { Text = job.Title, FontSize = big ? 26 : 16, FontWeight = FontWeights.Bold, TextTrimming = TextTrimming.CharacterEllipsis });
@@ -439,6 +451,11 @@ namespace Scarlett.Pages
                     Child = grid, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2),
                     Background = new SolidColorBrush(ColorHelper.FromArgb(big ? (byte)0x1A : (byte)0x0D, 255, 255, 255)),
                 };
+                if (SettingsStore.Data.BladesLayout)
+                {
+                    frame.CornerRadius = new CornerRadius(6);
+                    frame.Background = RetroGloss(BladeBrush(big ? 0xFF5E8736u : 0xFF4E752Du).Color);
+                }
                 DownloadsList.Children.Add(frame);
                 _dlRows.Add((job, frame, status, progress, pause, pauseText, pauseIcon, cancel));
             }
