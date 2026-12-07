@@ -16,6 +16,7 @@ namespace Scarlett.Services.Library
         public List<Game> Games { get; } = new();
         public List<StoreItem> Owned { get; } = new();
         public bool Installed => Games.Count > 0;
+        public bool Emulated => Games.Count > 0 && Games.All(g => g.Source == GameSource.Emulated);
         public bool IsInstalledAt(GameSource? source) =>
             source is { } store ? Games.Any(game => game.Source == store) : Installed;
         public Game? Primary => Games.OrderByDescending(g => g.LastPlayed).FirstOrDefault();
@@ -44,7 +45,7 @@ namespace Scarlett.Services.Library
             foreach (var game in visibleGames)
             {
                 var title = game.MatchName;
-                var entry = GetOrAdd(title, TitleKey(title));
+                var entry = GetOrAdd(title, game.Source == GameSource.Emulated ? game.Key : TitleKey(title));
                 entry.Games.Add(game);
                 if (game.Name != title) entry.Name = game.Name;
             }
@@ -73,8 +74,8 @@ namespace Scarlett.Services.Library
         }
 
         public static LibraryEntry FindOrCreate(IEnumerable<LibraryEntry> entries, Game game) =>
-            entries.FirstOrDefault(e => e.Games.Contains(game)) ?? FindByTitle(entries, game.MatchName)
-            ?? new LibraryEntry { Key = TitleKey(game.MatchName), Name = game.Name, MatchName = game.MatchName, Games = { game } };
+            entries.FirstOrDefault(e => e.Games.Contains(game)) ?? (game.Source == GameSource.Emulated ? null : FindByTitle(entries, game.MatchName))
+            ?? new LibraryEntry { Key = game.Source == GameSource.Emulated ? game.Key : TitleKey(game.MatchName), Name = game.Name, MatchName = game.MatchName, Games = { game } };
 
         public static IEnumerable<LibraryEntry> FilterAndSort(
             IEnumerable<LibraryEntry> entries, string query, bool showAllGames, GameSource? source, LibrarySort sort,

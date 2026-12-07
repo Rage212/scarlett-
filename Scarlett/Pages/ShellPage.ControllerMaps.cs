@@ -376,7 +376,7 @@ namespace Scarlett.Pages
         };
 
         /// <summary>In the in-game menu: the button list for a game (or the default map) on its own page.</summary>
-        private void OpenControllerMap(Game? game)
+        private void OpenLegacyControllerMap(Game? game)
         {
             _mapGame = game;
             string title = MapTitle(game);
@@ -393,7 +393,7 @@ namespace Scarlett.Pages
             PushMappingPage(panel, title, "Keyboard keys sent alongside controller buttons.");
         }
 
-        private void OpenMapChooser()
+        private void OpenLegacyMapChooser()
         {
             var settings = SettingsStore.Data;
             var panel = NewMappingPage("Choose a map");
