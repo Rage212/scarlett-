@@ -376,6 +376,7 @@ namespace Scarlett.Pages
 
         private void OnPad(PadButton b)
         {
+            if (_switchWindow != null) { _switchWindow.Handle(b); return; }
             if (HandleWelcomeTour(b)) return;
             if (_panels.Count > 0) { PanelInput(b); return; }
             if (_menuOpen) { GameMenuInput(b); return; }

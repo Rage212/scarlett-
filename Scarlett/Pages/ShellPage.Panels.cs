@@ -22,6 +22,7 @@ namespace Scarlett.Pages
     public sealed partial class ShellPage
     {
         private readonly List<PadPanel> _panels = new();
+        private (PadPanel Panel, CoverGrid Grid)? _catalogBehindGame;
 
         // ── Panel stack ─────────────────────────────────────────────────
 
@@ -51,6 +52,59 @@ namespace Scarlett.Pages
                 else Focus(FocusState.Programmatic);
             }
             UiSound.Play(ElementSoundKind.Hide);
+        }
+
+        private void UpdatePanelScrim()
+        {
+            bool hasPanel = _panels.Count > 0;
+            Scrim.Opacity = hasPanel ? 1 : 0;
+            Scrim.IsHitTestVisible = hasPanel;
+        }
+
+        private void OpenCatalogGrid<T>(string eyebrow, string title, IEnumerable<CoverItem> items, Action<T> open)
+        {
+            var grid = new CoverGrid();
+            grid.SetColumns(6, 150, 232);
+            grid.SetRetroList(SettingsStore.Data.BladesLayout);
+            grid.SetItems(items, L10n.Get("NothingHere"));
+            var panel = new PadPanel(PanelSide.Full, eyebrow, title);
+            // Give the scroll viewer the space between the header and the footer.
+            panel.SetBody(grid);
+            panel.ExtraInput = button => button != PadButton.B && grid.Handle(button);
+            panel.SetHints(("A", L10n.Get("Open")), ("B", L10n.Get("Back")));
+            grid.Activated += item =>
+            {
+                if (item.Tag is not T game || _panels.Count == 0 || _panels[^1] != panel) return;
+                _panels.RemoveAt(_panels.Count - 1);
+                // Keep the grid laid out so Back can reveal the same scroll offset, covers and selection.
+                _catalogBehindGame = (panel, grid);
+                panel.IsHitTestVisible = false;
+                panel.Opacity = 0;
+                grid.SetActive(false, keepArtwork: true);
+                CloseAllPanels();
+                UpdatePanelScrim();
+                Focus(FocusState.Programmatic);
+                open(game);
+            };
+            Push(panel);
+            Focus(FocusState.Programmatic);
+        }
+
+        private void FinishCatalogGame(bool goBack)
+        {
+            if (_catalogBehindGame is not { } catalog) return;
+            _catalogBehindGame = null;
+            if (!goBack)
+            {
+                PanelHost.Children.Remove(catalog.Panel);
+                return;
+            }
+
+            _panels.Add(catalog.Panel);
+            UpdatePanelScrim();
+            catalog.Panel.Show();
+            catalog.Grid.SetActive(true);
+            Focus(FocusState.Programmatic);
         }
 
         private async Task RemoveLater(PadPanel p)

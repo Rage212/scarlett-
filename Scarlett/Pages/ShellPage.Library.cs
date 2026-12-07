@@ -21,7 +21,7 @@ namespace Scarlett.Pages
     // Library, Game Pass and Store tabs.
     public sealed partial class ShellPage
     {
-        private enum RailKind { Installed, AllGames, Favourites, Recent, Storefronts, Storefront, Collections, Collection, Apps, Downloads, Hidden }
+        private enum RailKind { Installed, AllGames, Emulated, Favourites, Recent, Storefronts, Storefront, Collections, Collection, Apps, Downloads, Hidden }
 
         private List<LibraryEntry>? _entries;
         private List<LibraryEntry> Entries => _entries ??= BuildEntries();
@@ -92,6 +92,8 @@ namespace Scarlett.Pages
         private int _storeIndex;
         private bool _gpLoaded, _storeLoaded;
         private List<StoreItem> _gamePass = new();
+        private Task<List<StoreItem>>? _gpCatalogTask;
+        private Task<List<StoreItem>> LoadGamePassCatalogAsync(bool force = false) => _gpCatalogTask is { IsCompleted: false } && !force ? _gpCatalogTask : (_gpCatalogTask = StoreCatalog.GamePassAsync(force));
         private readonly Dictionary<GameSource, List<StoreItem>> _owned = new();
 
         private void ApplyLibraryCardSize()
@@ -147,6 +149,7 @@ namespace Scarlett.Pages
             _libRail.Clear();
             _libRail.Add(new("Installed", RailKind.Installed, null));
             _libRail.Add(new("All games", RailKind.AllGames, null));
+            _libRail.Add(new(L10n.Get("Emulated"), RailKind.Emulated, null));
             _libRail.Add(new("Favourites", RailKind.Favourites, null));
             _libRail.Add(new("Recently played", RailKind.Recent, null));
             _libRail.Add(new("Storefronts", RailKind.Storefronts, null));
@@ -299,6 +302,7 @@ namespace Scarlett.Pages
             var settings = SettingsStore.Data;
             return row.Kind switch
             {
+                RailKind.Emulated => Entries.Where(e => e.Emulated),
                 RailKind.Favourites => Entries.Where(e => settings.LibraryFavourites.Contains(e.Key)),
                 RailKind.Recent => Entries.Where(e => e.LastPlayed > 0),
                 RailKind.Collection => Entries.Where(e => settings.LibraryCollections[row.Label].Contains(e.Key)),
@@ -814,7 +818,7 @@ namespace Scarlett.Pages
             GpCountText.Text = "";
             try
             {
-                _gamePass = await StoreCatalog.GamePassAsync(force);
+                _gamePass = await LoadGamePassCatalogAsync(force);
                 _gpLists = await StoreCatalog.GamePassListIdsAsync(force);
                 var known = _gamePass.Select(i => i.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
                 var missing = _gpLists.Values.SelectMany(v => v).Where(id => !known.Contains(id)).Distinct().ToList();
