@@ -16,7 +16,6 @@ namespace Scarlett.Pages
     {
         /// <summary>The map being edited: null = the default map, otherwise a game's own map.</summary>
         /// <summary>Whether this Ally's controller chip takes trigger actuation points.</summary>
-        private static bool TriggersAdjustable => GameControllerMapping.TriggerRangesAvailable && AllyController.TriggersSupported == true;
 
         /// <summary>
         /// Trigger actuation, on Allys whose controller chip takes it: how far each trigger is pulled before it counts as

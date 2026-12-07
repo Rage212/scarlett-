@@ -17,6 +17,7 @@ namespace Scarlett.Services
     public static class UpdateCheck
     {
         private const string Repository = ForkRelease.Repository;
+        public const string DiscordInvite = "https://discord.gg/aXgXAAMtWu";
         public const string ReleasesPage = "https://github.com/" + Repository + "/releases";
 
         private static readonly TimeSpan Interval = TimeSpan.FromMinutes(15);

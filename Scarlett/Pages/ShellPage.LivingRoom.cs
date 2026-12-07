@@ -132,7 +132,16 @@ namespace Scarlett.Pages
             catch (Exception ex) { DebugLogger.Log($"[Store] QR code: {ex.GetType().Name}"); ShowToast("Couldn’t create a phone link."); }
         }
 
-        private static async Task ShowPhoneCodeAsync(Image image, Uri uri)
+        private static string LauncherDisplayName()
+        {
+            ulong chosen = SettingsStore.Data.LivingRoomDisplay;
+            if (chosen != 0)
+                foreach (var (display, index) in DisplayArea.FindAll().Select((area, index) => (area, index)))
+                    if (display.DisplayId.Value == chosen) return L10n.Format("Display0", index + 1);
+            return L10n.Get("WindowsMainDisplay");
+        }
+
+        internal static async Task ShowPhoneCodeAsync(Image image, Uri uri)
         {
             byte[] png = PngByteQRCodeHelper.GetQRCode(uri.AbsoluteUri, QRCodeGenerator.ECCLevel.M, 6);
             using var stream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
