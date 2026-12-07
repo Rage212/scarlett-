@@ -3,6 +3,8 @@ using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
+using Windows.UI;
 using Scarlett.Controls;
 using Scarlett.Services;
 using System;
@@ -17,6 +19,10 @@ namespace Scarlett.Pages
         private SettingsView? _bladeSettings;
         private readonly Border[] _bladeHeaders = new Border[6];
         private readonly TextBlock[] _bladeTitles = new TextBlock[6];
+        private readonly Path[] _bladeShapes = new Path[6];
+        private Border? _bladeHeaderSurface, _bladeFooterSurface;
+        private Brush? _classicHeaderBackground;
+        private static readonly uint[] RetroBladeColors = { 0xFF77B92C, 0xFF69B51E, 0xFF3B9955, 0xFFE59A36, 0xFF519EC5, 0xFF8E9B9D };
         private Thickness[]? _classicMargins;
         private bool _bladesApplied;
         private bool _bladeLayoutInitialized;
@@ -24,7 +30,6 @@ namespace Scarlett.Pages
         private TextBlock? _bladeHeading;
         private Brush? _classicBackdrop;
         private int _bladeBackdropTab = -1;
-        private static readonly uint[] BladeColors = { 0xFF6DA80B, 0xFF628B12, 0xFF31834B, 0xFFD38620, 0xFF407A9B, 0xFF747E85 };
 
         private static SolidColorBrush BladeBrush(uint argb) => new(ColorHelper.FromArgb((byte)(argb >> 24), (byte)(argb >> 16), (byte)(argb >> 8), (byte)argb));
 
@@ -32,6 +37,11 @@ namespace Scarlett.Pages
         {
             _classicMargins = _views.Select(view => view.Margin).ToArray();
             _classicBackdrop = PlainBackdrop.Background;
+            _classicHeaderBackground = HeaderBar.Background;
+            _bladeHeaderSurface = new Border { CornerRadius = new CornerRadius(18), IsHitTestVisible = false, Margin = new Thickness(3, 5, 3, 4), Visibility = Visibility.Collapsed };
+            HeaderBar.Children.Insert(0, _bladeHeaderSurface);
+            _bladeFooterSurface = new Border { CornerRadius = new CornerRadius(18), IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Bottom, Height = 48, Visibility = Visibility.Collapsed };
+            Root.Children.Insert(Root.Children.IndexOf(FooterHints), _bladeFooterSurface);
             _bladeHeading = new TextBlock
             {
                 FontSize = 23, FontWeight = FontWeights.SemiBold, Foreground = BladeBrush(0xFFFFFFFF),
@@ -48,30 +58,20 @@ namespace Scarlett.Pages
                 // Constraining a rotated TextBlock to the narrow blade width clipped longer names.
                 var title = new TextBlock
                 {
-                    Text = TabNames[i], FontSize = 18, FontWeight = FontWeights.SemiBold,
+                    Text = TabNames[i].ToLowerInvariant(), FontSize = 20, FontWeight = FontWeights.Medium,
                     Foreground = BladeBrush(0xFFFFFFFF), TextWrapping = TextWrapping.NoWrap,
                     RenderTransformOrigin = new Point(.5, .5),
-                    RenderTransform = new RotateTransform { Angle = -90 }
+                    RenderTransform = new RotateTransform { Angle = 90 }
                 };
                 var labelSurface = new Canvas { IsHitTestVisible = false };
+                var shape = new Path { StrokeThickness = 1.4, Stretch = Stretch.None, IsHitTestVisible = false };
+                labelSurface.Children.Add(shape);
                 labelSurface.Children.Add(title);
+                _bladeShapes[i] = shape;
                 var blade = new Border
                 {
-                    Width = 44,
-                    Background = new LinearGradientBrush
-                    {
-                        StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
-                        GradientStops = {
-                            new GradientStop { Color = ColorHelper.FromArgb(255, 218, 228, 206), Offset = 0 },
-                            new GradientStop { Color = BladeBrush(BladeColors[i]).Color, Offset = .18 },
-                            new GradientStop { Color = BladeBrush(BladeColors[i]).Color, Offset = .68 },
-                            new GradientStop { Color = ColorHelper.FromArgb(255, 34, 44, 34), Offset = 1 }
-                        }
-                    },
-                    CornerRadius = new CornerRadius(0, 22, 22, 0), Child = labelSurface,
-                    BorderBrush = BladeBrush(0xAAE8EBDD), BorderThickness = new Thickness(1, 0, 1, 0),
-                    TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(280) },
-                    OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(280) }
+                    Width = 44, Background = BladeBrush(0x00000000), Child = labelSurface,
+                    TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(280) }
                 };
                 blade.Tapped += (_, _) => ShowTab((Tab)index);
                 _bladeHeaders[i] = blade;
@@ -104,8 +104,11 @@ namespace Scarlett.Pages
             ClassicNavigation.Visibility = enabled ? Visibility.Collapsed : Visibility.Visible;
             BladeRail.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
             if (_bladeHeading != null) _bladeHeading.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            if (_bladeHeaderSurface != null) _bladeHeaderSurface.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            if (_bladeFooterSurface != null) _bladeFooterSurface.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+            HeaderBar.Background = enabled ? null : _classicHeaderBackground;
             HeaderBar.Padding = enabled ? new Thickness(14, 0, 14, 0) : new Thickness(40, 0, 40, 0);
-            HeaderBar.Height = enabled ? 64 : 72;
+            HeaderBar.Height = enabled ? 70 : 72;
             HeaderStatus.Spacing = enabled ? 8 : 14;
             FooterHints.Padding = enabled ? new Thickness(14, 0, 14, 0) : new Thickness(40, 0, 40, 0);
             FooterHints.Spacing = enabled ? 12 : 22;
@@ -142,14 +145,17 @@ namespace Scarlett.Pages
             if (visible.Length == 0) return;
             int active = Math.Max(0, Array.IndexOf(visible, (int)_tab));
             // Preserve a usable centre panel on the Ally, with broader tabs on larger displays.
-            double bladeWidth = Math.Clamp(width * .044, 30, 52);
+            double bladeWidth = Math.Clamp(width * .044, 32, 58);
             double left = bladeWidth * (active + 1);
             double right = bladeWidth * (visible.Length - active - 1);
             double contentWidth = width - left - right;
             bool resized = Math.Abs(_bladeContentWidth - contentWidth) > .5;
             _bladeContentWidth = contentWidth;
             var panelMargin = new Thickness(left, 0, right, 0);
-            HeaderBar.Margin = FooterHints.Margin = HomeBackdrop.Margin = PlainBackdrop.Margin = panelMargin;
+            HeaderBar.Margin = new Thickness(left + 5, 7, right + 5, 0);
+            FooterHints.Margin = new Thickness(left + 5, 0, right + 5, 6);
+            HomeBackdrop.Margin = PlainBackdrop.Margin = new Thickness(Math.Max(0, left - 8), 0, Math.Max(0, right - 8), 0);
+            if (_bladeFooterSurface != null) _bladeFooterSurface.Margin = new Thickness(left + 5, 0, right + 5, 6);
             UserText.MaxWidth = Math.Clamp(contentWidth * .18, 64, 220);
             if (_bladeHeading != null)
             {
@@ -163,28 +169,23 @@ namespace Scarlett.Pages
                 var original = _classicMargins[i];
                 int position = Math.Max(0, Array.IndexOf(visible, i));
                 var margin = new Thickness(
-                    bladeWidth * (position + 1) + Math.Min(original.Left, 20), original.Top,
-                    bladeWidth * (visible.Length - position - 1) + Math.Min(original.Right, 20), original.Bottom);
+                    bladeWidth * (position + 1) + Math.Min(original.Left, 20), Math.Max(original.Top, i == 0 ? 0 : 86),
+                    bladeWidth * (visible.Length - position - 1) + Math.Min(original.Right, 20), Math.Max(original.Bottom, i == 0 ? 0 : 60));
                 if (!_views[i].Margin.Equals(margin)) _views[i].Margin = margin;
             }
 
             if (_bladeBackdropTab != (int)_tab)
             {
                 _bladeBackdropTab = (int)_tab;
-                var c = BladeBrush(BladeColors[_bladeBackdropTab]).Color;
-                PlainBackdrop.Background = new LinearGradientBrush
-                {
-                    StartPoint = new Point(0, 0), EndPoint = new Point(1, 1),
-                    GradientStops = {
-                        new GradientStop { Color = ColorHelper.FromArgb(255, c.R, c.G, c.B), Offset = 0 },
-                        new GradientStop { Color = ColorHelper.FromArgb(255, (byte)(c.R * .43), (byte)(c.G * .43), (byte)(c.B * .43)), Offset = .56 },
-                        new GradientStop { Color = ColorHelper.FromArgb(255, (byte)(c.R * .20), (byte)(c.G * .20), (byte)(c.B * .20)), Offset = 1 }
-                    }
-                };
+                var c = BladeBrush(RetroBladeColors[_bladeBackdropTab]).Color;
+                PlainBackdrop.Background = RetroGradient(new Point(.1, 0), new Point(.9, 1),
+                    (0, Shade(c, .30)), (.20, Shade(c, 1.04)), (.55, Shade(c, .92)), (.84, Shade(c, .62)), (1, Shade(c, .24)));
+                if (_bladeHeaderSurface != null) _bladeHeaderSurface.Background = RetroGloss(c);
+                if (_bladeFooterSurface != null) _bladeFooterSurface.Background = RetroGloss(Shade(c, .75));
             }
-            // Keep artwork on Home, with a matching colour wash. Other blades own the full background.
+            // Home keeps game artwork under a coloured wash; the other panels use the classic lacquered colour.
             HomeBackdrop.Opacity = _tab == Tab.Home ? 1 : 0;
-            PlainBackdrop.Opacity = _tab == Tab.Home ? .42 : 1;
+            PlainBackdrop.Opacity = _tab == Tab.Home ? .68 : 1;
 
             for (int i = 0; i < _bladeHeaders.Length; i++)
             {
@@ -194,15 +195,21 @@ namespace Scarlett.Pages
                 if (pos < 0) continue;
                 blade.Width = bladeWidth;
                 blade.Height = height;
-                blade.CornerRadius = pos <= active
-                    ? new CornerRadius(0, bladeWidth * .43, bladeWidth * .43, 0)
-                    : new CornerRadius(bladeWidth * .43, 0, 0, bladeWidth * .43);
                 double x = pos <= active ? pos * bladeWidth : width - (visible.Length - pos) * bladeWidth;
                 blade.Translation = new Vector3((float)x, 0, 0);
-                blade.Opacity = pos == active ? 1 : .90;
+                bool selected = pos == active;
+                bool rightSide = pos > active;
+                var shape = _bladeShapes[i];
+                var tint = BladeBrush(RetroBladeColors[i]).Color;
+                shape.Data = RetroBladeOutline(bladeWidth, height, rightSide);
+                shape.Fill = selected
+                    ? RetroGradient(new Point(0, 0), new Point(1, 0), (0, Shade(tint, .45)), (.15, Shade(tint, 1.35)), (.52, Shade(tint, 1.08)), (.83, Shade(tint, .77)), (1, Shade(tint, .33)))
+                    : RetroGradient(new Point(0, 0), new Point(1, 0), (0, BladeBrush(0xFF444A46).Color), (.13, BladeBrush(0xFFC6CAC5).Color), (.38, BladeBrush(0xFFF1F2EC).Color), (.67, BladeBrush(0xFFB6BBB6).Color), (.88, BladeBrush(0xFF777F78).Color), (1, BladeBrush(0xFF343B36).Color));
+                shape.Stroke = BladeBrush(selected ? 0xFF416D20 : 0xFF676D68);
                 var title = _bladeTitles[i];
-                title.FontWeight = pos == active ? FontWeights.Bold : FontWeights.SemiBold;
-                title.FontSize = Math.Clamp(bladeWidth * .44, 13, 22);
+                title.Foreground = BladeBrush(selected ? 0xFF203B15 : 0xFF343A35);
+                title.FontWeight = selected ? FontWeights.SemiBold : FontWeights.Medium;
+                title.FontSize = Math.Clamp(bladeWidth * .46, 14, 25);
                 title.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 double length = title.DesiredSize.Width;
                 if (length > Math.Max(1, height - 24))
@@ -211,9 +218,42 @@ namespace Scarlett.Pages
                     title.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 }
                 Canvas.SetLeft(title, (bladeWidth - 2 - title.DesiredSize.Width) / 2);
-                Canvas.SetTop(title, (height - title.DesiredSize.Height) / 2);
+                Canvas.SetTop(title, Math.Clamp(height * .30, length / 2 + 14, Math.Max(length / 2 + 14, height - length / 2 - 14)) - title.DesiredSize.Height / 2);
             }
             if (resized) FitHero();
+        }
+
+        private static Color Shade(Color c, double factor) => ColorHelper.FromArgb(255,
+            (byte)Math.Clamp(c.R * factor, 0, 255), (byte)Math.Clamp(c.G * factor, 0, 255), (byte)Math.Clamp(c.B * factor, 0, 255));
+
+        private static LinearGradientBrush RetroGradient(Point start, Point end, params (double Offset, Color Color)[] stops)
+        {
+            var brush = new LinearGradientBrush { StartPoint = start, EndPoint = end };
+            foreach (var stop in stops) brush.GradientStops.Add(new GradientStop { Offset = stop.Offset, Color = stop.Color });
+            return brush;
+        }
+
+        private static LinearGradientBrush RetroGloss(Color c) => RetroGradient(new Point(0, 0), new Point(0, 1),
+            (0, Shade(c, 1.12)), (.12, Shade(c, 1.0)), (.49, Shade(c, .82)), (.51, Shade(c, .76)), (1, Shade(c, .55)));
+
+        // Continuous full-height sculpted spine, with the inset shoulder and lower sweep of the 360-era dashboard.
+        private static PathGeometry RetroBladeOutline(double w, double h, bool mirror)
+        {
+            Point P(double x, double y) => new(mirror ? w - x : x, y);
+            var f = new PathFigure { StartPoint = P(0, 0), IsClosed = true, IsFilled = true };
+            void Line(double x, double y) => f.Segments.Add(new LineSegment { Point = P(x, y) });
+            void Curve(double x1, double y1, double x2, double y2, double x3, double y3) =>
+                f.Segments.Add(new BezierSegment { Point1 = P(x1, y1), Point2 = P(x2, y2), Point3 = P(x3, y3) });
+            Line(w * .79, 0);
+            Curve(w * .77, h * .06, w * .64, h * .12, w * .70, h * .15);
+            Curve(w * .72, h * .17, w * .98, h * .15, w * .98, h * .20);
+            Line(w * .98, h * .63);
+            Curve(w * .98, h * .73, w * .65, h * .76, w * .63, h * .84);
+            Curve(w * .61, h * .91, w * .83, h * .97, w * .85, h);
+            Line(0, h);
+            var g = new PathGeometry();
+            g.Figures.Add(f);
+            return g;
         }
 
         private void ClearBladeSettings()
