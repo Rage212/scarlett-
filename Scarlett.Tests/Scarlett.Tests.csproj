@@ -14,13 +14,76 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
   </ItemGroup>
 
+  <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
+  <ItemGroup>
+    <Compile Include="../Scarlett/Services/ControllerMenuShortcut.cs" Link="Services/ControllerMenuShortcut.cs" />
+    <Compile Include="../Scarlett/Services/WindowsControllerShortcuts.cs" Link="Services/WindowsControllerShortcuts.cs" />
+    <Compile Include="../Scarlett/Services/InterfaceScale.cs" Link="Services/InterfaceScale.cs" />
+    <Compile Include="../Scarlett/Services/ArtToneMath.cs" Link="Services/ArtToneMath.cs" />
+    <Compile Include="../Scarlett/Models/Game.cs" Link="Models/Game.cs" />
+    <Compile Include="../Scarlett/Models/StoreItem.cs" Link="Models/StoreItem.cs" />
+    <Compile Include="../Scarlett/Services/Library/FrontPicks.cs" Link="Library/FrontPicks.cs" />
+    <Compile Include="../Scarlett/Controls/FrontNavigation.cs" Link="Controls/FrontNavigation.cs" />
+    <Compile Include="../Scarlett/Services/Library/LibraryCatalog.cs" Link="Library/LibraryCatalog.cs" />
+    <Compile Include="../Scarlett/Services/LaunchIdentity.cs" Link="Services/LaunchIdentity.cs" />
+    <Compile Include="../Scarlett/Services/ProcessFamily.cs" Link="Services/ProcessFamily.cs" />
+    <Compile Include="../Scarlett/Services/Library/Emulation/*.cs" LinkBase="Library/Emulation" />
+    <Compile Include="../Scarlett/Services/DebugLogger.cs" Link="Services/DebugLogger.cs" />
+    <Compile Include="../Scarlett/Services/ExperimentalHandheld.cs" Link="Services/ExperimentalHandheld.cs" />
+    <Compile Include="../Scarlett/Services/AllyButtonGestures.cs" Link="Services/AllyButtonGestures.cs" />
+    <Compile Include="../Scarlett/Services/HoldShortcuts.cs" Link="Services/HoldShortcuts.cs" />
+    <Compile Include="../Scarlett/Services/PressShortcuts.cs" Link="Services/PressShortcuts.cs" />
+    <Compile Include="../Scarlett/Services/KeyCombo.cs" Link="Services/KeyCombo.cs" />
+    <Compile Include="../Scarlett/Services/SecondaryLayer.cs" Link="Services/SecondaryLayer.cs" />
+    <Compile Include="../Scarlett/Services/StickLightingReports.cs" Link="Services/StickLightingReports.cs" />
+    <Compile Include="../Scarlett/Services/StickLightingLamps.cs" Link="Services/StickLightingLamps.cs" />
+    <Compile Include="../Scarlett/Services/DynamicLightingSwitch.cs" Link="Services/DynamicLightingSwitch.cs" />
+    <Compile Include="../Scarlett/Models/GamepadMapping.cs" Link="Models/GamepadMapping.cs" />
+    <Compile Include="../Scarlett/Models/SecondaryFunction.cs" Link="Models/SecondaryFunction.cs" />
+    <Compile Include="../Scarlett/Services/GyroAim.cs" Link="Services/GyroAim.cs" />
+    <Compile Include="../Scarlett/Models/GyroSettings.cs" Link="Models/GyroSettings.cs" />
+    <Compile Include="../Scarlett/Services/Power/AllyModel.cs" Link="Power/AllyModel.cs" />
+    <Compile Include="../Scarlett/Services/ControllerFeel.cs" Link="Services/ControllerFeel.cs" />
+    <Compile Include="../Scarlett/Services/StickNavigation.cs" Link="Services/StickNavigation.cs" />
+    <Compile Include="../Scarlett/Services/Power/LegionModel.cs" Link="Power/LegionModel.cs" />
+    <Compile Include="../Scarlett/Services/LegionButtons.cs" Link="Services/LegionButtons.cs" />
+    <Compile Include="../Scarlett/Services/Power/LegionScripts.cs" Link="Power/LegionScripts.cs" />
+    <Compile Include="../Scarlett/Services/Power/ControlSoftware.cs" Link="Power/ControlSoftware.cs" />
+    <Compile Include="../Scarlett/Services/Power/ArmouryCrateScripts.cs" Link="Power/ArmouryCrateScripts.cs" />
+    <Compile Include="../Scarlett/Services/Power/ServiceScripts.cs" Link="Power/ServiceScripts.cs" />
+    <Compile Include="../Scarlett/Services/Power/UnfinishedSwitch.cs" Link="Power/UnfinishedSwitch.cs" />
+    <Compile Include="../Scarlett/Services/Power/PerformanceControls.cs" Link="Power/PerformanceControls.cs" />
+    <Compile Include="../Scarlett/Services/Downloads/LegendaryInstallCheck.cs" Link="Downloads/LegendaryInstallCheck.cs" />
+    <Compile Include="../Scarlett/Services/Downloads/DownloadFailure.cs" Link="Downloads/DownloadFailure.cs" />
+    <Compile Include="../Scarlett/Services/Downloads/SteamWait.cs" Link="Downloads/SteamWait.cs" />
+    <Compile Include="../Scarlett/Services/Downloads/SteamRemoteData.cs" Link="Downloads/SteamRemoteData.cs" />
+    <Compile Include="../Scarlett/Services/Library/SteamWebToken.cs" Link="Library/SteamWebToken.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/PowerButtonLog.cs" Link="Sleep/PowerButtonLog.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/PowerButtonPipe.cs" Link="Sleep/PowerButtonPipe.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/LivenessWatch.cs" Link="Sleep/LivenessWatch.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/PowerButtonPlans.cs" Link="Sleep/PowerButtonPlans.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/PowerButtonProtocol.cs" Link="Sleep/PowerButtonProtocol.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/PowerButtonReport.cs" Link="Sleep/PowerButtonReport.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/RestartBudget.cs" Link="Sleep/RestartBudget.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/SleepModeDecision.cs" Link="Sleep/SleepModeDecision.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/HibernatePlanner.cs" Link="Sleep/HibernatePlanner.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/HibernateTimeoutPlans.cs" Link="Sleep/HibernateTimeoutPlans.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/SleepHistoryFile.cs" Link="Sleep/SleepHistoryFile.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/SleepAnimation.cs" Link="Sleep/SleepAnimation.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/PanelOffRules.cs" Link="Sleep/PanelOffRules.cs" />
+    <Compile Include="../Scarlett/Services/Sleep/DarkPower.cs" Link="Sleep/DarkPower.cs" />
+    <Compile Include="../Scarlett/Services/Downloads/LegendaryStatus.cs" Link="Downloads/LegendaryStatus.cs" />
+    <Compile Include="../Scarlett/Services/FullScreenRules.cs" Link="Services/FullScreenRules.cs" />
+    <Compile Include="../Scarlett/Services/PointerRules.cs" Link="Services/PointerRules.cs" />
+    <Compile Include="../Scarlett/Services/LosslessScalingRules.cs" Link="Services/LosslessScalingRules.cs" />
+    <Compile Include="../Scarlett/Services/ReleaseNotes.cs" Link="Services/ReleaseNotes.cs" />
+    <Compile Include="../Scarlett/Services/UpdateFlow.cs" Link="Services/UpdateFlow.cs" />
+    <Compile Include="../Scarlett/Services/SetupFlow.cs" Link="Services/SetupFlow.cs" />
+    <Compile Include="../Scarlett/Services/SettingsPlaces.cs" Link="Services/SettingsPlaces.cs" />
+  </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="../Scarlett/App.xaml" LogicalName="Scarlett.App.xaml" />
     <Compile Include="../Scarlett/Services/AppearanceResources.cs" Link="Services/AppearanceResources.cs" />
-  </ItemGroup>
-
-  <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
-  <ItemGroup>
     <Compile Include="../Scarlett/Models/ThemePalette.cs" Link="Models/ThemePalette.cs" />
     <Compile Include="../Scarlett/Services/OverlayPlugin.cs" Link="Services/OverlayPlugin.cs" />
     <Compile Include="../Scarlett/Services/UpdatePayload.cs" Link="Services/UpdatePayload.cs" />
@@ -28,23 +91,10 @@
     <Compile Include="../Scarlett/Services/WakeSignInPolicy.cs" Link="Services/WakeSignInPolicy.cs" />
     <Compile Include="../Scarlett/Services/EnhancedSleepCycle.cs" Link="Services/EnhancedSleepCycle.cs" />
     <Compile Include="../Scarlett/Models/SuspendedGame.cs" Link="Models/SuspendedGame.cs" />
-    <Compile Include="../Scarlett/Services/ControllerMenuShortcut.cs" Link="Services/ControllerMenuShortcut.cs" />
-    <Compile Include="../Scarlett/Services/WindowsControllerShortcuts.cs" Link="Services/WindowsControllerShortcuts.cs" />
-    <Compile Include="../Scarlett/Services/InterfaceScale.cs" Link="Services/InterfaceScale.cs" />
-    <Compile Include="../Scarlett/Models/Game.cs" Link="Models/Game.cs" />
-    <Compile Include="../Scarlett/Models/StoreItem.cs" Link="Models/StoreItem.cs" />
     <Compile Include="../Scarlett/Services/Downloads/DownloadState.cs" Link="Downloads/DownloadState.cs" />
     <Compile Include="../Scarlett/Services/Downloads/DownloadSleepPolicy.cs" Link="Downloads/DownloadSleepPolicy.cs" />
     <Compile Include="../Scarlett/Models/ControllerProfile.cs" Link="Models/ControllerProfile.cs" />
-    <Compile Include="../Scarlett/Models/GamepadMapping.cs" Link="Models/GamepadMapping.cs" />
     <Compile Include="../Scarlett/Models/SleepObservation.cs" Link="Models/SleepObservation.cs" />
     <Compile Include="../Scarlett/Services/Power/AdaptivePowerPolicy.cs" Link="Power/AdaptivePowerPolicy.cs" />
-    <Compile Include="../Scarlett/Services/Library/LibraryCatalog.cs" Link="Library/LibraryCatalog.cs" />
-    <Compile Include="../Scarlett/Services/DebugLogger.cs" Link="Services/DebugLogger.cs" />
-    <Compile Include="../Scarlett/Services/ExperimentalHandheld.cs" Link="Services/ExperimentalHandheld.cs" />
-    <Compile Include="../Scarlett/Services/Power/AllyModel.cs" Link="Power/AllyModel.cs" />
-    <Compile Include="../Scarlett/Services/Power/LegionModel.cs" Link="Power/LegionModel.cs" />
-    <Compile Include="../Scarlett/Services/LegionButtons.cs" Link="Services/LegionButtons.cs" />
-    <Compile Include="../Scarlett/Services/Power/LegionScripts.cs" Link="Power/LegionScripts.cs" />
   </ItemGroup>
 </Project>

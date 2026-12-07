@@ -41,10 +41,6 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="../Installer/InstallerTrust.cs" Link="Services/InstallerTrust.cs" />
-  </ItemGroup>
-
-  <ItemGroup>
     <Manifest Include="$(ApplicationManifest)" />
     <None Update="CustomCapability.SCCD" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
@@ -66,6 +62,18 @@
   <ItemGroup>
     <Content Include="Assets\Onboarding\*.jpg" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="Assets\ControllerMapping\photo-highlights.json" LogicalName="Scarlett.AllyPhotoHighlights.json" />
+    <!-- The "Scarlett updated" screen's notes (UpdatePage). -->
+    <EmbeddedResource Include="..\CHANGELOG.md" LogicalName="Scarlett.Changelog.md" Link="CHANGELOG.md" />
+  </ItemGroup>
+
+  <!-- Cartridge and case drawings for emulated games (drawn by scripts\cartridges.py). -->
+  <ItemGroup>
+    <Content Include="Assets\Cartridges\*.png" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- The soft-edged shape of the glow behind game cards (Controls\CardGlow.cs): a blurred white square. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\CardGlow.png" LogicalName="Scarlett.CardGlow.png" />
   </ItemGroup>
 
   <!-- PresentMon (MIT, Intel) for the FPS counter. -->
@@ -84,4 +92,7 @@
     <PackageReference Include="System.Drawing.Common" Version="9.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Compile Include="../Installer/InstallerTrust.cs" Link="Services/InstallerTrust.cs" />
+  </ItemGroup>
 </Project>
