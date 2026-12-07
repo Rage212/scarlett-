@@ -8,6 +8,8 @@ using Scarlett.Services;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
+using Windows.Foundation;
+using Windows.UI;
 
 namespace Scarlett.Controls
 {
@@ -37,14 +39,40 @@ namespace Scarlett.Controls
         public (string Glyph, string Label)[]? SettingsHints { get; set; }
         public event Action? Closed;
 
+        private readonly bool _retro;
+        private static Color RetroColor(uint rgb) => ColorHelper.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        private static SolidColorBrush RetroBrush(uint rgb) => new(RetroColor(rgb));
+        private static LinearGradientBrush RetroSurface(bool light) => new()
+        {
+            StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+            GradientStops = {
+                new GradientStop { Offset = 0, Color = RetroColor(light ? 0xA5CB70u : 0x426C2Fu) },
+                new GradientStop { Offset = .42, Color = RetroColor(light ? 0x91C15Cu : 0x315A25u) },
+                new GradientStop { Offset = 1, Color = RetroColor(light ? 0x68983Fu : 0x203C1Bu) }
+            }
+        };
+
         private float HiddenOffset => Side switch { PanelSide.Left => -440, PanelSide.Right => 440, _ => 0 };
 
         public PadPanel(PanelSide side, string eyebrow, string title, double width = 400, bool settingsRows = false)
         {
+            _retro = SettingsStore.Data.BladesLayout;
             List = new PadList(settingsRows);
+            if (_retro) List.SetRetroStyle();
             Side = side;
             Background = Appearance.Brush(ThemeRole.Panel, 0xF5171A19);
             Padding = side == PanelSide.Full ? new Thickness(120, 56, 120, 32) : new Thickness(24, 40, 24, 28);
+            if (_retro)
+            {
+                Background = RetroSurface(true);
+                Padding = side == PanelSide.Full ? new Thickness(64, 28, 64, 20) : new Thickness(14, 22, 14, 18);
+                _head.Margin = new Thickness(6, 0, 6, 12);
+                _hints.Margin = new Thickness(6, 10, 6, 0);
+                _hints.Spacing = 12;
+                _title.Foreground = RetroBrush(0x203B15);
+                _eyebrow.Foreground = RetroBrush(0x203B15);
+                _title.FontWeight = FontWeights.SemiBold;
+            }
             if (side != PanelSide.Full)
             {
                 Width = width;
@@ -83,6 +111,15 @@ namespace Scarlett.Controls
         public void SetBody(FrameworkElement body)
         {
             Body = body;
+            if (_retro)
+            {
+                // Custom bodies contain their own light text and controls.
+                Background = RetroSurface(false);
+                _title.Foreground = _eyebrow.Foreground = RetroBrush(0xFFFFFF);
+                foreach (var child in _hints.Children)
+                    if (child is StackPanel sp && sp.Children.Count > 1 && sp.Children[1] is TextBlock label)
+                        label.Foreground = RetroBrush(0xFFFFFF);
+            }
             Children.Remove(List);
             SetRow(body, 2);
             Children.Add(body);
@@ -95,6 +132,11 @@ namespace Scarlett.Controls
             columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
             columns.ColumnDefinitions.Add(new ColumnDefinition());
             SetBody(columns);
+            if (_retro)
+            {
+                Background = RetroSurface(true);
+                _title.Foreground = _eyebrow.Foreground = RetroBrush(0x203B15);
+            }
             columns.Children.Add(List);
             SetRow(List, 0);
             SetColumn(preview, 1);
@@ -124,7 +166,9 @@ namespace Scarlett.Controls
             {
                 var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
                 sp.Children.Add(Glyph(g));
-                sp.Children.Add(new TextBlock { Text = l, FontSize = 13, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center });
+                var label = new TextBlock { Text = l, FontSize = 13, Opacity = 0.8, VerticalAlignment = VerticalAlignment.Center };
+                if (_retro && Body == null) label.Foreground = RetroBrush(0x203B15);
+                sp.Children.Add(label);
                 _hints.Children.Add(sp);
             }
         }
@@ -148,6 +192,21 @@ namespace Scarlett.Controls
                 : g == "⊞" ? new FontIcon { Glyph = "\uE9E9", FontSize = 11 } // Command Center (Segoe Fluent: Equalizer)
                 : g == "⧉" ? new FontIcon { Glyph = "", FontSize = 10 }
                 : new TextBlock { Text = g, FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, TextLineBounds = TextLineBounds.Tight };
+            if (SettingsStore.Data.BladesLayout && g is "A" or "B" or "X" or "Y")
+            {
+                uint tint = g switch { "A" => 0x79BD36u, "B" => 0xE2574Du, "X" => 0x55A9E6u, _ => 0xF2D24Fu };
+                border.Background = new LinearGradientBrush
+                {
+                    StartPoint = new Point(0, 0), EndPoint = new Point(0, 1),
+                    GradientStops = {
+                        new GradientStop { Offset = 0, Color = RetroColor(0xF2F5E8) },
+                        new GradientStop { Offset = .35, Color = RetroColor(tint) },
+                        new GradientStop { Offset = 1, Color = RetroColor(tint) }
+                    }
+                };
+                border.BorderBrush = RetroBrush(0x3E4B38);
+                if (border.Child is TextBlock letter) letter.Foreground = RetroBrush(0x182215);
+            }
             return border;
         }
 
