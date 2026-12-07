@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 
 namespace Scarlett.Services.Downloads
 {
+    public enum DownloadState { Queued, WaitingForGame, Starting, Downloading, Installing, Paused, Done, Failed, Canceled }
+
     /// <summary>One game being downloaded and installed by Scarlett.</summary>
     public sealed class DownloadJob
     {
@@ -20,7 +22,24 @@ namespace Scarlett.Services.Downloads
         public long BytesDone { get; internal set; }
         public long BytesTotal { get; internal set; }
         public double BytesPerSecond { get; internal set; }
+        /// <summary>
+        /// For download mode's power log: what the counter the speed is measured by counts ("steam download bytes",
+        /// "steam disk writes"…). It is <see cref="DownloadedBytes"/> when set, else <see cref="BytesDone"/>. Null: no
+        /// counter yet, the job's own rate is used.
+        /// </summary>
+        internal string? BytesKind { get; set; }
+        /// <summary>Network bytes, where the store reports them apart from <see cref="BytesDone"/> (Legendary's "Downloaded").</summary>
+        internal long? DownloadedBytes { get; set; }
+        /// <summary>Bytes decompressed and written to disk, where the store reports them apart (Legendary's "Written", Steam's staged bytes).</summary>
+        internal long? WrittenBytes { get; set; }
+        /// <summary>Legendary's own speeds in bytes/s: raw download, decompressed, disk write.</summary>
+        internal (double Raw, double Decompressed, double DiskWrite)? StoreRates { get; set; }
         public string? Message { get; internal set; }
+        /// <summary>Why it failed (only meaningful when Failed): lets the UI say "not enough disk space" without reading Message.</summary>
+        public DownloadFailure Failure { get; internal set; }
+        /// <summary>While waiting for a game: its name (null when unknown), and whether Quick Resume has it suspended.</summary>
+        internal string? WaitingFor { get; set; }
+        internal bool WaitingForSuspended { get; set; }
         internal bool Started { get; set; }
 
         /// <summary>Time left at the current speed, or null when unknown.</summary>
@@ -40,15 +59,15 @@ namespace Scarlett.Services.Downloads
         /// <summary>"Downloading · 45% · 12.3 MB/s", "Waiting for your game to close"…</summary>
         public string Status => State switch
         {
-            DownloadState.Queued => "Queued",
-            DownloadState.WaitingForGame => "Starts when your game closes",
-            DownloadState.Starting => Message ?? "Starting…",
-            DownloadState.Downloading => $"{Progress:P0}" + (BytesPerSecond > 0 ? $" · {Size(BytesPerSecond)}/s" : "") + (BytesTotal > 0 ? $" · {Size(BytesDone)} of {Size(BytesTotal)}" : ""),
-            DownloadState.Installing => "Installing…",
-            DownloadState.Paused => $"Paused · {Progress:P0}",
-            DownloadState.Done => "Installed",
-            DownloadState.Failed => "Failed" + (Message != null ? ": " + Message : ""),
-            DownloadState.Canceled => "Canceled",
+            DownloadState.Queued => L10n.Get("Queued"),
+            DownloadState.WaitingForGame => SteamWait.Status(WaitingFor, WaitingForSuspended),
+            DownloadState.Starting => Message ?? L10n.Get("StartingEllipsis"),
+            DownloadState.Downloading => $"{Progress:P0}" + (BytesPerSecond > 0 ? L10n.Format("PerSecond", Size(BytesPerSecond)) : "") + (BytesTotal > 0 ? L10n.Format("OfTotals", Size(BytesDone), Size(BytesTotal)) : ""),
+            DownloadState.Installing => L10n.Get("InstallingEllipsis"),
+            DownloadState.Paused => L10n.Format("PausedProgress", $"{Progress:P0}"),
+            DownloadState.Done => L10n.Get("Installed"),
+            DownloadState.Failed => L10n.Get("Failed") + (Message != null ? ": " + Message : ""),
+            DownloadState.Canceled => L10n.Get("Canceled"),
             _ => State.ToString(),
         };
 
@@ -56,18 +75,12 @@ namespace Scarlett.Services.Downloads
         {
             DownloadState.Downloading or DownloadState.Paused => $"{Progress:P0}",
             DownloadState.WaitingForGame => "Waiting",
-            DownloadState.Done => "Installed",
+            DownloadState.Done => L10n.Get("Installed"),
             DownloadState.Failed => "Failed",
             _ => State == DownloadState.Installing ? "Installing" : "Queued",
         };
 
-        public static string Size(double bytes)
-        {
-            string[] u = { "B", "KB", "MB", "GB", "TB" };
-            int i = 0;
-            while (bytes >= 1024 && i < u.Length - 1) { bytes /= 1024; i++; }
-            return $"{bytes:0.#} {u[i]}";
-        }
+        public static string Size(double bytes) => DownloadFailures.Size(bytes);
     }
 
     /// <summary>A store-specific way to install a game.</summary>
@@ -124,9 +137,22 @@ namespace Scarlett.Services.Downloads
             return job;
         }
 
+        private static bool _held;
+
+        /// <summary>
+        /// Keep queued downloads from starting (Enhanced sleep pauses the queue before the device sleeps, so pausing the
+        /// current download doesn't start the next). Releasing it starts the queue moving again.
+        /// </summary>
+        internal static void HoldQueue(bool held)
+        {
+            _held = held;
+            if (!held) Raise();
+        }
+
         /// <summary>Start the next queued job if nothing is downloading.</summary>
         private static void Pump()
         {
+            if (_held) return;
             bool busy = _jobs.Any(j => j.Started && j.State is DownloadState.Starting or DownloadState.Downloading or DownloadState.Installing);
             if (busy) return;
             var next = _jobs.FirstOrDefault(j => !j.Started && j.State == DownloadState.Queued);
@@ -189,22 +215,27 @@ namespace Scarlett.Services.Downloads
             catch (Exception ex)
             {
                 job.State = DownloadState.Failed;
-                job.Message = ex.Message;
-                DebugLogger.Log($"[Downloads] {job.Title} failed: {ex}");
+                job.Failure = DownloadFailures.Classify(ex);
+                job.Message = DownloadFailures.MessageFor(ex);
+                DebugLogger.Log($"[Downloads] {job.Title} failed ({job.Failure}): {ex}");
             }
             DebugLogger.Log($"[Downloads] {job.Title}: {job.State}");
             if (job.State is DownloadState.Done or DownloadState.Canceled) _jobs.Remove(job); // finished downloads leave the queue
             Pump();
             Raise();
             if (job.State is DownloadState.Done or DownloadState.Failed)
-                _ui?.TryEnqueue(() => Finished?.Invoke(job));
+                _ui?.TryEnqueue(() =>
+                {
+                    try { Finished?.Invoke(job); }
+                    catch (Exception ex) { DebugLogger.Log($"[CRASH] download finished: {ex}"); }
+                });
             if (job.State == DownloadState.Done)
             {
-                Notify($"{job.Title} is ready to play", "Installed and added to your library.");
+                Notify(L10n.Format("0IsReadyToPlay", job.Title), L10n.Get("InstalledAndAddedToYourLibrary"));
                 _ = LibraryService.ForceRefreshAsync();
             }
             else if (job.State == DownloadState.Failed)
-                Notify($"{job.Title} couldn't be installed", job.Message ?? "Something went wrong.");
+                Notify(L10n.Format("0CouldnTBeInstalled", job.Title), job.Message ?? L10n.Get("SomethingWentWrong"));
         }
 
         public static void Pause(DownloadJob job)
@@ -241,8 +272,13 @@ namespace Scarlett.Services.Downloads
 
         private static void Raise() => _ui?.TryEnqueue(() =>
         {
-            Pump(); // a job that started waiting for a game frees the queue
-            Changed?.Invoke();
+            // An error in a dispatcher callback ends the app with nothing in the log: log it and stay up.
+            try
+            {
+                Pump(); // a job that started waiting for a game frees the queue
+                Changed?.Invoke();
+            }
+            catch (Exception ex) { DebugLogger.Log($"[CRASH] download update: {ex}"); }
         });
 
         /// <summary>A small Windows notification, so you see it even while playing.</summary>

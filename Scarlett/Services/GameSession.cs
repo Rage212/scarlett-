@@ -19,8 +19,7 @@ namespace Scarlett.Services
         /// The game's biggest top-level window. Normally only visible ones count; includeHidden also finds a
         /// window Windows has hidden behind a "Not responding" placeholder (a game frozen for a while).
         /// </summary>
-        public static IntPtr MainWindow(Game g, bool includeHidden = false) =>
-            MainWindow(new HashSet<int>(PowerService.GameProcessIds(g)), includeHidden);
+        public static IntPtr MainWindow(Game g, bool includeHidden = false) => MainWindow(new HashSet<int>(PowerService.GameProcessIds(g)), includeHidden);
 
         internal static IntPtr MainWindow(IReadOnlySet<int> pids, bool includeHidden = false)
         {
@@ -121,6 +120,21 @@ namespace Scarlett.Services
             SendInput(1, new[] { input }, Marshal.SizeOf<INPUT>());
         }
 
+        /// <summary>
+        /// Move the mouse by a relative amount (gyro aiming), injected the same way as the mapped keys. Games that read
+        /// raw mouse input get these counts as they are; the desktop cursor follows Windows' pointer speed. False when
+        /// Windows refused it (a game running as administrator doesn't take input from Scarlett). Called a few hundred
+        /// times a second while aiming, so it allocates nothing: the one INPUT is passed by reference (it is blittable,
+        /// so it is pinned in place, not copied) and its size is worked out once.
+        /// </summary>
+        internal static bool MoveMouse(int dx, int dy)
+        {
+            var input = new INPUT { type = 0 /*INPUT_MOUSE*/, mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = 0x0001 /*MOUSEEVENTF_MOVE*/ } };
+            return SendOneInput(1, ref input, InputSize) == 1;
+        }
+
+        private static readonly int InputSize = Marshal.SizeOf<INPUT>();
+
         /// <summary>Ask every window of the game to close, the same as clicking its X (games save and exit).</summary>
         public static void RequestClose(Game g)
         {
@@ -150,8 +164,10 @@ namespace Scarlett.Services
         [StructLayout(LayoutKind.Sequential)] private struct RECT { public int Left, Top, Right, Bottom; }
         [StructLayout(LayoutKind.Sequential)]
         private struct KEYBDINPUT { public ushort wVk, wScan; public uint dwFlags, time; public IntPtr dwExtraInfo; }
+        [StructLayout(LayoutKind.Sequential)]
+        private struct MOUSEINPUT { public int dx, dy; public uint mouseData, dwFlags, time; public IntPtr dwExtraInfo; }
         [StructLayout(LayoutKind.Explicit, Size = 40)]
-        private struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KEYBDINPUT ki; }
+        private struct INPUT { [FieldOffset(0)] public uint type; [FieldOffset(8)] public KEYBDINPUT ki; [FieldOffset(8)] public MOUSEINPUT mi; }
 
         [DllImport("user32.dll")] private static extern bool EnumWindows(EnumProc cb, IntPtr l);
         [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr h);
@@ -161,6 +177,7 @@ namespace Scarlett.Services
         [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] private static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
         [DllImport("user32.dll")] private static extern uint SendInput(uint n, INPUT[] inputs, int size);
+        [DllImport("user32.dll", EntryPoint = "SendInput")] private static extern uint SendOneInput(uint n, ref INPUT input, int size);
         [DllImport("user32.dll")] private static extern uint MapVirtualKey(uint code, uint type);
         [DllImport("kernel32.dll")] private static extern SafeFileHandle OpenProcess(uint access, bool inherit, uint pid);
         [DllImport("ntdll.dll")] private static extern int NtCreateProcessStateChange(out SafeFileHandle state, uint access, IntPtr attrs, SafeFileHandle process, ulong reserved);
