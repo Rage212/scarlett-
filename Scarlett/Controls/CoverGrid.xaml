@@ -33,11 +33,22 @@
                 </Grid>
             </Grid>
         </DataTemplate>
+        <DataTemplate x:Key="RetroListTemplate" x:DataType="local:CoverItem">
+            <Border Tapped="{x:Bind OnTapped}" Margin="2,1" Padding="10,0" CornerRadius="3" BorderThickness="1" BorderBrush="#66415D32">
+                <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#70FFFFFF" Offset="0"/><GradientStop Color="#15FFFFFF" Offset="0.5"/><GradientStop Color="#24000000" Offset="1"/></LinearGradientBrush></Border.Background>
+                <Grid ColumnSpacing="8"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="{x:Bind Title}" FontSize="17" FontWeight="Medium" Foreground="#FF142A12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{x:Bind Badge, Mode=OneWay}" FontSize="12" Foreground="#FF283F24" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
-    <Grid>
+    <Grid x:Name="CoverRoot">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="RetroDetailColumn" Width="0"/></Grid.ColumnDefinitions>
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <Grid>
+            <Grid x:Name="ScrollContent">
+                <Canvas x:Name="Glows" IsHitTestVisible="False"/>
                 <ItemsRepeater x:Name="Repeater" ItemTemplate="{StaticResource CoverTemplate}">
                     <ItemsRepeater.Layout>
                         <UniformGridLayout x:Name="Layout" MinItemWidth="150" MinItemHeight="232" MinRowSpacing="4" MinColumnSpacing="4"
@@ -49,6 +60,14 @@
                 </Canvas>
             </Grid>
         </ScrollViewer>
+        <Border x:Name="RetroDetail" Grid.Column="1" Visibility="Collapsed" Margin="14,0,0,0" BorderBrush="#8052733B" BorderThickness="1" CornerRadius="5" Padding="14">
+            <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#60FFFFFF" Offset="0"/><GradientStop Color="#10000000" Offset="1"/></LinearGradientBrush></Border.Background>
+            <Grid RowSpacing="10"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                <Image x:Name="RetroArt" Stretch="Uniform" MaxHeight="310"/>
+                <TextBlock x:Name="RetroTitle" Grid.Row="1" FontSize="22" FontWeight="SemiBold" Foreground="#FF142A12" TextWrapping="Wrap"/>
+                <TextBlock x:Name="RetroStatus" Grid.Row="2" Foreground="#FF283F24" FontSize="14" TextWrapping="Wrap"/>
+            </Grid>
+        </Border>
         <TextBlock x:Name="EmptyText" Visibility="Collapsed" FontSize="16" Foreground="{StaticResource AppearanceTextFFC9CFCB}" Margin="6,40,6,0" TextWrapping="WrapWholeWords"/>
     </Grid>
 </UserControl>

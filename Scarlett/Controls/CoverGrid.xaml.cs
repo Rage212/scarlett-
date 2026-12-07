@@ -198,6 +198,69 @@ namespace Scarlett.Controls
         }
 
         private bool _ringVisible = true;
+        private bool _retroList;
+        private CoverItem? _retroSelected;
+        private (int Columns, double Width, double Height, double Aspect)? _classicGeometry;
+
+        internal void SetRetroList(bool enabled)
+        {
+            if (_retroList == enabled) return;
+            _retroList = enabled;
+            if (enabled)
+            {
+                _classicGeometry = (Columns, Layout.MinItemWidth, Layout.MinItemHeight, _artAspectRatio);
+                Repeater.ItemTemplate = (DataTemplate)Resources["RetroListTemplate"];
+                SetColumns(1, 180, 42);
+                RetroDetailColumn.Width = new GridLength(.92, GridUnitType.Star);
+                RetroDetail.Visibility = Visibility.Visible;
+                Glows.Visibility = Visibility.Collapsed;
+                Ring.BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 245, 255, 205));
+                Ring.BorderThickness = new Thickness(2);
+                Ring.CornerRadius = new CornerRadius(4);
+            }
+            else
+            {
+                Repeater.ItemTemplate = (DataTemplate)Resources["CoverTemplate"];
+                RetroDetailColumn.Width = new GridLength(0);
+                RetroDetail.Visibility = Visibility.Collapsed;
+                Glows.Visibility = Visibility.Visible;
+                Ring.BorderBrush = (Brush)Application.Current.Resources["AppearanceFocusFFFFFFFF"];
+                Ring.BorderThickness = new Thickness(3);
+                Ring.CornerRadius = new CornerRadius(11);
+                if (_classicGeometry is { } g)
+                {
+                    if (g.Aspect > 0) SetAspectColumns(g.Columns, g.Aspect);
+                    else SetColumns(g.Columns, g.Width, g.Height);
+                }
+            }
+            UpdateRetroDetail();
+            _snap = true;
+            QueueBringIntoView();
+            Kick();
+        }
+
+        private void UpdateRetroDetail()
+        {
+            if (_retroSelected != null) _retroSelected.PropertyChanged -= RetroItemChanged;
+            _retroSelected = _retroList ? Current : null;
+            if (_retroSelected != null)
+            {
+                _retroSelected.PropertyChanged += RetroItemChanged;
+                if (_active) _retroSelected.ShowArtwork();
+            }
+            PaintRetroDetail();
+        }
+
+        private void RetroItemChanged(object? sender, PropertyChangedEventArgs e) => PaintRetroDetail();
+
+        private void PaintRetroDetail()
+        {
+            RetroArt.Source = _retroSelected?.Art;
+            RetroTitle.Text = _retroSelected?.Title ?? "";
+            RetroStatus.Text = _retroSelected is { } item
+                ? string.Join("  ·  ", new[] { item.Badge, item.StoresText }.Where(s => !string.IsNullOrWhiteSpace(s))) : "";
+        }
+
 
         /// <param name="keepArtwork">
         /// Inactive but likely back soon (another tab while Scarlett is in front): keep the decoded covers, so coming back
@@ -224,6 +287,7 @@ namespace Scarlett.Controls
         {
             if (!_active) return;
             foreach (var item in _realized.Values) item.ShowArtwork();
+            if (_retroList) UpdateRetroDetail();
             if (_bringPending) QueueBringIntoView();
             Kick();
             UpdateGlowFocus();
@@ -305,6 +369,7 @@ namespace Scarlett.Controls
                 if (focusTag != null && Equals(_items[i].Tag, focusTag)) focus = i;
             }
             Index = focus;
+            UpdateRetroDetail();
             EmptyText.Text = emptyText;
             EmptyText.Visibility = _items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             HideRing();
@@ -340,6 +405,7 @@ namespace Scarlett.Controls
         {
             if (i < 0 || i >= _items.Count || i == Index) return false;
             Index = i;
+            UpdateRetroDetail();
             UiSound.Play(ElementSoundKind.Focus);
             UpdateGlowFocus();
             BringIntoView(true);
@@ -493,7 +559,7 @@ namespace Scarlett.Controls
             Point p;
             try { p = el.TransformToVisual(Overlay).TransformPoint(new Point(0, 0)); }
             catch { return false; } // not in the visual tree yet
-            if (_items[Index].Cartridge is { } cartridge)
+            if (!_retroList && _items[Index].Cartridge is { } cartridge)
             {
                 // A cartridge or case: the ring follows its outline. It sits where the image is, inside the tile's margin.
                 double boxW = el.ActualWidth - CardInsets, boxH = el.ActualHeight - CardInsets;

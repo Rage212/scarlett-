@@ -314,8 +314,9 @@ namespace Scarlett.Pages
                 .ThenBy(p => p.Name, byName).ToList();
             _frList = playing.Concat(online).Concat(offline).ToList();
 
-            var root = new Grid { ColumnSpacing = 28 };
-            root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(430) });
+            bool retro = SettingsStore.Data.BladesLayout;
+            var root = new Grid { ColumnSpacing = retro ? 12 : 28 };
+            root.ColumnDefinitions.Add(new ColumnDefinition { Width = retro ? new GridLength(1.05, GridUnitType.Star) : new GridLength(430) });
             root.ColumnDefinitions.Add(new ColumnDefinition());
 
             var left = new Grid { RowSpacing = 12 };
@@ -343,7 +344,7 @@ namespace Scarlett.Pages
             left.Children.Add(_frScroll);
             root.Children.Add(left);
 
-            _frSpotlight = new Grid { CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Color.FromArgb(255, 0x16, 0x1C, 0x19)) };
+            _frSpotlight = new Grid { CornerRadius = new CornerRadius(retro ? 5 : 16), Background = retro ? RetroGloss(BladeBrush(0xFF407D9D).Color) : new SolidColorBrush(Color.FromArgb(255, 0x16, 0x1C, 0x19)) };
             Grid.SetColumn(_frSpotlight, 1);
             root.Children.Add(_frSpotlight);
 
@@ -599,7 +600,7 @@ namespace Scarlett.Pages
             {
                 bool selected = i == _frIndex;
                 _frRows[i].BorderBrush = selected && content ? RingBrush : NoRing;
-                _frRows[i].Background = selected ? new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)) : null;
+                _frRows[i].Background = SettingsStore.Data.BladesLayout ? RetroGradient(new Windows.Foundation.Point(0, 0), new Windows.Foundation.Point(0, 1), (0, Color.FromArgb(selected ? (byte)155 : (byte)65, 255, 255, 255)), (1, Color.FromArgb(25, 0, 0, 0))) : selected ? new SolidColorBrush(Color.FromArgb(0x1F, 255, 255, 255)) : null;
             }
             if (_frIndex < _frRows.Count && _frScroll is { } scroll)
             {

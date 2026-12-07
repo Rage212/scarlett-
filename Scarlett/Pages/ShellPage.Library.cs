@@ -96,6 +96,8 @@ namespace Scarlett.Pages
 
         private void ApplyLibraryCardSize()
         {
+            LibGrid.SetRetroList(SettingsStore.Data.BladesLayout);
+            if (SettingsStore.Data.BladesLayout) return;
             switch (SettingsStore.Data.LibraryCardSize)
             {
                 case -1: LibGrid.SetAspectColumns(8, 150d / 232); break;
