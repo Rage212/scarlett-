@@ -197,6 +197,9 @@ namespace Scarlett
             Environment.Exit(0);
         }
 
+        public static void RefitMainWindow() => OnUi(w => w.RefitToDisplay());
+        public static void CheckMainWindowFullScreen(string why) => OnUi(w => w.CheckFullScreenSoon(why));
+
         private static void OnUi(Action<MainWindow> action) =>
             _ui?.TryEnqueue(() => { if (_window != null) action(_window); });
 

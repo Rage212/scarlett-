@@ -174,6 +174,21 @@ namespace Scarlett
             ShellPageControl.HandPowerBackForLivingRoom();
         }
 
+        public void RefitToDisplay()
+        {
+            if (_shuttingDown) return;
+            if (AppWindow.Presenter?.Kind == AppWindowPresenterKind.FullScreen) AppWindow.SetPresenter(AppWindowPresenterKind.Overlapped);
+            PrepareFullScreen();
+        }
+        public void CheckFullScreenSoon(string why)
+        {
+            if (!_shuttingDown && GameSession.IsForeground(_hwnd) && AppWindow.Presenter?.Kind != AppWindowPresenterKind.FullScreen)
+            {
+                DebugLogger.Log($"[Display] restoring full screen: {why}");
+                PrepareFullScreen();
+            }
+        }
+
         private void PrepareFullScreen()
         {
             ApplyLivingRoomDisplay();

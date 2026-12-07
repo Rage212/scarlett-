@@ -23,7 +23,22 @@ namespace Scarlett.Services
         private static WndProc? _proc; // kept alive for the window class
         private static bool _shown;
 
-        private const int WM_TIMER = 0x0113, WM_APP_REDRAW = 0x8001;
+        private const int WM_TIMER = 0x0113, WM_APP_REDRAW = 0x8001, WM_APP_DISPLAY = 0x8002;
+        private static IntPtr _displayNotice;
+        private static bool? _displayOn;
+        private static bool _displayAsked;
+
+        public static void AskDisplayState()
+        {
+            if (_hwnd != IntPtr.Zero) PostMessage(_hwnd, WM_APP_DISPLAY, IntPtr.Zero, IntPtr.Zero);
+        }
+        private static void RegisterForDisplayNotices()
+        {
+            if (_displayNotice != IntPtr.Zero) UnregisterPowerSettingNotification(_displayNotice);
+            var guid = ConsoleDisplayState;
+            _displayNotice = RegisterPowerSettingNotification(_hwnd, ref guid, 0);
+        }
+        [DllImport("user32.dll")] private static extern bool UnregisterPowerSettingNotification(IntPtr handle);
 
         /// <summary>The styles, in the order the Command Center tile steps through them.</summary>
         public static readonly (string Id, string Label)[] Styles = { ("off", "Off"), ("minimal", "Minimal"), ("row", "Row"), ("compact", "Compact"), ("full", "Full") };
@@ -97,6 +112,7 @@ namespace Scarlett.Services
                 bool timerRunning = true;
                 _proc = (h, msg, w, l) =>
                 {
+                    if (msg == WM_APP_DISPLAY) { _displayAsked = true; RegisterForDisplayNotices(); return IntPtr.Zero; }
                     if (msg == WM_TIMER || msg == WM_APP_REDRAW)
                     {
                         bool quiet = EnhancedSleepService.Quiet;
@@ -131,6 +147,9 @@ namespace Scarlett.Services
                         var setting = Marshal.PtrToStructure<POWERBROADCAST_SETTING>(l);
                         if (setting.PowerSetting == ConsoleDisplayState && setting.DataLength >= sizeof(uint) && setting.Data <= 1)
                         {
+                            bool asked = _displayAsked; _displayAsked = false;
+                            if (asked && _displayOn == (setting.Data == 1)) return (IntPtr)1;
+                            _displayOn = setting.Data == 1;
                             DebugLogger.Log($"[Power] screen {(setting.Data == 1 ? "on" : "off")}");
                             Downloads.DownloadSleepMode.DisplayChanged(setting.Data == 1);
                             QuickResume.OnDisplay(setting.Data == 1);
@@ -153,8 +172,8 @@ namespace Scarlett.Services
                 _hwnd = CreateWindowEx(EX, "ScarlettOverlay", "Scarlett overlay", WS_POPUP, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, wc.hInstance, IntPtr.Zero);
                 if (_hwnd == IntPtr.Zero) { DebugLogger.Log("[Overlay] window creation failed: " + Marshal.GetLastWin32Error()); return; }
                 SetTimer(_hwnd, (IntPtr)1, 1000, IntPtr.Zero);
-                var guid = ConsoleDisplayState;
-                if (RegisterPowerSettingNotification(_hwnd, ref guid, 0 /*DEVICE_NOTIFY_WINDOW_HANDLE*/) == IntPtr.Zero)
+                RegisterForDisplayNotices();
+                if (_displayNotice == IntPtr.Zero)
                     DebugLogger.Log($"[Power] display notification registration failed (Win32 {Marshal.GetLastWin32Error()})");
                 if (!WTSRegisterSessionNotification(_hwnd, 0 /*NOTIFY_FOR_THIS_SESSION*/))
                     DebugLogger.Log($"[Power] session notification registration failed (Win32 {Marshal.GetLastWin32Error()})");
