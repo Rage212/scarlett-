@@ -266,6 +266,8 @@ namespace Scarlett.Services
             return null; // nothing to make room for yet: that happens when the next game launches
         }
 
+        public static string? FreezeForSleep(Game game, bool inFront) => SuspendForSleep(game, paused: false);
+
         internal static string? SuspendForSleep(Game game, bool paused)
         {
             if (_resumingKey == game.Key || IsSuspended(game.Key)) return "The game already has a Quick Resume session";

@@ -10,9 +10,6 @@ namespace Scarlett.Services
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern bool SendNotifyMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
-
         private static readonly IntPtr HWND_BROADCAST = new(0xFFFF);
         private const uint WM_SYSCOMMAND = 0x0112;
         private static readonly IntPtr SC_MONITORPOWER = new(0xF170);
@@ -23,14 +20,45 @@ namespace Scarlett.Services
         /// </summary>
         public static void Sleep() => EnhancedSleepService.RequestSleep();
 
-        internal static bool RequestDisplayOff() =>
-            SendNotifyMessage(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, new IntPtr(2));
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern bool SendNotifyMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        internal static bool RequestDisplayOff() => SendNotifyMessage(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, new IntPtr(2));
 
         internal static void LegacySleep()
         {
             DebugLogger.Log("[Power] sleep");
             SendMessage(HWND_BROADCAST, WM_SYSCOMMAND, SC_MONITORPOWER, new IntPtr(2));
         }
+
+        /// <summary>
+        /// The same request, posted to one of Scarlett's own windows instead of broadcast to every window. A game frozen
+        /// by Quick Resume can't answer a broadcast: it would hold the broadcast up, and act on it (sleeping the device
+        /// again) the moment it is resumed.
+        /// </summary>
+        public static bool SleepFrom(IntPtr ownWindow)
+        {
+            if (ownWindow == IntPtr.Zero) return false;
+            DebugLogger.Log("[Power] sleep (own window)");
+            return PostMessage(ownWindow, WM_SYSCOMMAND, SC_MONITORPOWER, new IntPtr(2));
+        }
+
+        [DllImport("user32.dll")]
+        private static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+        /// <summary>Whether this PC can hibernate at all (the hibernation file exists and the firmware supports it).</summary>
+        public static bool CanHibernate
+        {
+            get
+            {
+                try { return IsPwrHibernateAllowed(); }
+                catch { return false; }
+            }
+        }
+
+        [DllImport("powrprof.dll")]
+        [return: MarshalAs(UnmanagedType.U1)]
+        private static extern bool IsPwrHibernateAllowed();
 
         public static void Restart() => Shutdown("/r /t 0");
 

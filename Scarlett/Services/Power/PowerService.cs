@@ -37,14 +37,147 @@ namespace Scarlett.Services.Power
         private static readonly (string Name, int Watts)[] AllyPresets = { ("Silent", 13), ("Performance", 17), ("Turbo", 25) };
         /// <summary>The maker's own modes and the limit each stands for (the Ally's where there is no power control).</summary>
         public static (string Name, int Watts)[] Presets => Backend?.Presets ?? AllyPresets;
-        /// <summary>The maker's control software on this device, as shown to the user.</summary>
-        public static string OemSoftware => Backend?.OemSoftware ?? "Armoury Crate";
-        /// <summary>Scarlett's power texts name Armoury Crate; on another maker's device they name its software instead.</summary>
-        public static string Oem(string text) => Backend is { OemSoftware: var name } && name != "Armoury Crate" ? text.Replace("Armoury Crate", name) : text;
+        /// <summary>
+        /// The software that has the device when Scarlett doesn't, or that gets it back: the maker's own (Armoury Crate,
+        /// Legion Space) or a third-party app found in its place (G-Helper…). From the last look (<see cref="ControlApps"/>).
+        /// </summary>
+        internal static ControlAppState ControlOwner => ControlSoftware.Owner(ControlApps.Current, SettingsStore.Data.DeviceControlApp, Kept);
+
+        /// <summary>The ids of the control apps the user keeps running beside whatever is in control. Never null.</summary>
+        private static IReadOnlyCollection<string> Kept => SettingsStore.Data.DeviceControlKeep ?? (IReadOnlyCollection<string>)Array.Empty<string>();
+
+        /// <summary>Whether the user can keep this app running beside whatever is in control: any app but the maker's own.</summary>
+        internal static bool CanKeep(ControlAppState app) => ControlSoftware.CanKeep(app);
+
+        internal static bool IsKept(string id) => Kept.Contains(id) && !IsMakersId(id);
+
+        private static bool IsMakersId(string id) =>
+            id is ControlSoftware.ArmouryCrate or ControlSoftware.LegionSpace || ControlApps.Current.Any(app => app.Id == id && app.Maker);
+
+        /// <summary>
+        /// Keep an app running beside whatever is in control, or stop keeping it: switches then leave it alone, and it
+        /// no longer counts as having taken the device back. The maker's own is ignored. Saves, and announces the status
+        /// when this changed something. On the UI thread.
+        /// </summary>
+        internal static void SetKept(string id, bool keep)
+        {
+            if (IsMakersId(id) || IsKept(id) == keep) return;
+            // Replaced, never changed in place: other threads read it.
+            var kept = (SettingsStore.Data.DeviceControlKeep ?? new List<string>()).Where(k => k != id).ToList();
+            if (keep) kept.Add(id);
+            SettingsStore.Data.DeviceControlKeep = kept;
+            SettingsStore.Save();
+            DebugLogger.Log($"[Power] {(keep ? "keeping" : "no longer keeping")} {id} beside whatever is in control");
+            CheckControlStatus(switched: true);
+        }
+
+        /// <summary>The apps a Settings row can offer to keep: every one that can be kept and is installed, running or kept now.</summary>
+        internal static IReadOnlyList<ControlAppState> KeepChoices =>
+            ControlApps.Current.Where(app => CanKeep(app) && (app.Installed || app.Running || IsKept(app.Id))).ToList();
+
+        /// <summary>
+        /// Who is in control, every other control app that runs, and where they overlap (<see cref="ControlSoftware.Status"/>).
+        /// From the last look: never blocks.
+        /// </summary>
+        internal static ControlStatus ControlStatus =>
+            ControlSoftware.Status(ScarlettControl, ControlApps.Current, SettingsStore.Data.DeviceControlApp, ControlApps.GHelperControllerMode, Kept);
+
+        /// <summary>On the UI dispatcher, when <see cref="ControlStatus"/> says something else than before.</summary>
+        public static event Action? ControlStatusChanged;
+        private static string? _controlStatusSeen;
+        private static bool _watchingControlStatus;
+
+        /// <summary>
+        /// Compare the status with the last one seen; log and announce it when it changed, or anyway after a switch
+        /// (<paramref name="switched"/>). On the UI thread.
+        /// </summary>
+        private static void CheckControlStatus(bool switched = false)
+        {
+            var status = ControlStatus;
+            UpdateButtonRule(status);
+            string seen = status.Describe();
+            if (seen == _controlStatusSeen && !switched) return;
+            if (seen != _controlStatusSeen) DebugLogger.Log($"[Power] device control: {seen}");
+            _controlStatusSeen = seen;
+            ControlStatusChanged?.Invoke();
+        }
+
+        private static volatile bool _thirdPartyButtons;
+
+        /// <summary>
+        /// The app in control handles the Library button and the controller's button mapping itself, so Scarlett leaves
+        /// both alone (<see cref="ControlSoftware.ThirdPartyHasButtons"/>). From the last status seen; read on any thread.
+        /// </summary>
+        internal static bool ThirdPartyHasButtons => _thirdPartyButtons;
+
+        private static void UpdateButtonRule(ControlStatus status)
+        {
+            bool now = ControlSoftware.ThirdPartyHasButtons(status);
+            if (now == _thirdPartyButtons) return;
+            _thirdPartyButtons = now;
+            DebugLogger.Log(now
+                ? $"[Power] {status.Owner.Name} is in control: the Library button and the button mapping are left to it"
+                : "[Power] the Library button and the button mapping are Scarlett's again");
+            // Scarlett's mapping goes back on the controller; while the app had it, nothing was written.
+            if (!now) GameControllerMapping.Rewrite();
+        }
+
+        private static bool _launcherInFront;
+        private static DateTime _lastGamepadReassert;
+
+        /// <summary>
+        /// Scarlett's window came to the front or left it. While Scarlett is in control and an app beside it takes the
+        /// controller too (G-Helper in Auto mode turns it into a mouse outside games), coming to the front puts the
+        /// controls back in gamepad mode and Scarlett's mapping back. At most every 10 s, never during a switch. UI thread.
+        /// </summary>
+        internal static void LauncherInFront(bool inFront)
+        {
+            bool came = inFront && !_launcherInFront;
+            _launcherInFront = inFront;
+            if (!came || AllyModel.Current == null || ControlChange.CurrentCount == 0) return;
+            if (DateTime.UtcNow - _lastGamepadReassert < TimeSpan.FromSeconds(10)) return;
+            var status = ControlStatus;
+            if (!ControlSoftware.ReassertsGamepad(status)) return;
+            _lastGamepadReassert = DateTime.UtcNow;
+            var beside = status.Conflicts.First(c => c.Resource == ControlResource.Controller).Apps.Where(name => name != "Scarlett");
+            _ = ResetAllyControlsAsync($"Scarlett is in front beside {string.Join(", ", beside)}");
+        }
+
+        public static string OemSoftware => ControlOwner.Name;
+        /// <summary>Scarlett's power texts name Armoury Crate; they name the software that has this device instead (or <paramref name="name"/>).</summary>
+        public static string Oem(string text, string? name = null) => (name ?? OemSoftware) is var software && software != "Armoury Crate" ? text.Replace("Armoury Crate", software) : text;
+
+        /// <summary>The apps the device can be handed to besides Scarlett, the maker's first.</summary>
+        internal static IReadOnlyList<ControlAppState> ControlChoices => ControlSoftware.Choices(ControlApps.Current);
+
+        /// <summary>What first-run setup's Device control page offers beside Scarlett (<see cref="ControlSoftware.SetupChoices"/>).</summary>
+        internal static IReadOnlyList<ControlAppState> SetupControlChoices => ControlSoftware.SetupChoices(ControlApps.Current, ControlOwner);
+
+        /// <summary>
+        /// What Scarlett hands the device back to: the app that has it or had it last. One Scarlett can't start itself
+        /// only counts while it runs; otherwise the maker's.
+        /// </summary>
+        internal static string HandBackTarget
+        {
+            get
+            {
+                var apps = ControlApps.Current;
+                var owner = ControlSoftware.Owner(apps, SettingsStore.Data.DeviceControlApp, Kept);
+                if (owner.Scripted || owner.Running) return owner.Id;
+                foreach (var app in apps) if (app.Maker) return app.Id;
+                return owner.Id;
+            }
+        }
+
+        /// <summary>
+        /// The app that must be closed by hand before the device can go to <paramref name="target"/> (null = Scarlett),
+        /// as shown to the user, or null when nothing is in the way.
+        /// </summary>
+        internal static async Task<string?> SwitchBlockedByAsync(string? target) =>
+            ControlSoftware.Blocking(await ControlApps.RefreshAsync(), target, Kept)?.Name;
 
         private static DispatcherQueueTimer? _timer;
         private static int _applied = -1;
-        private static bool _reapplyRequested;
         private static PowerSource _appliedSource;
         private static DateTime _lastApply;
         private static readonly SemaphoreSlim ControlChange = new(1, 1);
@@ -72,12 +205,25 @@ namespace Scarlett.Services.Power
             UnavailableReason = Backend == null ? L10n.Get("PowerUnavailableNotAnAlly") : Backend.Unavailable();
             HardwareSupported = UnavailableReason == null;
             DebugLogger.Log($"[Power] model: {Backend?.DeviceName ?? "no power control for this device"}, power limits supported: {Supported}, max {MaxWatts} W");
+            // Whether the firmware offers fan profiles: checked (and logged) once, here, rather than by the first menu that asks.
+            if (Backend is AllyPower) _ = AllyPower.FanProfilesAvailable;
             MigrateOldSettings();
+            if (!_watchingControlStatus)
+            {
+                _watchingControlStatus = true;
+                ControlApps.Refreshed += () => (_gameDispatcher ?? dispatcher).TryEnqueue(() => CheckControlStatus());
+            }
+            _ = ControlApps.RefreshAsync();
             if (_gameDispatcher != null) return;
             _gameDispatcher = dispatcher;
             _scanTimer = dispatcher.CreateTimer();
             _scanTimer.Interval = TimeSpan.FromSeconds(15);
-            _scanTimer.Tick += (_, _) => ScanRunningGames();
+            _scanTimer.Tick += (_, _) =>
+            {
+                ScanRunningGames();
+                // Control apps get started and closed behind Scarlett's back: look again (off the UI thread).
+                _ = ControlApps.RefreshAsync();
+            };
             _scanTimer.Start();
             ForegroundMonitor.Changed += OnForegroundChanged;
             LibraryService.Changed += () => dispatcher.TryEnqueue(RefreshGameCatalog);
@@ -89,7 +235,7 @@ namespace Scarlett.Services.Power
             _timer.Tick += (_, _) => Tick();
             _timer.Start();
             Windows.System.Power.PowerManager.PowerSupplyStatusChanged += (_, _) =>
-                dispatcher.TryEnqueue(Reapply);
+                dispatcher.TryEnqueue(() => { _applied = -1; Tick(); });
             Tick();
         }
 
@@ -125,46 +271,261 @@ namespace Scarlett.Services.Power
         /// <summary>The backend finished writing a limit later than it was asked to: count the re-check interval from now.</summary>
         internal static void MarkApplied() => _lastApply = DateTime.UtcNow;
 
-        /// <summary>Switch who controls power. Taking over stops Armoury Crate's services (admin prompt); handing back restarts them.</summary>
-        public static async Task<bool> SetScarlettControlAsync(bool scarlett)
+        /// <summary>Switch who controls power. Taking over stops the software that has it (admin prompt); handing back restarts it.</summary>
+        public static Task<bool> SetScarlettControlAsync(bool scarlett) => SwitchControlAsync(scarlett ? null : HandBackTarget);
+
+        /// <summary>
+        /// Hand the device to Scarlett (null) or to one of the control apps (a <see cref="ControlSoftware"/> id). One
+        /// admin prompt: everything else that Scarlett can switch is switched off, the target is switched on.
+        /// <paramref name="progress"/> hears each step of <see cref="PlanSwitchAsync"/> as it starts.
+        /// </summary>
+        /// <param name="again">See <see cref="PrepareSwitchAsync"/>: the app in control, chosen again to turn off the others.</param>
+        public static async Task<bool> SwitchControlAsync(string? target, IProgress<ControlSwitchStep>? progress = null, bool again = false)
         {
             await ControlChange.WaitAsync();
-            try
-            {
-                // A living-room PC leaves power to Windows: taking control is blocked, handing it back is not.
-                if (scarlett && DeviceProfile.IsLivingRoom) return false;
-                if (scarlett == ScarlettControl) return true;
-                // Taking over would switch Armoury Crate off with nothing in its place. Handing back is always allowed.
-                if (scarlett && !Supported)
-                {
-                    DebugLogger.Log($"[Power] not taking control: {UnavailableReason}");
-                    return false;
-                }
-                // Handing back works without a backend too: only Armoury Crate was ever switched off on such a device.
-                if (!await (Backend?.SetOemSoftwareEnabledAsync(!scarlett) ?? ArmouryCrateServices.SetEnabledAsync(!scarlett))) return false;
-                SettingsStore.Data.ScarlettPowerControl = scarlett;
-                SettingsStore.Save();
-                Backend?.ControlChanged();
-                Reapply();
-                ControlChanged?.Invoke(scarlett);
-                return true;
-            }
+            try { return await SwitchAsync(target, force: false, progress, again); }
             finally { ControlChange.Release(); }
         }
 
         /// <summary>
-        /// Scarlett is still in control but something switched Armoury Crate back on: switch it off again (admin prompt),
-        /// the same way taking control does.
+        /// The steps a switch to <paramref name="target"/> (null = Scarlett) will go through, in order, from a fresh look.
+        /// Empty when the switch would change nothing (the device is already there) or can't run. <paramref name="retake"/>:
+        /// the switch <see cref="RetakeControlAsync"/> runs instead.
         /// </summary>
-        public static async Task<bool> RetakeControlAsync()
+        internal static async Task<IReadOnlyList<ControlSwitchStep>> PlanSwitchAsync(string? target, bool retake = false, bool again = false)
+        {
+            if (retake && !CanRetake) return Array.Empty<ControlSwitchStep>();
+            if (retake) target = null;
+            var prepared = await PrepareSwitchAsync(target, force: retake, again);
+            return prepared.Plan is { } plan ? StepsFor(plan, target) : Array.Empty<ControlSwitchStep>();
+        }
+
+        /// <summary>What a switch found before its handoff: the apps on this PC, the one that has the device, and the one getting it (default for Scarlett).</summary>
+        private sealed record SwitchPlan(ControlAppState[] Apps, ControlAppState Owner, ControlAppState Into);
+
+        /// <summary>
+        /// Look again and decide whether a switch to <paramref name="target"/> goes ahead. When it doesn't, Plan is null,
+        /// Result is what the switch returns (true: the device is already there) and Refusal, when set, says why for the log.
+        /// </summary>
+        /// <param name="force">Go ahead even when the setting already names the target (it didn't hold).</param>
+        /// <param name="again">The app already in control was chosen again on purpose: go ahead when other apps Scarlett
+        /// can switch run beside it, to turn those off. Never on by default: keeping what is in control (setup, the
+        /// widget, handing back) must leave everything that runs as it is.</param>
+        private static async Task<(SwitchPlan? Plan, bool Result, string? Refusal)> PrepareSwitchAsync(string? target, bool force, bool again = false)
+        {
+            bool scarlett = target == null;
+            // A living-room PC leaves power to Windows: taking control is blocked, handing it back is not.
+            if (scarlett && DeviceProfile.IsLivingRoom) return (null, false, null);
+            var apps = await ControlApps.RefreshAsync();
+            var owner = ControlSoftware.Owner(apps, SettingsStore.Data.DeviceControlApp, Kept);
+            // Already there: nothing to do, unless it was chosen again to turn off what runs beside it.
+            bool othersToTurnOff = again && !scarlett && apps.Any(app => app.Id != target && app.Running && app.Scripted && !ControlSoftware.IsKept(app, Kept));
+            if (!force && scarlett == ScarlettControl && (scarlett || owner.Id == target) && !othersToTurnOff) return (null, true, null);
+            // Taking over would switch the other software off with nothing in its place. Handing back is always allowed.
+            if (scarlett && !Supported) return (null, false, $"[Power] not taking control: {UnavailableReason}");
+            ControlAppState into = default;
+            if (!scarlett)
+            {
+                int index = Array.FindIndex(apps, app => app.Id == target);
+                // An app Scarlett can't start can only be handed the device while it runs.
+                if (index < 0 || (!apps[index].Scripted && !apps[index].Running))
+                    return (null, false, $"[Power] can't hand control to {target}: not found here");
+                into = apps[index];
+            }
+            if (ControlSoftware.Blocking(apps, target, Kept) is { } blocking)
+                return (null, false, $"[Power] not switching control: {blocking.Name} is running and has to be closed by hand");
+            return (new SwitchPlan(apps, owner, into), false, null);
+        }
+
+        private static IReadOnlyList<ControlSwitchStep> StepsFor(SwitchPlan plan, string? target) =>
+            ControlSoftware.Steps(plan.Apps, target, allyControls: AllyModel.Current != null, Kept);
+
+        private static async Task<bool> SwitchAsync(string? target, bool force, IProgress<ControlSwitchStep>? progress = null, bool again = false)
+        {
+            var (plan, result, refusal) = await PrepareSwitchAsync(target, force, again);
+            if (plan == null)
+            {
+                if (refusal != null) DebugLogger.Log(refusal);
+                return result;
+            }
+            bool scarlett = target == null;
+            var (apps, owner, into) = plan;
+            var steps = new SwitchSteps(StepsFor(plan, target), progress);
+
+            // The maker's software is the backend's to switch; the third-party apps ride along in the same prompt.
+            var (script, endsGHelper) = ControlSoftware.OthersScript(apps, target, ControlApps.UserSid, Kept);
+            bool makerOn = !scarlett && into.Maker;
+            DebugLogger.Log($"[Power] handing control from {(ScarlettControl ? "Scarlett" : owner.Name)} to {(scarlett ? "Scarlett" : into.Name)}");
+            steps.Reach(ControlSwitchStep.Approve);
+            void OnStep(string marker) { if (ControlSoftware.StepFor(marker) is { } step) steps.Reach(step); }
+            // Handing back works without a backend too: only Armoury Crate was ever switched off on such a device.
+            if (!await (Backend?.SetOemSoftwareEnabledAsync(makerOn, scarlett, script, OnStep)
+                ?? ArmouryCrateServices.SetEnabledAsync(makerOn, scarlettWidget: !makerOn, script, OnStep))) return false;
+            if (target == ControlSoftware.GHelper)
+            {
+                // Still G-Helper's step: the handoff only asked its task to start it.
+                steps.Reach(ControlSwitchStep.GHelperOn);
+                await Task.Run(() => ControlApps.StartGHelperAsync());
+            }
+            if (endsGHelper && AllyModel.Current != null)
+            {
+                steps.Reach(ControlSwitchStep.Controls);
+                await ResetAllyControlsAsync("G-Helper was ended");
+            }
+            steps.Reach(ControlSwitchStep.Finish);
+            SettingsStore.Data.ScarlettPowerControl = scarlett;
+            // With Scarlett in control: what it took the device from, so handing back goes there.
+            SettingsStore.Data.DeviceControlApp = scarlett ? owner.Id : target;
+            SettingsStore.Save();
+            Backend?.ControlChanged();
+            // CPU boost is Scarlett's only while it controls performance: the power plans get their own values back.
+            if (!scarlett) CpuBoost.Release();
+            await ControlApps.RefreshAsync();
+            Reapply();
+            ControlChanged?.Invoke(scarlett);
+            _gameDispatcher?.TryEnqueue(() => CheckControlStatus(switched: true));
+            return true;
+        }
+
+        /// <summary>
+        /// Reports a switch's planned steps in order, each once, as they start. Reaching a step first reports the planned
+        /// steps before it that weren't (a marker read too late, or a step with nothing to do), so every step shows, if
+        /// only briefly. A step that isn't in the plan, or comes after one already reported, is ignored.
+        /// </summary>
+        private sealed class SwitchSteps
+        {
+            private readonly IReadOnlyList<ControlSwitchStep> _plan;
+            private readonly IProgress<ControlSwitchStep>? _progress;
+            private int _next;
+
+            public SwitchSteps(IReadOnlyList<ControlSwitchStep> plan, IProgress<ControlSwitchStep>? progress)
+            {
+                _plan = plan;
+                _progress = progress;
+            }
+
+            public void Reach(ControlSwitchStep step)
+            {
+                int index = -1;
+                for (int i = _next; i < _plan.Count; i++) if (_plan[i] == step) { index = i; break; }
+                for (; _next <= index; _next++) _progress?.Report(_plan[_next]);
+            }
+        }
+
+        /// <summary>
+        /// G-Helper was ended, or runs beside Scarlett and took the controller: an Ally's controls stay the way it left
+        /// them (in mouse mode when no game was in front, with its own button mapping). Make them a gamepad again and
+        /// write Scarlett's mapping. Logs one line, saying <paramref name="why"/>.
+        /// </summary>
+        private static async Task ResetAllyControlsAsync(string why)
+        {
+            if (AllyModel.Current == null) return;
+            await Task.Run(() =>
+            {
+                try
+                {
+                    bool ok = AllyController.SetGamepadMode();
+                    DebugLogger.Log($"[Power] {why}: controls back to gamepad mode {(ok ? "written" : "not written, controller not found")}");
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Power] {why}: gamepad mode failed: {ex.Message}"); }
+            });
+            _gameDispatcher?.TryEnqueue(GameControllerMapping.Rewrite);
+        }
+
+        /// <summary>
+        /// With Scarlett in control: why the other software is no longer switched off, or null when it still is. The
+        /// maker's software can be switched back on behind Scarlett's back, and a third-party app can simply be started.
+        /// Not on the UI thread.
+        /// </summary>
+        public static string? TakenBackReason()
+        {
+            var apps = ControlApps.Refresh();
+            return Backend?.TakenBackReason()
+                ?? (ControlSoftware.RunningThirdParty(apps, Kept) is { } app ? $"{app.Name} is running" : null);
+        }
+
+        /// <summary>Retaking control only makes sense while Scarlett has it, on a device it can control.</summary>
+        private static bool CanRetake => Supported && ScarlettControl;
+
+        /// <summary>
+        /// Scarlett is still in control but something switched the other software back on: switch it off again (admin
+        /// prompt), the same way taking control does. <paramref name="progress"/> as for <see cref="SwitchControlAsync"/>.
+        /// </summary>
+        public static async Task<bool> RetakeControlAsync(IProgress<ControlSwitchStep>? progress = null)
         {
             await ControlChange.WaitAsync();
             try
             {
                 if (!Supported) return false;
                 if (!ScarlettControl) return true;
-                if (Backend == null || !await Backend.SetOemSoftwareEnabledAsync(false)) return false;
+                return await SwitchAsync(null, force: true, progress);
+            }
+            finally { ControlChange.Release(); }
+        }
+
+        /// <summary>
+        /// The setting says Armoury Crate is in control, but it is switched off: a switch to Scarlett that didn't finish
+        /// (Scarlett closed while the admin prompt was up). Nothing controls performance then. Only while the maker's
+        /// software is the one that should have the device: under G-Helper or Handheld Companion it is off on purpose.
+        /// Not on the UI thread.
+        /// </summary>
+        public static bool SwitchUnfinished()
+        {
+            if (!Supported) return false;
+            var owner = ControlSoftware.Owner(ControlApps.Refresh(), SettingsStore.Data.DeviceControlApp, Kept);
+            return owner.Maker && UnfinishedSwitch.NothingInControl(ScarlettControl, Backend?.OemSoftwareSwitchedOff() == true);
+        }
+
+        /// <summary>
+        /// Finish a switch to Scarlett that didn't: Armoury Crate is already off, so only the setting changes (no admin
+        /// prompt). Refuses unless Armoury Crate is still switched off.
+        /// </summary>
+        public static async Task<bool> FinishScarlettControlAsync()
+        {
+            await ControlChange.WaitAsync();
+            try
+            {
+                if (ScarlettControl) return true;
+                if (!Supported || Backend is not { } backend || !await Task.Run(() => SwitchUnfinished()))
+                {
+                    DebugLogger.Log("[Power] not finishing the switch: " + (Supported ? $"{OemSoftware} is no longer off" : UnavailableReason ?? "living-room PC"));
+                    return false;
+                }
+                DebugLogger.Log($"[Power] finishing the switch: {OemSoftware} is already off, Scarlett takes control");
+                // As a finished switch leaves it (SwitchAsync): handing back goes to the software the device was taken from.
+                SettingsStore.Data.DeviceControlApp = ControlOwner.Id;
+                SettingsStore.Data.ScarlettPowerControl = true;
+                SettingsStore.Save();
+                backend.ControlChanged();
+                await ControlApps.RefreshAsync();
                 Reapply();
+                ControlChanged?.Invoke(true);
+                _gameDispatcher?.TryEnqueue(() => CheckControlStatus(switched: true));
+                return true;
+            }
+            finally { ControlChange.Release(); }
+        }
+
+        /// <summary>
+        /// Switch Armoury Crate back on (admin prompt) after a switch that didn't finish. The setting already says it is
+        /// in control, so <see cref="SetScarlettControlAsync"/> would do nothing; this runs the hand-back anyway: only
+        /// the maker's software is switched on and gets its widget back, no other app is touched.
+        /// </summary>
+        public static async Task<bool> TurnOemSoftwareBackOnAsync()
+        {
+            await ControlChange.WaitAsync();
+            try
+            {
+                if (ScarlettControl) return false;
+                bool ok = await (Backend?.SetOemSoftwareEnabledAsync(true, scarlett: false, others: "")
+                    ?? ArmouryCrateServices.SetEnabledAsync(true, scarlettWidget: false));
+                DebugLogger.Log($"[Power] turning {OemSoftware} back on after an unfinished switch: {(ok ? "done" : "failed")}");
+                if (!ok) return false;
+                Backend?.ControlChanged();
+                await ControlApps.RefreshAsync();
+                Reapply();
+                ControlChanged?.Invoke(false);
+                _gameDispatcher?.TryEnqueue(() => CheckControlStatus(switched: true));
                 return true;
             }
             finally { ControlChange.Release(); }
@@ -278,8 +639,74 @@ namespace Scarlett.Services.Power
 
         public static void Reapply()
         {
-            _reapplyRequested = true;
+            _applied = -1;
             Tick();
+        }
+
+        private static int? _overrideWatts, _overrideRejected;
+        // What was last said about the override's writes: logged again only when the firmware's answer changes.
+        private static string? _overrideReported;
+        private static volatile Sleep.LimitWrite? _lastLimitWrite;
+
+        /// <summary>The override in force (UI thread), and the lower one the firmware rejected before it, if any.</summary>
+        internal static int? OverrideWatts => _overrideWatts;
+        internal static int? OverrideRejectedWatts => _overrideRejected;
+        /// <summary>The backend's last write of the limits and the firmware's answers (Ally only; any thread).</summary>
+        internal static Sleep.LimitWrite? LastLimitWrite => _lastLimitWrite;
+
+        /// <summary>
+        /// A limit that wins over every other while set (per-game and default limits, battery or plugged in, the idle
+        /// limit with suspended games, the periodic re-write): Enhanced sleep's download mode holds the device low with the
+        /// screen off. Only this override may go below <see cref="MinWatts"/>, and only on a backend with
+        /// <see cref="IPowerBackend.LowerDarkLimit"/>; elsewhere it is raised to <see cref="MinWatts"/>. Null goes back to
+        /// normal. Only applies under Scarlett control.
+        /// </summary>
+        internal static void SetOverrideWatts(int? watts)
+        {
+            if (watts is int low && low < MinWatts)
+                watts = Backend?.LowerDarkLimit == true ? Math.Max(low, Sleep.DarkLimit.Lowest) : MinWatts;
+            if (_overrideWatts == watts) return;
+            _overrideWatts = watts;
+            _overrideRejected = null;
+            _overrideReported = null;
+            DebugLogger.Log($"[Power] override: {(watts is int w ? w + " W" : "off")}");
+            Reapply();
+        }
+
+        /// <summary>
+        /// The backend wrote the limits (its write thread). While the override is set: say once what the firmware answered
+        /// to it, call out a rejection, and fall back to <see cref="MinWatts"/> for the rest of the override when a value
+        /// below it is rejected (the periodic re-write would otherwise keep asking for it).
+        /// </summary>
+        internal static void LimitWritten(Sleep.LimitWrite write)
+        {
+            _lastLimitWrite = write;
+            if (_overrideWatts == null || _gameDispatcher is not { } ui) return;
+            ui.TryEnqueue(() =>
+            {
+                try { OnOverrideWritten(write); }
+                catch (Exception ex) { DebugLogger.Log($"[Power] handling a limit write failed: {ex.Message}"); }
+            });
+        }
+
+        private static void OnOverrideWritten(Sleep.LimitWrite write)
+        {
+            if (_overrideWatts is not int asked || write.Asked != asked) return;
+            if (write.Accepted || asked >= MinWatts)
+            {
+                string said = write.Describe();
+                if (_overrideReported == said) return;
+                _overrideReported = said;
+                DebugLogger.Log(write.Accepted
+                    ? $"[Sleep] power: asked {asked} W, {said} (no read-back: the firmware's answer is all there is)"
+                    : $"[Sleep] power: the firmware rejected {asked} W ({said})");
+                return;
+            }
+            DebugLogger.Log($"[Sleep] power: the firmware rejected {asked} W ({write.Describe()}); using {MinWatts} W until download mode ends");
+            _overrideWatts = MinWatts;
+            _overrideReported = null;
+            _overrideRejected = asked;
+            Reapply();
         }
 
         private static void Tick()
@@ -303,16 +730,18 @@ namespace Scarlett.Services.Power
                 _applied = -1;
                 return;
             }
-            int target = AdaptiveTarget(source) ?? EffectiveWatts(ForegroundGame, source);
+            int target = _overrideWatts == null ? AdaptiveTarget(source) ?? EffectiveWatts(ForegroundGame, source) : EffectiveWatts(ForegroundGame, source);
             // A suspended game no longer owns its per-game limit. Keep the handheld at idle power while
             // Scarlett is in front, and go back to the normal profile when another app takes the screen.
             if (ForegroundGame == null && GameSession.IsForeground(App.MainHwnd) && QuickResume.HasSuspendedGames)
                 target = MinWatts;
-            bool changed = _reapplyRequested || target != _applied || source != _appliedSource;
-            _reapplyRequested = false;
+            // Only the override may go below MinWatts (SetOverrideWatts allows that only where the backend can).
+            int floor = MinWatts;
+            if (_overrideWatts is int forced) { target = forced; floor = Math.Min(forced, MinWatts); }
+            bool changed = target != _applied || source != _appliedSource;
             if (!changed && (target <= 0 || DateTime.UtcNow - _lastApply < backend.Enforce)) return;
 
-            if (target > 0) backend.Apply(target, source, changed);
+            if (target > 0) backend.Apply(target, source, changed, floor);
             else if (_applied > 0)
             {
                 DebugLogger.Log($"[Power] back to {backend.OemSoftware}");
@@ -351,7 +780,8 @@ namespace Scarlett.Services.Power
 
         private static DispatcherQueue? _gameDispatcher;
         private static DispatcherQueueTimer? _scanTimer;
-        private static (Game Game, string? Directory)[] _gameCatalog = Array.Empty<(Game, string?)>();
+        /// <summary>Every game with how its processes are recognised: its folder, and for games added by hand their exact programs.</summary>
+        private static (Game Game, string? Directory, IReadOnlyList<string> Programs)[] _gameCatalog = Array.Empty<(Game, string?, IReadOnlyList<string>)>();
         private static HashSet<string> _gameKeys = new();
         private static readonly Dictionary<int, (Process Process, Game[] Games)> Running = new();
         internal static Game[] RunningGames() => Running.Values.SelectMany(entry => entry.Games)
@@ -364,7 +794,7 @@ namespace Scarlett.Services.Power
 
         private static void RefreshGameCatalog()
         {
-            _gameCatalog = LibraryService.Games.Select(game => (game, InstallDir(game))).ToArray();
+            _gameCatalog = LibraryService.Games.Select(game => (game, GameIdentity.Folder(game), GameIdentity.Programs(game))).ToArray();
             _gameKeys = _gameCatalog.Select(entry => entry.Game.Key).ToHashSet();
             SelectRunningGame();
             ScanRunningGames();
@@ -436,20 +866,15 @@ namespace Scarlett.Services.Power
             catch (Exception ex) { DebugLogger.Log($"[Power] foreground lookup failed: {ex.Message}"); }
         }
 
-        private static Game[] MatchGames(string? path, string? family, (Game Game, string? Directory)[] catalog)
+        private static Game[] MatchGames(string? path, string? family, (Game Game, string? Directory, IReadOnlyList<string> Programs)[] catalog)
         {
             if (path == null && family == null) return Array.Empty<Game>();
-            return catalog.Where(entry => MatchesInstall(entry.Game, entry.Directory, path, family, exactManual: true))
-                .Select(entry => entry.Game).ToArray();
+            // Emulated games share their emulator: of those, only the one started last is the one running.
+            return Emulators.RunningOnly(catalog.Where(entry => LaunchIdentity.Matches(entry.Game, entry.Directory, entry.Programs, path, family, exactManual: true))
+                .Select(entry => entry.Game)).ToArray();
         }
 
-        private static bool MatchesInstall(Game game, string? directory, string? path, string? family, bool exactManual = false) =>
-            (family != null && game.Source == GameSource.Xbox && game.SourceId.Equals(family, StringComparison.OrdinalIgnoreCase)) ||
-            (path != null && (exactManual && game.Source == GameSource.Manual
-                ? game.LaunchKind == LaunchKind.Exe && path.Equals(game.LaunchTarget, StringComparison.OrdinalIgnoreCase)
-                : directory != null && path.StartsWith(directory, StringComparison.OrdinalIgnoreCase)));
-
-        private static void WatchGame(int pid, Game[] games, (Game Game, string? Directory)[] catalog)
+        private static void WatchGame(int pid, Game[] games, (Game Game, string? Directory, IReadOnlyList<string> Programs)[] catalog)
         {
             if (Running.TryGetValue(pid, out var existing))
             {
@@ -497,11 +922,15 @@ namespace Scarlett.Services.Power
             Tick();
         }
 
-        /// <summary>Processes that belong to this game (by install folder, or package family for Xbox games).</summary>
+        /// <summary>
+        /// Processes that belong to this game: by install folder, by package family for packaged games, and for a game
+        /// added by hand by the programs it runs as. <paramref name="exactManual"/>: only those programs, not its folder.
+        /// </summary>
         public static List<int> GameProcessIds(Game g, bool exactManual = false)
         {
             var ids = new List<int>();
-            var dir = InstallDir(g);
+            var dir = GameIdentity.Folder(g);
+            var programs = GameIdentity.Programs(g);
             foreach (var proc in Process.GetProcesses())
             {
                 using (proc)
@@ -509,9 +938,9 @@ namespace Scarlett.Services.Power
                     int pid = proc.Id;
                     if (pid <= 4 || pid == Environment.ProcessId) continue;
                     var (path, family) = DescribeCached(proc);
-                    if (!MatchesInstall(g, dir, path, family, exactManual)) continue;
+                    if (!LaunchIdentity.Matches(g, dir, programs, path, family, exactManual)) continue;
                     (path, family) = DescribeProcess(pid);
-                    if (MatchesInstall(g, dir, path, family, exactManual)) ids.Add(pid);
+                    if (LaunchIdentity.Matches(g, dir, programs, path, family, exactManual)) ids.Add(pid);
                 }
             }
             return ids;
@@ -521,24 +950,15 @@ namespace Scarlett.Services.Power
         {
             if (pid <= 4 || pid == Environment.ProcessId) return null;
             var (path, family) = DescribeProcess(pid);
-            return LibraryService.Games
-                .Where(game => !game.IsApp && (game.Key == includeSuspendedKey || !QuickResume.IsSuspended(game.Key)))
-                .Select(game => (game, directory: InstallDir(game)))
-                .Where(entry => family != null && entry.game.Source == GameSource.Xbox &&
-                                    entry.game.SourceId.Equals(family, StringComparison.OrdinalIgnoreCase)
-                    || (path != null && (entry.game.Source == GameSource.Manual
-                        ? entry.game.LaunchKind == LaunchKind.Exe && path.Equals(entry.game.LaunchTarget, StringComparison.OrdinalIgnoreCase)
-                        : entry.directory != null && path.StartsWith(entry.directory, StringComparison.OrdinalIgnoreCase))))
-                .OrderByDescending(entry => entry.directory?.Length ?? 0)
+            if (path == null && family == null) return null;
+            // A game added by hand is the program it runs as (an exact match), which beats any folder it happens to sit in.
+            return Emulators.RunningOnly(LibraryService.Games
+                .Where(game => !game.IsApp && (game.Key == includeSuspendedKey || !QuickResume.IsSuspended(game.Key))))
+                .Select(game => (game, directory: GameIdentity.Folder(game)))
+                .Where(entry => LaunchIdentity.Matches(entry.game, entry.directory, GameIdentity.Programs(entry.game), path, family, exactManual: true))
+                .OrderByDescending(entry => entry.game.Source == GameSource.Manual ? int.MaxValue : entry.directory?.Length ?? 0)
                 .Select(entry => entry.game)
                 .FirstOrDefault();
-        }
-
-        private static string? InstallDir(Game g)
-        {
-            var dir = g.InstallDir ?? (g.LaunchKind == LaunchKind.Exe ? Path.GetDirectoryName(g.LaunchTarget) : null);
-            // Ignore drive roots and other too-broad folders.
-            return string.IsNullOrEmpty(dir) || dir.TrimEnd('\\').Length <= 3 ? null : dir.TrimEnd('\\') + "\\";
         }
 
         private static (string? Path, string? Family) DescribeCached(Process process)
