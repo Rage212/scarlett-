@@ -577,7 +577,7 @@ namespace Scarlett.Pages
                 new() { Label = L10n.Get("CheckForUpdates"), Glyph = "", Value = () => UpdateCheck.StatusText,
                     Detail = L10n.Get("CheckForUpdatesDescription"),
                     Invoke = CheckForUpdate },
-                new() { Label = "Update channel", Value = () => d.ExperimentalUpdates ? "Experimental" : "Stable", Adjust = _ => { d.ExperimentalUpdates = !d.ExperimentalUpdates; SaveAndApply(); _ = AnnounceUpdateAsync(); } },
+                new() { Label = "Update channel", Value = () => d.ExperimentalUpdates ? "Experimental" : "Stable", Adjust = dir => { d.ExperimentalUpdates = !d.ExperimentalUpdates; SaveAndApply(); _ = AnnounceUpdateAsync(); } },
                 new() { Label = "Release notes", Invoke = ShowForkReleaseNotes },
                 new() { Label = L10n.Get("RepairScarlett"), Glyph = "", Invoke = RepairScarlett },
                 new() { Label = L10n.Get("UpdateMessages"), Glyph = "",

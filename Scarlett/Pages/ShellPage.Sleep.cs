@@ -25,8 +25,17 @@ namespace Scarlett.Pages
         {
             if (!PowerButtonService.CanRun) return Array.Empty<PadRow>();
             var d = SettingsStore.Data;
+            var engine = new PadRow { Label = "Sleep engine", Detail = "The original engine remains the default. The new power-button engine adds animations, hibernation and automatic download mode; restarting Scarlett is required.",
+                Options = new[] { "Original", "New (experimental)" }, Selected = () => d.UpstreamSleepEngine ? 1 : 0,
+                Choose = i => { if (d.UpstreamSleepEngine == (i == 1)) return; Confirm(PanelSide.Full, "Change sleep engine and restart Scarlett?", "Restart Scarlett", () => { d.UpstreamSleepEngine = i == 1; SettingsStore.Save(); App.RestartApp(); }); } };
+            if (!SleepEngineMode.Upstream)
+            {
+                PadRow[] legacy = [engine, new() { Label = L10n.Get("EnhancedSleep"), IsOn = () => d.EnhancedSleep, Adjust = _ => { d.EnhancedSleep = !d.EnhancedSleep; SettingsStore.Save(); EnhancedSleepService.OnSettingChanged(); } }];
+                return header ? [PadRow.Section(L10n.Get("Sleep")), .. legacy] : legacy;
+            }
             var rows = new PadRow[]
             {
+                engine,
                 new() { Label = L10n.Get("EnhancedSleep"), Glyph = "",
                     Detail = L10n.Get("EnhancedSleepDescription"),
                     IsOn = () => d.EnhancedSleep,

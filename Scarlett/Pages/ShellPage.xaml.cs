@@ -145,7 +145,7 @@ namespace Scarlett.Pages
             DevicePhotos.Prefetch(AllyModel.Current?.BoardPrefix, DeviceProfile.Get(SettingsStore.Data.DeviceProfile).Ally?.BoardPrefix);
             CommandCenterBridge.Start(DispatcherQueue);
             QuickResume.Init(DispatcherQueue);
-            EnhancedSleepService.Init(DispatcherQueue, CloseMenuForSleep);
+            if (!Services.Sleep.SleepEngineMode.Upstream) EnhancedSleepService.Init(DispatcherQueue, CloseMenuForSleep);
             OverlayService.Start();
             QuickResume.Prune();
             QuickResume.Changed += () => DispatcherQueue.TryEnqueue(() => { ClipSheet.Trim(); RefreshQuickResumeUi(); if (_pageOpen) RefreshGamePage(); });
@@ -376,6 +376,7 @@ namespace Scarlett.Pages
 
         private void OnPad(PadButton b)
         {
+            if (Services.Sleep.SleepCoordinator.Active) { Services.Sleep.SleepCoordinator.OnPadButton(b); return; }
             if (_switchWindow != null) { _switchWindow.Handle(b); return; }
             if (HandleWelcomeTour(b)) return;
             if (_panels.Count > 0) { PanelInput(b); return; }

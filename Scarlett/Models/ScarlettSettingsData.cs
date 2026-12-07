@@ -54,6 +54,8 @@ namespace Scarlett.Models
         public bool AutoSuspendOnSwitch { get; set; } = true;
         /// <summary>Scarlett takes over the power button on a ROG Ally: freeze games before sleeping, download mode.</summary>
         public bool EnhancedSleep { get; set; }
+        // Keep the existing enhanced sleep path for upgrades; the new power-button engine is explicitly opt-in.
+        public bool UpstreamSleepEngine { get; set; }
         /// <summary>What the sleep and download mode screens play: lights-out / breathe / sundown / button / moon (see SleepAnimations).</summary>
         public string SleepAnimation { get; set; } = "lights-out";
         /// <summary>

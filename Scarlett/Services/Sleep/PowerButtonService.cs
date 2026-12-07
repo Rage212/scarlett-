@@ -50,7 +50,7 @@ namespace Scarlett.Services.Sleep
             !livingRoom && !DevPreview.Active && (AllyModel.Current ?? AllyModel.Unrecognized) != null;
 
         /// <summary>On, and not switched off for this run after the daemon kept stopping.</summary>
-        public static bool Enabled => SettingsStore.Data.EnhancedSleep && CanRun && !_gaveUp;
+        public static bool Enabled => SleepEngineMode.Upstream && SettingsStore.Data.EnhancedSleep && CanRun && !_gaveUp;
 
         private static string LogFile => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Scarlett", "PowerButton.log");
 
