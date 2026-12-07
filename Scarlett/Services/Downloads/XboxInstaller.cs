@@ -24,7 +24,7 @@ namespace Scarlett.Services.Downloads
         public async Task RunAsync(DownloadJob job, Action report, CancellationToken ct)
         {
             job.State = DownloadState.Starting;
-            job.Message = "Contacting the Microsoft Store…";
+            job.Message = L10n.Get("ContactingTheMicrosoftStore");
             report();
 
             List<(string Id, string Title)>? parts = null;
@@ -38,7 +38,7 @@ namespace Scarlett.Services.Downloads
             }
 
             DebugLogger.Log($"[Xbox] {job.Item.Id} is a bundle: {string.Join(", ", parts.Select(p => $"{p.Id} {p.Title}"))}");
-            if (parts.Count == 0) throw new InvalidOperationException("This bundle has nothing Windows can install");
+            if (parts.Count == 0) throw new InvalidOperationException(L10n.Get("ThisBundleHasNothingWindowsCanInstall"));
             int installed = 0;
             var refused = new List<string>();
             for (int i = 0; i < parts.Count; i++)
@@ -47,7 +47,7 @@ namespace Scarlett.Services.Downloads
                 if (await InstallAsync(id, $"{title} ({i + 1} of {parts.Count})", i, parts.Count, job, report, ct, skipIfRefused: true)) installed++;
                 else refused.Add(title);
             }
-            if (installed == 0) throw new InvalidOperationException("The Microsoft Store won't install this bundle's games on this account or device");
+            if (installed == 0) throw new InvalidOperationException(L10n.Get("StoreWonTInstallThisBundlesGames"));
             if (refused.Count > 0) DebugLogger.Log($"[Xbox] bundle {job.Item.Id}: not installed (not allowed): {string.Join(", ", refused)}");
         }
 
@@ -66,12 +66,12 @@ namespace Scarlett.Services.Downloads
             if (!allowed)
             {
                 if (skipIfRefused) return false;
-                throw new InvalidOperationException("The Microsoft Store won't install this game on this account or device");
+                throw new InvalidOperationException(L10n.Get("StoreWonTInstallThisGame"));
             }
 
             var options = new AppInstallOptions { CompletedInstallToastNotificationMode = AppInstallationToastNotificationMode.NoToast };
             var items = await manager.StartProductInstallAsync(productId, "", "Scarlett", "", options);
-            _item = items.FirstOrDefault() ?? throw new InvalidOperationException("The Store didn't start the install");
+            _item = items.FirstOrDefault() ?? throw new InvalidOperationException(L10n.Get("TheStoreDidnTStartTheInstall"));
             DebugLogger.Log($"[Xbox] install started: {_item.ProductId} {_item.PackageFamilyName} ({items.Count} items)");
 
             var lastBytes = 0UL;
@@ -83,6 +83,7 @@ namespace Scarlett.Services.Downloads
                 var s = _item.GetCurrentStatus();
                 job.BytesDone = (long)s.BytesDownloaded;
                 job.BytesTotal = (long)s.DownloadSizeInBytes;
+                job.BytesKind = "xbox download bytes";
                 job.Progress = (index + s.PercentComplete / 100.0) / count;
                 var now = DateTime.UtcNow;
                 if ((now - lastTime).TotalSeconds >= 1)
@@ -100,7 +101,13 @@ namespace Scarlett.Services.Downloads
                     case AppInstallState.Canceled:
                         throw new OperationCanceledException();
                     case AppInstallState.Error:
-                        throw new InvalidOperationException(StoreError(s.ErrorCode?.HResult));
+                        int? error = s.ErrorCode?.HResult;
+                        if (!DownloadFailures.IsDiskFull(error)) throw new InvalidOperationException(StoreError(error));
+                        // The Store passes Windows' own "disk full" through; the drive it installs to isn't known here,
+                        // so only the size it reported is given.
+                        DebugLogger.Log($"[Xbox] {productId}: not enough disk space (0x{error:X8}, download {s.DownloadSizeInBytes} bytes)");
+                        throw new InstallFailedException(DownloadFailure.DiskSpace,
+                            DownloadFailures.DiskSpace(s.DownloadSizeInBytes > 0 ? (double)s.DownloadSizeInBytes : null, null));
                     case AppInstallState.Paused or AppInstallState.PausedLowBattery or AppInstallState.PausedWiFiRequired or AppInstallState.PausedWiFiRecommended:
                         job.State = DownloadState.Paused;
                         break;
@@ -112,14 +119,14 @@ namespace Scarlett.Services.Downloads
                         break;
                     default:
                         job.State = DownloadState.Starting;
-                        job.Message = s.InstallState == AppInstallState.AcquiringLicense ? "Getting the license…"
-                            : label != null ? "Starting " + label + "…" : "Starting…";
+                        job.Message = s.InstallState == AppInstallState.AcquiringLicense ? L10n.Get("GettingTheLicense")
+                            : label != null ? L10n.Format("Starting0", label) : L10n.Get("StartingEllipsis");
                         // Waiting in the queue while something else there failed (usually a Windows component the game
                         // needs, which the Store installs first): say so instead of showing "Starting…" forever.
-                        if (s.InstallState == AppInstallState.Pending && now - waitingSince > StuckAfter && BlockingError(manager, _item) is string blocked)
+                        if (s.InstallState == AppInstallState.Pending && now - waitingSince > StuckAfter && BlockingError(manager, _item) is { } blocked)
                         {
                             _item.Cancel();
-                            throw new InvalidOperationException(blocked);
+                            throw blocked;
                         }
                         break;
                 }
@@ -129,7 +136,7 @@ namespace Scarlett.Services.Downloads
         }
 
         /// <summary>A failed item in Windows' install queue that's holding this install back, described for people.</summary>
-        private static string? BlockingError(AppInstallManager manager, AppInstallItem mine)
+        private static InstallFailedException? BlockingError(AppInstallManager manager, AppInstallItem mine)
         {
             try
             {
@@ -140,7 +147,9 @@ namespace Scarlett.Services.Downloads
                     if (st.InstallState != AppInstallState.Error) continue;
                     var name = other.PackageFamilyName.Split('_')[0];
                     DebugLogger.Log($"[Xbox] {mine.ProductId} is waiting behind {other.ProductId} {other.PackageFamilyName}, which failed: 0x{st.ErrorCode?.HResult:X8}");
-                    return $"A Windows component it needs ({name}) couldn't download. {StoreError(st.ErrorCode?.HResult)}";
+                    return DownloadFailures.IsDiskFull(st.ErrorCode?.HResult)
+                        ? new InstallFailedException(DownloadFailure.DiskSpace, L10n.Format("DiskSpaceForAWindowsComponent", name))
+                        : new InstallFailedException(DownloadFailure.Other, L10n.Format("AWindowsComponentItNeeds0CouldnTDownload", name, StoreError(st.ErrorCode?.HResult)));
                 }
             }
             catch (Exception ex) { DebugLogger.Log($"[Xbox] queue check failed: {ex.Message}"); }
@@ -150,11 +159,12 @@ namespace Scarlett.Services.Downloads
         internal static string StoreError(int? hresult) => hresult switch
         {
             unchecked((int)0x80244022) or unchecked((int)0x80244019) or unchecked((int)0x8024401F)
-                => $"Microsoft's download service isn't answering right now (0x{hresult:X8}). Try again later.",
+                => L10n.Format("MicrosoftDownloadServiceNotAnswering", hresult?.ToString("X8")),
             unchecked((int)0x80072EE7) or unchecked((int)0x80072EFD) or unchecked((int)0x80072EE2)
-                => $"Couldn't reach the Microsoft Store. Check your internet connection (0x{hresult:X8}).",
-            null => "Store error",
-            _ => $"Store error 0x{hresult:X8}",
+                => L10n.Format("CouldnTReachTheMicrosoftStore", hresult?.ToString("X8")),
+            _ when DownloadFailures.IsDiskFull(hresult) => L10n.Get("NotEnoughDiskSpace"),
+            null => L10n.Get("StoreErrorPlain"),
+            _ => L10n.Format("StoreError0x0", hresult?.ToString("X8")),
         };
 
         public void Pause(DownloadJob job) => _item?.Pause();

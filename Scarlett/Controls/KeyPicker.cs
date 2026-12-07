@@ -13,7 +13,8 @@ namespace Scarlett.Controls
 {
     /// <summary>
     /// An on-screen keyboard driven by the D-pad, for choosing the key a controller button sends.
-    /// LT / RT switch between the keyboard and the extra keys (numpad, navigation, media).
+    /// LT / RT switch between the keyboard and the extra keys (numpad, navigation, media). Menu on Ctrl, Shift, Alt or
+    /// Win holds that modifier with the next key picked, for a combination such as Ctrl + Shift + H.
     /// </summary>
     internal sealed class KeyPicker : Grid
     {
@@ -25,20 +26,25 @@ namespace Scarlett.Controls
 
         private readonly Canvas _canvas = new();
         private readonly StackPanel _tabs = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+        private readonly TextBlock _pending = new() { FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
         private readonly List<(Key Key, Border Cap, int Row)> _caps = new();
         private Key[][] _layout = Main;
         private int _row, _col;
         private readonly Func<int?> _current;
+        /// <summary>Modifier flags (<see cref="KeyCombo"/>) held with the next key picked.</summary>
+        private int _modifiers;
 
         /// <summary>The key under the cursor changed.</summary>
         public event Action? Moved;
-        /// <summary>A key was chosen (virtual-key code).</summary>
+        /// <summary>A key was chosen: a virtual-key code, with modifier flags when it's a combination (see <see cref="KeyCombo"/>).</summary>
         public event Action<int>? Picked;
 
         public string FocusedName => _layout[_row][_col].Name;
         public int FocusedVk => _layout[_row][_col].Vk;
 
-        public KeyPicker(Func<int?> current)
+        /// <param name="current">The key or combination the button sends now (opens on it, its modifiers held).</param>
+        /// <param name="start">Where to open when there is no current key (e.g. the last key picked); otherwise Esc.</param>
+        public KeyPicker(Func<int?> current, int? start = null)
         {
             _current = current;
             RowSpacing = 18;
@@ -48,15 +54,19 @@ namespace Scarlett.Controls
             head.Children.Add(PadPanel.Glyph("LT"));
             head.Children.Add(_tabs);
             head.Children.Add(PadPanel.Glyph("RT"));
+            head.Children.Add(_pending);
             Children.Add(head);
             var box = new Viewbox { Child = _canvas, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left };
             SetRow(box, 1);
             Children.Add(box);
+            // A button that already sends a combination opens with its modifiers held and its key under the cursor.
+            if (current() is int value) _modifiers = KeyCombo.ModifiersOf(value);
             Show(Main);
-            if (current() is int vk) FocusVk(vk);
+            if (current() is int vk) FocusVk(KeyCombo.Key(vk));
+            else if (start is int key) FocusVk(KeyCombo.Key(key));
         }
 
-        /// <summary>D-pad moves; A picks; LT/RT switch layouts. B is left to the page.</summary>
+        /// <summary>D-pad moves; A picks; Menu holds a modifier with the next key; LT/RT switch layouts. B is left to the page.</summary>
         public bool Handle(PadButton button)
         {
             switch (button)
@@ -72,7 +82,18 @@ namespace Scarlett.Controls
                     return true;
                 case PadButton.A:
                     UiSound.Play(ElementSoundKind.Invoke);
-                    Picked?.Invoke(FocusedVk);
+                    // Without held modifiers this is the key on its own, Ctrl or Shift included.
+                    Picked?.Invoke(KeyCombo.Pack(FocusedVk, _modifiers));
+                    return true;
+                case PadButton.Menu:
+                    // Taken on every key: an unhandled Menu would close the whole settings panel.
+                    if (KeyCombo.FlagOf(FocusedVk) is int flag)
+                    {
+                        _modifiers ^= flag;
+                        UiSound.Play(ElementSoundKind.Invoke);
+                        Paint();
+                        Moved?.Invoke();
+                    }
                     return true;
             }
             return false;
@@ -145,7 +166,7 @@ namespace Scarlett.Controls
             }
             _canvas.Width = 15 * U; _canvas.Height = layout.Length * U;
             _tabs.Children.Clear();
-            foreach (var (label, l) in new[] { ("Keyboard", Main), ("More keys", More) })
+            foreach (var (label, l) in new[] { (L10n.Get("KeyboardTab"), Main), (L10n.Get("MoreKeys"), More) })
                 _tabs.Children.Add(new Border
                 {
                     Padding = new Thickness(14, 5, 14, 6), CornerRadius = new CornerRadius(15),
@@ -157,16 +178,21 @@ namespace Scarlett.Controls
 
         private void Paint()
         {
-            int? current = _current();
+            int? current = _current() is int value ? KeyCombo.Key(value) : null;
             var focused = _layout[_row][_col];
             foreach (var (key, cap, _) in _caps)
             {
                 bool isFocused = ReferenceEquals(key, focused), isCurrent = key.Vk == current;
-                cap.Background = new SolidColorBrush(isCurrent ? C(0x84, 0xE0, 0x8C) : isFocused ? C(255, 255, 255, 0x38) : C(255, 255, 255, 0x14));
-                cap.BorderBrush = new SolidColorBrush(isFocused ? Colors.White : Colors.Transparent);
-                cap.BorderThickness = new Thickness(isFocused ? 3 : 0);
+                // Held modifiers: both caps of the modifier get a green outline and tint.
+                bool held = KeyCombo.FlagOf(key.Vk) is int flag && (_modifiers & flag) != 0;
+                cap.Background = new SolidColorBrush(isCurrent ? C(0x84, 0xE0, 0x8C) : held ? C(0x84, 0xE0, 0x8C, 0x40)
+                    : isFocused ? C(255, 255, 255, 0x38) : C(255, 255, 255, 0x14));
+                cap.BorderBrush = new SolidColorBrush(isFocused ? Colors.White : held ? C(0x84, 0xE0, 0x8C) : Colors.Transparent);
+                cap.BorderThickness = new Thickness(isFocused || held ? 3 : 0);
                 ((TextBlock)cap.Child).Foreground = new SolidColorBrush(isCurrent ? C(0x0B, 0x1A, 0x0C) : Colors.White);
             }
+            _pending.Text = _modifiers == 0 ? "" : string.Join(" + ", KeyCombo.ModifierNames(_modifiers, ControllerMap.ModifierName).Append("…"));
+            _pending.Foreground = new SolidColorBrush(C(0x84, 0xE0, 0x8C));
         }
 
         private static Color C(byte r, byte g, byte b, byte a = 255) => ColorHelper.FromArgb(a, r, g, b);

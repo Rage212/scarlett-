@@ -23,7 +23,8 @@ namespace Scarlett.Controls
         internal const double Width = 800, Height = 350;
         private const double TopViewOffset = 75; // the top views are drawn 200 high
 
-        private static readonly Color Line = C(0xB8, 0xC4, 0xBD), Detail = C(0x6F, 0x7B, 0x75), Body = C(0x12, 0x17, 0x14),
+        // Internal so the Controller panel's own marks (shoulder tabs, back paddles) match the drawings.
+        internal static readonly Color Line = C(0xB8, 0xC4, 0xBD), Detail = C(0x6F, 0x7B, 0x75), Body = C(0x12, 0x17, 0x14),
             Glass = C(0x0A, 0x0D, 0x0B), Idle = C(0x1A, 0x20, 0x1D), Mapped = C(0x32, 0x3D, 0x38), Bright = C(0xE6, 0xEB, 0xE8);
         private static readonly ISet<GamepadInputId> NoneMapped = new HashSet<GamepadInputId>();
 
@@ -35,6 +36,19 @@ namespace Scarlett.Controls
         {
             var canvas = new Canvas { Width = Width, Height = Height, IsHitTestVisible = false };
             front(new Pen(canvas, null, NoneMapped, thumbnail));
+            return canvas;
+        }
+
+        /// <summary>
+        /// The front of a device for the Controller panel: every button in <paramref name="selected"/> lit up, the
+        /// <paramref name="mapped"/> ones a shade lighter, and the centre of each front button written to
+        /// <paramref name="anchors"/> (in the 800 × 350 frame) so labels can be connected to it.
+        /// </summary>
+        internal static Canvas FrontView(Action<Pen> front, ISet<GamepadInputId> selected, ISet<GamepadInputId> mapped,
+            IDictionary<GamepadInputId, Windows.Foundation.Point> anchors)
+        {
+            var canvas = new Canvas { Width = Width, Height = Height, IsHitTestVisible = false };
+            front(new Pen(canvas, null, mapped, false, selected) { Anchors = anchors });
             return canvas;
         }
 
@@ -69,8 +83,20 @@ namespace Scarlett.Controls
         }
 
         /// <summary>Draws onto one canvas, lighting up the selected and mapped buttons.</summary>
-        internal sealed class Pen(Canvas canvas, GamepadInputId? selected, ISet<GamepadInputId> mapped, bool thumbnail)
+        /// <param name="selectedSet">More buttons to light up as selected (a group such as A B X Y), besides <paramref name="selected"/>.</param>
+        internal sealed class Pen(Canvas canvas, GamepadInputId? selected, ISet<GamepadInputId> mapped, bool thumbnail,
+            ISet<GamepadInputId>? selectedSet = null)
         {
+            /// <summary>When set, the centre of every front button drawn (sticks, D-pad arms, face buttons) is written here.</summary>
+            public IDictionary<GamepadInputId, Windows.Foundation.Point>? Anchors { get; init; }
+
+            private bool On(GamepadInputId id) => id == selected || selectedSet?.Contains(id) == true;
+
+            private void Anchor(GamepadInputId id, double x, double y)
+            {
+                if (Anchors != null) Anchors[id] = new Windows.Foundation.Point(x, y);
+            }
+
             /// <summary>The device's body: one outline, or with <paramref name="both"/> a left controller and its mirror image.</summary>
             public void Shell(string data, bool both = false)
             {
@@ -106,7 +132,8 @@ namespace Scarlett.Controls
             public void Part(GamepadInputId id, string data, string? label = null, double lx = 0, double ly = 0, double fontSize = 10)
             {
                 if (thumbnail) return;
-                bool on = id == selected, isMapped = mapped.Contains(id);
+                bool on = On(id), isMapped = mapped.Contains(id);
+                if (label != null) Anchor(id, lx, ly);
                 if (on) Add(canvas, ControllerMapPreview.Shape(data, null, new SolidColorBrush(C(0x84, 0xE0, 0x8C, 0x59)), 9, round: true));
                 Draw(data, on ? Accent : isMapped ? Mapped : Idle, on ? Accent : isMapped ? Bright : Line, 1.6);
                 if (label == null) return;
@@ -126,7 +153,7 @@ namespace Scarlett.Controls
                 if (thumbnail) { Draw(Circle(cx, cy, cap), Line, null, 0); return; }
                 Draw(Circle(cx, cy, well), Glass, Detail, 1.5);
                 Part(id, Circle(cx, cy, cap), label, cx, cy, 11);
-                Draw(Circle(cx, cy, cap * 0.68), null, id == selected ? C(0x0B, 0x1A, 0x0C, 0x59) : Detail, 1.2);
+                Draw(Circle(cx, cy, cap * 0.68), null, On(id) ? C(0x0B, 0x1A, 0x0C, 0x59) : Detail, 1.2);
             }
 
             /// <param name="disc">Radius of the round plate under the cross, where the model has one.</param>
@@ -138,6 +165,11 @@ namespace Scarlett.Controls
                 Part(GamepadInputId.DPadRight, Arm(cx, cy, halfWidth, length, 1));
                 Part(GamepadInputId.DPadDown, Arm(cx, cy, halfWidth, length, 2));
                 Part(GamepadInputId.DPadLeft, Arm(cx, cy, halfWidth, length, 3));
+                double reach = length * 0.6;
+                Anchor(GamepadInputId.DPadUp, cx, cy - reach);
+                Anchor(GamepadInputId.DPadRight, cx + reach, cy);
+                Anchor(GamepadInputId.DPadDown, cx, cy + reach);
+                Anchor(GamepadInputId.DPadLeft, cx - reach, cy);
             }
 
             public void Face(double cx, double cy, double gap, double r, double ring = 0)

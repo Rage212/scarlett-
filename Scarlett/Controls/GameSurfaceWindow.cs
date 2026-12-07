@@ -54,6 +54,7 @@ namespace Scarlett.Controls
                 var host = new InterfaceScaleHost();
                 host.Children.Add(_frame);
                 _source.Content = host;
+                PointerHider.Watch(host);
             }
             catch
             {
@@ -69,12 +70,13 @@ namespace Scarlett.Controls
         public void ShowOver(IntPtr targetWindow)
         {
             var display = DisplayArea.GetFromWindowId(Win32Interop.GetWindowIdFromWindow(targetWindow), DisplayAreaFallback.Nearest);
-            RectInt32 bounds = display.OuterBounds;
+            RectInt32 bounds = Services.DevPreview.DemoBounds ?? display.OuterBounds;
             // Prepare the native and XAML bounds while hidden. Showing changes only z-order and visibility.
             SetWindowPos(_hwnd, TopmostWindow, bounds.X, bounds.Y, bounds.Width, bounds.Height, NoActivateFlag);
             _source.SiteBridge.MoveAndResize(new RectInt32(0, 0, bounds.Width, bounds.Height));
             _source.SiteBridge.Show();
             SetWindowPos(_hwnd, TopmostWindow, 0, 0, 0, 0, ShowWindowFlag | NoActivateFlag | 0x0001 | 0x0002);
+            PointerHider.WindowShown("game overlay");
         }
 
         public void Hide() => ShowWindow(_hwnd, 0 /* SW_HIDE */);

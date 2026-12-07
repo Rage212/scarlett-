@@ -45,7 +45,7 @@ namespace Scarlett.Controls
             {
                 var panel = new StackPanel { Spacing = 5, HorizontalAlignment = HorizontalAlignment.Right };
                 panel.Children.Add(Label(L10n.Get("QuickResume"), 12, Muted, true));
-                panel.Children.Add(GameCard(139, 66, GameName, "Suspended"));
+                panel.Children.Add(GameCard(139, 66, GameName, L10n.Get("Suspended")));
                 spotlight.Children.Add(panel);
             }
             Grid.SetRow(spotlight, 1);
@@ -55,7 +55,7 @@ namespace Scarlett.Controls
             {
                 var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
                 strip.Children.Add(Chip(L10n.Get("QuickResume"), Surface));
-                strip.Children.Add(Chip(GameName + " · Suspended", Green, Ink));
+                strip.Children.Add(Chip(L10n.Format("0DotSuspended", GameName), Green, Ink));
                 Grid.SetRow(strip, 2);
                 content.Children.Add(strip);
             }
@@ -82,7 +82,7 @@ namespace Scarlett.Controls
             {
                 var suspended = new StackPanel { Spacing = 5 };
                 suspended.Children.Add(Label(L10n.Get("QuickResume"), 13, Green, true));
-                suspended.Children.Add(GameCard(focusWidth, focusHeight, GameName, "Suspended"));
+                suspended.Children.Add(GameCard(focusWidth, focusHeight, GameName, L10n.Get("Suspended")));
                 var groups = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
                 recent.VerticalAlignment = VerticalAlignment.Bottom;
                 groups.Children.Add(suspended);
@@ -93,8 +93,8 @@ namespace Scarlett.Controls
             Grid.SetRow(shelf, 3);
             content.Children.Add(shelf);
             frame.Children.Add(content);
-            string placement = layout switch { "dock" => "beside the game art", "row" => "at the start of the row, before Jump back in", _ => "above Jump back in" };
-            return Preview(frame, $"Home preview with a suspended game {placement}");
+            string placement = L10n.Get(layout switch { "dock" => "BesideTheGameArt", "row" => "AtTheStartOfTheRowBeforeJumpBackIn", _ => "AboveJumpBackIn" });
+            return Preview(frame, L10n.Format("HomePreviewWithASuspendedGame0", placement));
         }
 
         internal static Viewbox GameMenu(IReadOnlyList<string> tabs)
@@ -114,7 +114,7 @@ namespace Scarlett.Controls
             hero.Children.Add(info);
             var actions = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             actions.Children.Add(Chip(L10n.Get("AResume"), Green, Ink));
-            foreach (string action in new[] { "Home", "Suspend", "Close game", "More" })
+            foreach (string action in new[] { L10n.Get("Home"), L10n.Get("Suspend"), L10n.Get("CloseGame"), L10n.Get("More") })
                 actions.Children.Add(Chip(action, Surface));
             hero.Children.Add(actions);
             Grid.SetRow(hero, 1);
@@ -123,24 +123,24 @@ namespace Scarlett.Controls
             var shelf = new StackPanel { Spacing = 5 };
             shelf.Children.Add(Label(L10n.Get("SwitchTo"), 13, Muted, true));
             var cards = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            cards.Children.Add(GameCard(140, 66, "Fablewood", "Suspended", Color(255, 56, 83, 66)));
-            cards.Children.Add(GameCard(102, 66, "Home", fill: Surface));
+            cards.Children.Add(GameCard(140, 66, "Fablewood", L10n.Get("Suspended"), Color(255, 56, 83, 66)));
+            cards.Children.Add(GameCard(102, 66, L10n.Get("Home"), fill: Surface));
             shelf.Children.Add(cards);
             Grid.SetRow(shelf, 2);
             content.Children.Add(shelf);
             frame.Children.Add(content);
-            return Preview(frame, "In-game menu preview showing Resume, Suspend and the current power mode");
+            return Preview(frame, L10n.Get("InGameMenuPreviewShowingResumeSuspend"));
         }
 
         internal static Viewbox QuickResumeRow(bool suspended)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 9 };
             if (suspended)
-                row.Children.Add(GameCard(170, 94, GameName, "Suspended"));
+                row.Children.Add(GameCard(170, 94, GameName, L10n.Get("Suspended")));
             row.Children.Add(GameCard(134, 94, "Night Circuit", fill: Color(255, 58, 60, 109)));
             row.Children.Add(GameCard(134, 94, "Fablewood", fill: Color(255, 58, 90, 72)));
             row.Children.Add(GameCard(134, 94, "Red Dunes", fill: Color(255, 111, 63, 53)));
-            return Preview(row, suspended ? "Game row with a suspended game at the front" : "Game row with recent games");
+            return Preview(row, L10n.Get(suspended ? "GameRowWithASuspendedGameAtTheFront" : "GameRowWithRecentGames"));
         }
 
         internal static FrameworkElement Navigation(bool gamePass, bool store, bool friends = true)
@@ -172,7 +172,7 @@ namespace Scarlett.Controls
             var cover = GameCard(130, 198, GameName);
             root.Children.Add(cover);
             var details = new StackPanel { Spacing = 9, VerticalAlignment = VerticalAlignment.Center };
-            details.Children.Add(GameCard(290, 130, "", "Banner"));
+            details.Children.Add(GameCard(290, 130, "", L10n.Get("Banner")));
             details.Children.Add(new Border
             {
                 Background = Surface, BorderBrush = Stroke, BorderThickness = new Thickness(1),
@@ -181,16 +181,16 @@ namespace Scarlett.Controls
             });
             Grid.SetColumn(details, 1);
             root.Children.Add(details);
-            return Preview(root, "Community artwork preview with a portrait cover, a wide banner and title lettering");
+            return Preview(root, L10n.Get("CommunityArtworkPreview"));
         }
 
         private static IEnumerable<string> VisibleTabs(bool gamePass, bool store, bool friends)
         {
-            yield return "Home";
-            yield return "Library";
-            if (gamePass) yield return "Game Pass";
-            if (store) yield return "Store";
-            if (friends) yield return "Friends";
+            yield return L10n.Get("Home");
+            yield return L10n.Get("Library");
+            if (gamePass) yield return L10n.Get("GamePass");
+            if (store) yield return L10n.Get("Store");
+            if (friends) yield return L10n.Get("Friends");
         }
 
         private static StackPanel HomeTabs(bool gamePass, bool store, bool friends) => TabBar(VisibleTabs(gamePass, store, friends));

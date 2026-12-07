@@ -29,7 +29,16 @@ namespace Scarlett.Services.Power
             new("ROG Ally", "RC71L", 30),
         };
 
+        /// <summary>
+        /// The original Ally and the Ally X have no Xbox button (the Xbox Allys do), so nothing on them opens Game Bar
+        /// or Task View the way Windows does on that button.
+        /// </summary>
+        public bool HasXboxButton => BoardPrefix is not ("RC71L" or "RC72L");
+
         private static readonly Lazy<(AllyModel? Known, AllyModel? Unrecognized)> Detected = new(Detect);
+
+        /// <summary>Development only (see DevPreview): detect an Ally with this board code instead of the PC Scarlett runs on.</summary>
+        internal static string? PreviewBoard { get; set; }
 
         /// <summary>This device, or null when it isn't a known ROG Ally.</summary>
         public static AllyModel? Current => Detected.Value.Known;
@@ -40,10 +49,11 @@ namespace Scarlett.Services.Power
         /// </summary>
         public static AllyModel? Unrecognized => Detected.Value.Unrecognized;
 
-        internal (int Sustained, int SlowBoost, int FastBoost) PowerLimits(int watts)
+        /// <param name="floor">Lowest limit written: <see cref="MinWatts"/>, lower only for download mode's dark override.</param>
+        internal (int Sustained, int SlowBoost, int FastBoost) PowerLimits(int watts, int floor = MinWatts)
         {
             // Boost limits match the sustained one, so the setting is what the handheld draws (on every model, the X20 too).
-            int sustained = Math.Clamp(watts, MinWatts, MaxWatts);
+            int sustained = Math.Clamp(watts, Math.Min(floor, MinWatts), MaxWatts);
             return (sustained, sustained, sustained);
         }
 
@@ -82,6 +92,7 @@ namespace Scarlett.Services.Power
                 string product = bios?.GetValue("SystemProductName") as string ?? ""; // e.g. "ROG Xbox Ally X RC73XA_RC73XA"
                 string board = bios?.GetValue("BaseBoardProduct") as string ?? "";
                 string boardMaker = bios?.GetValue("BaseBoardManufacturer") as string ?? "";
+                if (PreviewBoard is { } preview) (maker, boardMaker, product, board) = ("ASUSTeK COMPUTER INC.", "ASUSTeK COMPUTER INC.", "", preview);
                 var model = Match(maker, boardMaker, product, board);
                 var unrecognized = MatchUnrecognized(maker, boardMaker, product, board);
                 if (model == null)

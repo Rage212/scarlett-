@@ -11,7 +11,7 @@ namespace Scarlett.Services.Downloads
     /// <summary>Uninstalls games without opening their store app.</summary>
     public static class Uninstaller
     {
-        public static bool CanUninstall(Game g) => !g.IsApp && g.Source != GameSource.Manual;
+        public static bool CanUninstall(Game g) => !g.IsApp && g.Source is not (GameSource.Manual or GameSource.Emulated);
 
         public static async Task UninstallAsync(Game g)
         {
@@ -22,7 +22,7 @@ namespace Scarlett.Services.Downloads
                 case GameSource.Epic: await EpicAsync(g); break;
                 case GameSource.Xbox: await XboxAsync(g); break;
                 case GameSource.Gog: await GogAsync(g); break;
-                default: throw new InvalidOperationException("This entry can only be removed from the library");
+                default: throw new InvalidOperationException(L10n.Get("ThisEntryCanOnlyBeRemovedFromTheLibrary"));
             }
             await LibraryService.ForceRefreshAsync();
         }
@@ -30,11 +30,11 @@ namespace Scarlett.Services.Downloads
         /// <summary>Delete the game's files and manifest with Steam closed, then start Steam again silently.</summary>
         private static async Task SteamAsync(Game g)
         {
-            if (SteamInstaller.RunningAppId() != 0) throw new InvalidOperationException("Close the Steam game you're playing first");
-            var steam = GameSources.SteamPath() ?? throw new InvalidOperationException("Steam isn't installed");
+            if (SteamInstaller.RunningAppId() != 0) throw new InvalidOperationException(L10n.Get("CloseTheSteamGameYouRePlayingFirst"));
+            var steam = GameSources.SteamPath() ?? throw new InvalidOperationException(L10n.Get("SteamIsnTInstalled"));
             var manifest = GameSources.SteamAppsFolders()
                 .Select(d => Path.Combine(d, $"appmanifest_{g.SourceId}.acf"))
-                .FirstOrDefault(File.Exists) ?? throw new InvalidOperationException("Steam's record of this game is missing");
+                .FirstOrDefault(File.Exists) ?? throw new InvalidOperationException(L10n.Get("SteamSRecordOfThisGameIsMissing"));
 
             bool steamWasRunning = Process.GetProcessesByName("steam").Length > 0;
             if (steamWasRunning)
@@ -53,7 +53,7 @@ namespace Scarlett.Services.Downloads
         private static async Task EpicAsync(Game g)
         {
             if (!File.Exists(Legendary.Exe) || !await Legendary.IsSignedInAsync())
-                throw new InvalidOperationException("Sign in to Epic Games in Settings first");
+                throw new InvalidOperationException(L10n.Get("SignInToEpicGamesInSettingsFirst"));
             await Legendary.RunAsync("-y egl-sync --one-shot"); // make sure Legendary knows games the Epic launcher installed
             var (code, output) = await Legendary.RunAsync($"-y uninstall {g.SourceId}");
             if (code != 0) throw new InvalidOperationException(output.Trim().Split('\n')[^1].Trim());
@@ -64,7 +64,7 @@ namespace Scarlett.Services.Downloads
         {
             var pm = new Windows.Management.Deployment.PackageManager();
             var pkg = pm.FindPackagesForUser(string.Empty, g.SourceId).FirstOrDefault()
-                      ?? throw new InvalidOperationException("The game's package wasn't found");
+                      ?? throw new InvalidOperationException(L10n.Get("TheGameSPackageWasnTFound"));
             var result = await pm.RemovePackageAsync(pkg.Id.FullName);
             if (result.ExtendedErrorCode != null) throw new InvalidOperationException(result.ErrorText);
         }
@@ -72,7 +72,7 @@ namespace Scarlett.Services.Downloads
         private static async Task GogAsync(Game g)
         {
             var uninstaller = g.InstallDir == null ? null : Directory.EnumerateFiles(g.InstallDir, "unins*.exe").FirstOrDefault();
-            if (uninstaller == null) throw new InvalidOperationException("GOG's uninstaller wasn't found");
+            if (uninstaller == null) throw new InvalidOperationException(L10n.Get("GOGSUninstallerWasnTFound"));
             var p = Process.Start(new ProcessStartInfo(uninstaller, "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART") { UseShellExecute = true });
             if (p != null) await p.WaitForExitAsync();
         }

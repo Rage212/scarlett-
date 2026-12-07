@@ -82,14 +82,17 @@ namespace Scarlett.Services.Power
 
         public static bool IsPresent(uint device) => Get(device) is int v && (v & 0x00010000) != 0;
 
-        public static bool Set(uint device, int value)
+        public static bool Set(uint device, int value) => Write(device, value) == 1;
+
+        /// <summary>Write a value and return the firmware's answer (1 = accepted), or null when the call itself failed.</summary>
+        public static int? Write(uint device, int value)
         {
             var args = new byte[8];
             BitConverter.GetBytes(device).CopyTo(args, 0);
             BitConverter.GetBytes(value).CopyTo(args, 4);
             var r = Call(DEVS, args);
-            DebugLogger.Log($"[ACPI] set 0x{device:X8} = {value} → {r}");
-            return r == 1;
+            DebugLogger.Log($"[ACPI] set 0x{device:X8} = {value} → {r?.ToString() ?? "no answer"}");
+            return r;
         }
     }
 }

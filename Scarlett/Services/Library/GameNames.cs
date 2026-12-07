@@ -10,24 +10,27 @@ namespace Scarlett.Services.Library
     public static class GameNames
     {
         /// <summary>Show the custom name if there is one, otherwise the store's. Safe to call more than once.</summary>
-        public static void Apply(Game g)
+        public static void Apply(Game g) => Apply(g, GameDisplayName.Code(), null);
+
+        public static void Apply(IEnumerable<Game> games)
+        {
+            var code = GameDisplayName.Code();
+            var apps = code == null ? null : GameDisplayName.Apps(); // once for the whole library, not per game
+            foreach (var g in games) Apply(g, code, apps);
+        }
+
+        private static void Apply(Game g, string? code, IReadOnlyDictionary<string, SteamAppInfo.App>? apps)
         {
             var store = g.StoreName ?? g.Name;
             if (SettingsStore.Data.GameNames.TryGetValue(g.Key, out var custom) && !string.IsNullOrWhiteSpace(custom))
             {
                 g.StoreName = store;
                 g.Name = custom;
+                return;
             }
-            else if (g.StoreName != null)
-            {
-                g.Name = g.StoreName;
-                g.StoreName = null;
-            }
-        }
-
-        public static void Apply(IEnumerable<Game> games)
-        {
-            foreach (var g in games) Apply(g);
+            var display = GameDisplayName.Of(g, store, code, apps);
+            g.Name = display;
+            g.StoreName = display == store ? null : store;
         }
 
         public static bool IsRenamed(Game g) => SettingsStore.Data.GameNames.ContainsKey(g.Key);
@@ -36,7 +39,7 @@ namespace Scarlett.Services.Library
         public static void Set(Game g, string? name)
         {
             name = name?.Trim();
-            if (string.IsNullOrEmpty(name) || name == (g.StoreName ?? g.Name))
+            if (string.IsNullOrEmpty(name) || name == (g.StoreName ?? g.Name) || name == g.Name)
                 SettingsStore.Data.GameNames.Remove(g.Key);
             else
                 SettingsStore.Data.GameNames[g.Key] = name;

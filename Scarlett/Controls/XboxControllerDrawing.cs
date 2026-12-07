@@ -32,7 +32,8 @@ namespace Scarlett.Controls
         internal static FrameworkElement Create(GamepadInputId? selected, ISet<GamepadInputId> mapped, string? buttonName, string? key) =>
             LineDrawing.Create(DrawFront, DrawTop, selected, mapped, buttonName, key);
 
-        private static void DrawFront(Pen p)
+        /// <summary>Draws the front view (for the Controller panel's own picture, <see cref="LineDrawing.FrontView"/>).</summary>
+        internal static void DrawFront(Pen p)
         {
             p.Shell(Body);
             p.MarkPair("M208,76 C270,46 340,52 381,70", 1.4);          // lower edge of the top plate

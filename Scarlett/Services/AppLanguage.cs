@@ -24,6 +24,16 @@ namespace Scarlett.Services
             }
         }
 
+        /// <summary>The tag in effect: the language picked in Settings, or else Windows' first choice.</summary>
+        internal static string Tag
+        {
+            get
+            {
+                try { return ApplicationLanguages.Languages.FirstOrDefault() ?? "en-US"; }
+                catch (Exception ex) { DebugLogger.Log($"[Language] could not read the language list: {ex.Message}"); return "en-US"; }
+            }
+        }
+
         /// <summary>The languages Scarlett ships, from its packaged resources (every Strings/&lt;tag&gt; folder).</summary>
         internal static IReadOnlyList<string> Available
         {

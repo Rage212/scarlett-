@@ -70,7 +70,7 @@ namespace Scarlett.Controls
             BorderThickness = new Thickness(Math.Max(2, fontSize / 16)),
             Child = new TextBlock
             {
-                Text = key ?? "Unmapped", FontSize = fontSize, FontWeight = FontWeights.Bold,
+                Text = key ?? L10n.Get("Unmapped"), FontSize = fontSize, FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(key != null ? Accent : C(0xA3, 0xAB, 0xA6)),
                 HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             },

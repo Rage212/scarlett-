@@ -12,7 +12,6 @@ namespace Scarlett.Services
         private static DispatcherQueue? _dispatcher;
         private static DispatcherQueueTimer? _fallback;
         private static IntPtr _hook;
-        private static IntPtr _lastWindow;
         private static bool _pending;
 
         internal static event Action? Changed;
@@ -21,14 +20,20 @@ namespace Scarlett.Services
         {
             if (_dispatcher != null) return;
             _dispatcher = dispatcher;
-            _lastWindow = LaunchMonitor.Foreground;
             _hook = SetWinEventHook(SystemForeground, SystemForeground, IntPtr.Zero, Callback, 0, 0, 0);
             if (_hook != IntPtr.Zero) return;
 
             DebugLogger.Log("[Focus] foreground hook unavailable; checking once per second");
             _fallback = dispatcher.CreateTimer();
             _fallback.Interval = TimeSpan.FromSeconds(1);
-            _fallback.Tick += (_, _) => Notify();
+            var last = LaunchMonitor.Foreground;
+            _fallback.Tick += (_, _) =>
+            {
+                var window = LaunchMonitor.Foreground;
+                if (window == last) return;
+                last = window;
+                Notify();
+            };
             _fallback.Start();
         }
 
@@ -51,9 +56,9 @@ namespace Scarlett.Services
         {
             _pending = false;
             if (_dispatcher == null) return;
-            var window = LaunchMonitor.Foreground;
-            if (window == _lastWindow) return;
-            _lastWindow = window;
+            // Every listener reads the current state, so each change is passed on even when the front window ends up
+            // the one seen last time: Scarlett can read itself as not in front in between (while it is being shown and
+            // Windows hasn't handed it the foreground yet), and skipping the event left it acting as if it were behind.
             Changed?.Invoke();
         }
 

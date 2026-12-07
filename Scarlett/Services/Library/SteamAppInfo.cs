@@ -18,7 +18,7 @@ namespace Scarlett.Services.Library
     {
         private const uint V27 = 0x07564427, V28 = 0x07564428, V29 = 0x07564429;
 
-        public sealed record App(string Name, string? Type)
+        public sealed record App(string Name, string? Type, IReadOnlyDictionary<string, string>? LocalizedNames = null)
         {
             /// <summary>Steam calls it a game. Software ("Application"), tools, DLC, soundtracks and videos aren't.</summary>
             public bool IsGame => Type == null || Type.Equals("game", StringComparison.OrdinalIgnoreCase);
@@ -76,13 +76,23 @@ namespace Scarlett.Services.Library
                         var root = Node(b, ref k, strings, next);
                         var common = (root.GetValueOrDefault("appinfo") as Dictionary<string, object>)?.GetValueOrDefault("common") as Dictionary<string, object>;
                         if (common?.GetValueOrDefault("name") is string name && name.Length > 0)
-                            result[id] = new App(name, common.GetValueOrDefault("type") as string);
+                            result[id] = new App(name, common.GetValueOrDefault("type") as string, Localized(common));
                     }
                     i = next;
                 }
             }
             catch (Exception ex) { DebugLogger.Log($"[Steam] appinfo.vdf unreadable: {ex.Message}"); }
             return result;
+        }
+
+        /// <summary>The names Steam keeps per language ("schinese", "japanese", …), or null when the app has none.</summary>
+        private static IReadOnlyDictionary<string, string>? Localized(Dictionary<string, object> common)
+        {
+            if (common.GetValueOrDefault("name_localized") is not Dictionary<string, object> raw) return null;
+            var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (language, value) in raw)
+                if (value is string text && text.Length > 0) map[language] = text;
+            return map.Count > 0 ? map : null;
         }
 
         private static uint U32(byte[] b, ref int i) { uint v = BitConverter.ToUInt32(b, i); i += 4; return v; }

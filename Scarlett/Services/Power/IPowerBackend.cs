@@ -24,8 +24,18 @@ namespace Scarlett.Services.Power
         /// <summary>Why limits can't be written on this device (shown to the user), or null when they can. Asked once, at start.</summary>
         string? Unavailable();
 
-        /// <summary>Make the device run at this limit. <paramref name="changed"/> is false for the periodic re-check of the same limit.</summary>
-        void Apply(int watts, PowerSource source, bool changed);
+        /// <summary>
+        /// Whether download mode's dark override may go below <see cref="PowerService.MinWatts"/> here (down to
+        /// Sleep.DarkLimit.Lowest). Only where Scarlett writes the firmware's limits itself and lower values are known to be taken.
+        /// </summary>
+        bool LowerDarkLimit { get; }
+
+        /// <summary>
+        /// Make the device run at this limit. <paramref name="changed"/> is false for the periodic re-check of the same limit.
+        /// <paramref name="floor"/> is the lowest limit that may be written: <see cref="PowerService.MinWatts"/>, lower only
+        /// for the dark override on a backend with <see cref="LowerDarkLimit"/>.
+        /// </summary>
+        void Apply(int watts, PowerSource source, bool changed, int floor);
 
         /// <summary>Give the limits back to the firmware or the maker's software.</summary>
         void Restore();
@@ -33,10 +43,21 @@ namespace Scarlett.Services.Power
         /// <summary>Control just moved between Scarlett and the maker's software: forget what was remembered for the old owner.</summary>
         void ControlChanged();
 
-        /// <summary>Switch the maker's software off (Scarlett takes over) or back on. Shows one admin prompt.</summary>
-        Task<bool> SetOemSoftwareEnabledAsync(bool enabled);
+        /// <summary>
+        /// The handoff, one admin prompt: switch the maker's software off or back on. <paramref name="scarlett"/>: the
+        /// device goes to Scarlett; when both are false it goes to a third-party app. <paramref name="others"/> is the
+        /// PowerShell that switches the third-party apps (<see cref="ControlSoftware"/>), run in the same prompt.
+        /// <paramref name="onStep"/> gets the handoff's progress markers as they are written (ArmouryCrateServices.RunElevatedAsync).
+        /// </summary>
+        Task<bool> SetOemSoftwareEnabledAsync(bool enabled, bool scarlett, string others, Action<string>? onStep = null);
 
         /// <summary>With Scarlett in control: why the maker's software is no longer switched off, or null when it still is.</summary>
         string? TakenBackReason();
+
+        /// <summary>
+        /// The counterpart of <see cref="TakenBackReason"/>: true when the maker's software is switched off the way
+        /// Scarlett's handoff leaves it, whatever the setting says. False when unsure. Needs no admin rights, never throws.
+        /// </summary>
+        bool OemSoftwareSwitchedOff();
     }
 }

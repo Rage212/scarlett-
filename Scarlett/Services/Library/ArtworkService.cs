@@ -105,6 +105,51 @@ namespace Scarlett.Services.Library
             return await InFlight.GetOrAdd(file, f => new Lazy<Task<string?>>(() => Task.Run(() => FetchAsync(game, kind, f)))).Value;
         }
 
+        /// <summary>
+        /// An emulated game's tile: its platform's cartridge or case with the game's art on the label (see
+        /// <see cref="CartridgeArt"/>). Drawn once per game and art, then served from the cache.
+        /// </summary>
+        /// <param name="early">
+        /// Called with a tile that has the game's name on its label when the art still has to be downloaded, so there is
+        /// something to show meanwhile.
+        /// </param>
+        public static async Task<string?> CartridgeAsync(Game game, Action<string>? early = null)
+        {
+            var template = CartridgeTemplates.For(EmuPlatforms.Get(game.Platform));
+            var kinds = CartridgeArt.ArtOrder(template);
+            if (early != null && !kinds.Any(k => File.Exists(CachePath(game, k))) && await DrawCartridgeAsync(game, template, null) is string plain)
+                early(plain);
+
+            string? art = null;
+            foreach (var kind in kinds)
+                if ((art = await GetAsync(game, kind)) != null) break;
+            return await DrawCartridgeAsync(game, template, art);
+        }
+
+        private static async Task<string?> DrawCartridgeAsync(Game game, CartridgeTemplate template, string? art)
+        {
+            // Named for everything that's drawn, so new art, a new name or a changed drawing gets a new tile.
+            string drawn = $"{CartridgeArt.Version}|{template.Id}|{game.Name}|{art}|{(art == null ? 0 : File.GetLastWriteTimeUtc(art).Ticks)}";
+            string prefix = Safe(game.Key) + (art == null ? "_cartname_" : "_cart_");
+            string file = Path.Combine(CacheDir, prefix + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(drawn)), 0, 6) + ".png");
+            if (File.Exists(file)) return file;
+            return await InFlight.GetOrAdd(file, f => new Lazy<Task<string?>>(() => Task.Run(() =>
+            {
+                try
+                {
+                    foreach (var old in Directory.EnumerateFiles(CacheDir, prefix + "*")) TryDelete(old);
+                    CartridgeArt.Render(template, game.Name, art, f);
+                    return (string?)f;
+                }
+                catch (Exception ex)
+                {
+                    DebugLogger.Log($"[Art] cartridge for {game.Key} failed: {ex.Message}");
+                    return null;
+                }
+                finally { InFlight.TryRemove(f, out _); }
+            }))).Value;
+        }
+
         /// <summary>Official store and SteamGridDB choices for a game or an explicit artwork search.</summary>
         public static async Task<List<ArtChoice>> GetChoicesAsync(Game game, ArtKind kind, string? search = null)
         {
@@ -320,6 +365,9 @@ namespace Scarlett.Services.Library
                     bool landscape = kind == ArtKind.Landscape;
                     if (landscape && game.Source == GameSource.Steam && game.LocalLandscape is string header
                         && CopyLocal(header, file)) return file;
+                    // An emulated game's box art that ES-DE or RetroArch already scraped is the right edition of the game.
+                    if (kind == ArtKind.Cover && game.Source == GameSource.Emulated && game.LocalCover is string scraped
+                        && CopyLocal(scraped, file + "_local")) return file + "_local";
 
                     var miss = file + ".miss";
                     bool recentlyMissed = File.Exists(miss) && DateTime.UtcNow - File.GetLastWriteTimeUtc(miss) < MissRetry;
@@ -331,6 +379,7 @@ namespace Scarlett.Services.Library
                         if (!landscape && game.Source == GameSource.Steam && LocalSource(game, kind) is string steamLocal
                             && CopyLocal(steamLocal, file)) return file;
                         if (await DownloadSteamOrCommunityArtAsync(game, kind, file)) return file;
+                        if (kind == ArtKind.Cover && game.Source == GameSource.Emulated && await DownloadLibretroBoxArtAsync(game, file)) return file;
                         File.WriteAllText(miss, "");
                     }
 
@@ -379,6 +428,26 @@ namespace Scarlett.Services.Library
             if (ApiKey != null)
                 foreach (var choice in (await SgdbListAsync(game, kind)).Take(landscape ? 3 : 1))
                     if (await DownloadAsync(choice.Url, file)) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Box art from the libretro thumbnail set (the one RetroArch downloads from), found by the ROM's file name. It
+        /// needs no account, so emulated games get art even without a SteamGridDB key.
+        /// </summary>
+        private static async Task<bool> DownloadLibretroBoxArtAsync(Game game, string file)
+        {
+            if (EmuPlatforms.Get(game.Platform).Libretro is not string system) return false;
+            // The set is named after ROM files. A PS3 or Wii U game's file is a program inside its folder (EBOOT.BIN), so
+            // only its title can match.
+            string rom = game.SourceId.Split('#')[0];
+            bool namedFile = Path.GetExtension(rom).ToLowerInvariant() is not (".rpx" or ".xex")
+                             && !Path.GetFileName(rom).Equals("EBOOT.BIN", StringComparison.OrdinalIgnoreCase);
+            foreach (var name in new[] { namedFile ? Path.GetFileNameWithoutExtension(rom) : game.MatchName, game.MatchName }.Distinct())
+            {
+                var url = $"https://thumbnails.libretro.com/{Uri.EscapeDataString(system)}/Named_Boxarts/{Uri.EscapeDataString(RomNames.ThumbnailName(name))}.png";
+                if (await DownloadAsync(url, file)) return true;
+            }
             return false;
         }
 
@@ -554,14 +623,28 @@ namespace Scarlett.Services.Library
         private static IEnumerable<string> SteamCdnUrls(string appId, ArtKind kind)
         {
             var root = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/";
-            switch (kind)
+            var language = GameDisplayName.ArtCode();
+            return kind switch
             {
-                case ArtKind.Cover: yield return root + "library_600x900_2x.jpg"; yield return root + "library_600x900.jpg"; break;
-                case ArtKind.Landscape: yield return root + "header.jpg"; break;
-                case ArtKind.Hero: yield return root + "library_hero.jpg"; break;
-                case ArtKind.Square: yield break; // Steam has no square art
-                default: yield return root + "logo.png"; break;
-            }
+                ArtKind.Cover => SteamArtUrls(root, "library_600x900", ".jpg", language, true),
+                ArtKind.Landscape => SteamArtUrls(root, "header", ".jpg", language, false),
+                ArtKind.Hero => SteamArtUrls(root, "library_hero", ".jpg", language, true),
+                ArtKind.Logo => SteamArtUrls(root, "logo", ".png", language, true),
+                _ => Array.Empty<string>(), // Steam has no square art
+            };
+        }
+
+        /// <summary>
+        /// One image in the languages Steam may have it in, then in English: only some games ship translated art, so a
+        /// missing file answers 404 and the next name is tried. A translated picture wins over a sharper one, and 2x over
+        /// 1x when the language is the same.
+        /// </summary>
+        private static IEnumerable<string> SteamArtUrls(string root, string name, string extension, string? language, bool twoX)
+        {
+            if (language != null && twoX) yield return $"{root}{name}_{language}_2x{extension}";
+            if (language != null) yield return $"{root}{name}_{language}{extension}";
+            if (twoX) yield return $"{root}{name}_2x{extension}";
+            yield return $"{root}{name}{extension}";
         }
 
         /// <summary>Finds the Steam app ID for Steam games and exact matches from other stores.</summary>
@@ -668,7 +751,7 @@ namespace Scarlett.Services.Library
             };
             using var doc = await GetJsonAsync($"https://www.steamgriddb.com/api/v2/{path}/{gamePath}{query}");
             if (doc == null || !doc.RootElement.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Array) return new();
-            var items = new List<(int Score, ArtChoice Choice)>();
+            var items = new List<(int Rank, int Score, ArtChoice Choice)>();
             foreach (var i in data.EnumerateArray())
             {
                 var url = i.TryGetProperty("url", out var u) ? u.GetString() : null;
@@ -677,9 +760,26 @@ namespace Scarlett.Services.Library
                 int score = i.TryGetProperty("score", out var sc) && sc.ValueKind == JsonValueKind.Number ? sc.GetInt32() : 0;
                 int up = i.TryGetProperty("upvotes", out var uv) && uv.ValueKind == JsonValueKind.Number ? uv.GetInt32() : 0;
                 var style = i.TryGetProperty("style", out var st) ? st.GetString() : null;
-                items.Add((score * 1000 + up, new ArtChoice($"SteamGridDB · {style ?? "art"} · ▲{up}", thumb, url)));
+                // A logo has the game's title in it, so the ones in the language in use come first (Steam itself ships no
+                // logo for newer games, which leaves the community's).
+                var language = i.TryGetProperty("language", out var lg) && lg.ValueKind == JsonValueKind.String ? lg.GetString() : null;
+                items.Add((kind == ArtKind.Logo ? LanguageRank(language) : 0, score * 1000 + up,
+                    new ArtChoice($"SteamGridDB · {style ?? "art"} · ▲{up}", thumb, url)));
             }
-            return items.OrderByDescending(x => x.Score).Select(x => x.Choice).ToList();
+            return items.OrderByDescending(x => x.Rank).ThenByDescending(x => x.Score).Select(x => x.Choice).ToList();
+        }
+
+        /// <summary>
+        /// Where a SteamGridDB logo's language ("en", "zh-cn", …) stands for us: 2 for the language in use, 1 for a logo
+        /// that names none, 0 for another language. Chinese counts as the language in use for both scripts, since a title
+        /// in Traditional characters is closer than an English one.
+        /// </summary>
+        private static int LanguageRank(string? language)
+        {
+            if (language == null) return 1;
+            var tag = AppLanguage.Tag.Replace('_', '-');
+            int dash = tag.IndexOf('-');
+            return language.StartsWith(dash < 0 ? tag : tag[..dash], StringComparison.OrdinalIgnoreCase) ? 2 : 0;
         }
 
         private static async Task<int?> SgdbGameIdAsync(string name)
@@ -765,7 +865,14 @@ namespace Scarlett.Services.Library
 
         // Keep new Steam-sized results separate so a refresh can replace old Store art without losing its fallback.
         private static string CachePath(Game game, ArtKind kind) =>
-            LegacyCachePath(game, kind) + (kind == ArtKind.Landscape ? "_steam_header" : "");
+            LegacyCachePath(game, kind) + LanguagePart(game) + (kind == ArtKind.Landscape ? "_steam_header" : "");
+
+        /// <summary>
+        /// Steam has some art per language, so the language belongs in the file name: without it, changing the language
+        /// would keep showing the picture found for the old one. English art has no suffix, so English keeps the old names.
+        /// </summary>
+        private static string LanguagePart(Game game) =>
+            game.Source == GameSource.Steam && GameDisplayName.ArtCode() is string language ? "_" + language : "";
 
         private static void DeleteCached(Game game, ArtKind kind)
         {

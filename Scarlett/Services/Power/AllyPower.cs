@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Scarlett.Services.Power
@@ -18,8 +19,29 @@ namespace Scarlett.Services.Power
         private bool _switchingPlan;
         private Guid? _planBeforeScarlett;
         private static Dictionary<string, Guid>? _plans;
+        /// <summary>Development preview on a PC that isn't an Ally: say what would be done, do nothing.</summary>
+        private readonly bool _preview = AllyModel.PreviewBoard != null;
 
-        private AllyPower(AllyModel model) => _model = model;
+        /// <summary>The firmware value of the fan profile this session wrote last (<see cref="FanProfiles"/>), or null.</summary>
+        private int? _fanWritten;
+        /// <summary>Power was handed back or control changed hands since <see cref="_fanWritten"/>: a chosen profile is written again.</summary>
+        private bool _fanStale;
+        private readonly Lazy<bool> _fanProfiles;
+
+        private AllyPower(AllyModel model)
+        {
+            _model = model;
+            // The same presence check the Linux asus-wmi driver makes before it offers platform profiles.
+            _fanProfiles = new(() =>
+            {
+                if (_preview) { DebugLogger.Log("[Power] fan profiles: available (preview)"); return true; }
+                bool present = AsusAcpi.IsPresent(AsusAcpi.PerformanceMode);
+                // The raw status too: whether the firmware has the setting at all, and what it reports.
+                var status = AsusAcpi.Get(AsusAcpi.PerformanceMode);
+                DebugLogger.Log($"[Power] fan profiles: {(present ? "available" : "not offered by this device")} (mode setting 0x{AsusAcpi.PerformanceMode:X8} status {(status is int s ? "0x" + s.ToString("X8") : "no answer")})");
+                return present;
+            });
+        }
 
         /// <summary>
         /// The Ally this device is: a recognized one, or a newer one Scarlett doesn't know yet, with safe limits
@@ -36,35 +58,118 @@ namespace Scarlett.Services.Power
         public bool Busy => _switchingPlan;
 
         // ASUS's ATKACPI driver ships with every Ally; it's only missing when ASUS's software was removed.
-        public string? Unavailable() => AsusAcpi.Available ? null : L10n.Get("PowerUnavailableNoAsusDriver");
+        public string? Unavailable() => _preview || AsusAcpi.Available ? null : L10n.Get("PowerUnavailableNoAsusDriver");
 
-        public void Apply(int watts, PowerSource source, bool changed)
+        /// <summary>
+        /// Other tools write 5 W through the same interface on Ally handhelds; whether the firmware takes it shows in the
+        /// write's answer, and a rejection falls back to 7 W (<see cref="PowerService.LimitWritten"/>).
+        /// </summary>
+        public bool LowerDarkLimit => true;
+
+        public void Apply(int watts, PowerSource source, bool changed, int floor)
         {
-            if (changed) _ = SwitchModeThenApplyAsync(watts, source);
-            else WriteLimits(watts); // enforce exact limits
+            if (_preview) { if (changed) DebugLogger.Log($"[Power] preview: would switch Armoury Crate's mode and write {watts} W"); }
+            else if (changed) _ = SwitchModeThenApplyAsync(watts, source, floor);
+            else QueueWriteLimits(watts, floor); // enforce exact limits
         }
 
-        public void ControlChanged() => _planBeforeScarlett = null;
+        private Task _writes = Task.CompletedTask;
 
-        public Task<bool> SetOemSoftwareEnabledAsync(bool enabled) => ArmouryCrateServices.SetEnabledAsync(enabled);
+        /// <summary>
+        /// The driver calls take a few milliseconds and the limits are re-applied every few seconds: write them in order
+        /// on a pool thread, so the UI thread doesn't drop frames each time.
+        /// </summary>
+        private Task QueueWriteLimits(int watts, int floor) =>
+            _writes = _writes.ContinueWith(_ =>
+            {
+                try { WriteLimits(watts, floor); }
+                catch (Exception ex) { DebugLogger.Log($"[Power] writing limits failed: {ex.Message}"); }
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
 
-        public string? TakenBackReason() => ArmouryCrateServices.TakenBackReason();
+        public void ControlChanged()
+        {
+            _planBeforeScarlett = null;
+            // The software that had the device in between may have set its own mode: a chosen profile is written again.
+            // What was written is kept, so going back to Automatic still puts the limit's mode back.
+            _fanStale = true;
+        }
 
-        private void WriteLimits(int watts)
+        /// <summary>Whether this device offers the firmware's fan profiles (an Ally whose firmware has the mode setting).</summary>
+        internal static bool FanProfilesAvailable => PowerService.Backend is AllyPower ally && ally._fanProfiles.Value;
+
+        /// <summary>
+        /// Choose the fan mode (a <see cref="FanProfiles"/> id). Saved, then written with the power limits the next time
+        /// Scarlett applies them, which is straight away. Returns an error, or null.
+        /// </summary>
+        internal static string? SetFanMode(string? id)
+        {
+            if (!FanProfilesAvailable) return "This device doesn't offer fan profiles";
+            if (!PowerService.ScarlettControl) return "Fan mode needs Scarlett to control performance";
+            string choice = FanProfiles.Normalize(id);
+            if (FanProfiles.Normalize(SettingsStore.Data.FanMode) == choice) return null;
+            SettingsStore.Data.FanMode = choice;
+            SettingsStore.Save();
+            DebugLogger.Log($"[Power] fan mode → {choice}");
+            PowerService.Reapply();
+            return null;
+        }
+
+        // Scarlett's widget stays in Game Bar's device slot unless Armoury Crate itself gets the device (ChangeScript).
+        public Task<bool> SetOemSoftwareEnabledAsync(bool enabled, bool scarlett, string others, Action<string>? onStep = null)
+        {
+            if (!_preview) return ArmouryCrateServices.SetEnabledAsync(enabled, scarlettWidget: !enabled, others, onStep);
+            DebugLogger.Log($"[Power] preview: would switch Armoury Crate {(enabled ? "back on" : "off")} (admin prompt)");
+            return Task.FromResult(true);
+        }
+
+        public string? TakenBackReason() => _preview ? null : ArmouryCrateServices.TakenBackReason();
+
+        public bool OemSoftwareSwitchedOff() => ArmouryCrateServices.SwitchedOff();
+
+        /// <summary>
+        /// The fan profile, written before the limits that follow it: writing the firmware's mode can load that mode's own
+        /// limits, which the limits written next replace. Nothing is written under Automatic unless a chosen profile was
+        /// (<see cref="FanProfiles.ToWrite"/>).
+        /// </summary>
+        private void WriteFanMode(int watts)
+        {
+            if (!_fanProfiles.Value) return;
+            string choice = FanProfiles.Normalize(SettingsStore.Data.FanMode);
+            string mode = PowerService.ModeFor(watts);
+            if (FanProfiles.ToWrite(choice, mode, _fanWritten, _fanStale) is not int policy)
+            {
+                _fanWritten = FanProfiles.PolicyFor(choice);
+                _fanStale = false;
+                return;
+            }
+            var answer = AsusAcpi.Write(AsusAcpi.PerformanceMode, policy);
+            string what = choice == FanProfiles.Automatic ? $"automatic, following {mode}" : choice;
+            // Not taken: leave what was remembered, so the next change asks again.
+            if (answer == 1)
+            {
+                _fanWritten = FanProfiles.PolicyFor(choice);
+                _fanStale = false;
+                DebugLogger.Log($"[Power] fan mode {what}: wrote policy {policy}, firmware took it");
+            }
+            else DebugLogger.Log($"[Power] fan mode {what}: wrote policy {policy}, not taken ({answer?.ToString() ?? "no answer"})");
+        }
+
+        private void WriteLimits(int watts, int floor)
         {
             var model = _model;
             // Keep boost limits at the sustained target unless the firmware requires a higher minimum.
-            var (sustained, slowBoost, fastBoost) = model.PowerLimits(watts);
-            AsusAcpi.Set(AsusAcpi.SustainedLimit, sustained);
-            AsusAcpi.Set(AsusAcpi.SlowBoostLimit, slowBoost);
-            AsusAcpi.Set(AsusAcpi.FastBoostLimit, fastBoost);
+            var (sustained, slowBoost, fastBoost) = model.PowerLimits(watts, floor);
+            var a = AsusAcpi.Write(AsusAcpi.SustainedLimit, sustained);
+            var b = AsusAcpi.Write(AsusAcpi.SlowBoostLimit, slowBoost);
+            var c = AsusAcpi.Write(AsusAcpi.FastBoostLimit, fastBoost);
+            PowerService.LimitWritten(new Sleep.LimitWrite(watts, sustained, slowBoost, fastBoost, a, b, c));
         }
 
         /// <summary>
         /// Low Armoury Crate modes cap power in firmware, so first pick the mode whose ceiling covers the target,
         /// give Armoury Crate a moment to apply it, then write our exact limits on top.
         /// </summary>
-        private async Task SwitchModeThenApplyAsync(int watts, PowerSource source)
+        private async Task SwitchModeThenApplyAsync(int watts, PowerSource source, int floor)
         {
             var mode = PowerService.ModeFor(watts);
             var found = PlanFor(mode, source);
@@ -75,20 +180,33 @@ namespace Scarlett.Services.Power
                 try
                 {
                     var t = plan.Plan;
+                    // CPU boost turned off stays off in the plan that becomes active.
+                    CpuBoost.Follow(t);
                     PowerSetActiveScheme(IntPtr.Zero, ref t);
                     DebugLogger.Log($"[Power] Armoury Crate mode → {plan.Name}");
                     await Task.Delay(1500);
                 }
                 finally { _switchingPlan = false; }
             }
-            // Write the exact limits on top of that mode's headroom.
-            WriteLimits(watts);
+            // The fan profile first (it can reset the limits), then the exact limits on top of that mode's headroom.
+            _writes = _writes.ContinueWith(_ =>
+            {
+                try { WriteFanMode(watts); }
+                catch (Exception ex) { DebugLogger.Log($"[Power] writing the fan mode failed: {ex.Message}"); }
+            }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            await QueueWriteLimits(watts, floor);
             PowerService.MarkApplied();
         }
 
         public void Restore()
         {
-            if (_planBeforeScarlett is Guid g)
+            // A limit write still queued must not land after the plan that hands power back (rare, and a few ms at most).
+            try { _writes.Wait(250); } catch { }
+            // Whatever takes the power back may set its own mode: a chosen fan profile is written again next time, and
+            // Automatic after a chosen profile still writes the limit's mode (nothing may have reset the chosen one).
+            _fanStale = true;
+            if (_preview) DebugLogger.Log("[Power] preview: would give power back to Armoury Crate");
+            else if (_planBeforeScarlett is Guid g)
             {
                 PowerSetActiveScheme(IntPtr.Zero, ref g);
                 _planBeforeScarlett = null;

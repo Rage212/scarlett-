@@ -16,7 +16,7 @@ namespace Scarlett.Pages
     /// The first-run tour: a guided walk through the real launcher. Each stop highlights one part of the screen and asks
     /// for the button that uses it (move along Home, open options, close them, switch tabs, ...); the press goes through
     /// to the launcher, so the user learns by doing. Buttons that would leave the tour (playing a game, closing one) are
-    /// held back until it's over. Holding B for a second skips the tour; Settings → About can start it again.
+    /// held back until it's over. Holding B for a second skips the tour; Settings → Updates and about can start it again.
     /// </summary>
     public sealed partial class ShellPage
     {
@@ -24,7 +24,14 @@ namespace Scarlett.Pages
 
         private static readonly TimeSpan TourSkipHold = TimeSpan.FromSeconds(1.1);
         private static bool CanShowTourMenu => SettingsStore.Data.InGameMenu
-            && (DeviceProfile.IsLivingRoom || (PowerService.Supported && PowerService.ScarlettControl));
+            && (DeviceProfile.IsLivingRoom || (PowerService.Supported && PowerService.ScarlettControl && CommandCenterOpensMenu));
+
+        /// <summary>
+        /// The Command Center press still opens the menu. On an Ally it can be set to something else (Settings → In game →
+        /// Button shortcuts), and then the tour's in-game menu stop would ask for a press that does something else.
+        /// </summary>
+        private static bool CommandCenterOpensMenu => AllyModel.Current == null
+            || PressShortcuts.ActionFor(HoldShortcuts.CommandCenterSlot, SettingsStore.Data.PressShortcuts) == PressShortcuts.Default;
 
         private List<TourStop> _tourStops = new();
         private int _tourIndex;
@@ -72,7 +79,7 @@ namespace Scarlett.Pages
             DebugLogger.Log("[Onboarding] tour started");
         }
 
-        /// <summary>Settings → About → Take the tour.</summary>
+        /// <summary>Settings → Updates and about → Take the tour.</summary>
         private void RestartWelcomeTour()
         {
             SettingsStore.Data.WelcomeTourCompleted = false;
@@ -101,53 +108,45 @@ namespace Scarlett.Pages
 
             (string title, string body, (string Glyph, string Text)[] prompt) = stop switch
             {
-                TourStop.Welcome => ("Welcome to Scarlett",
-                    "Let’s take a quick tour so you know your way around. It takes about a minute, and you’ll try each button as you go.",
+                TourStop.Welcome => (L10n.Get("TourWelcomeTitle"), L10n.Get("TourWelcomeBody"),
                     new[] { ("A", L10n.Get("StartTheTour")) }),
-                TourStop.Browse => ("This is Home",
-                    hasGame ? "Your most recent games line up here. Move left and right to pick one; the art and buttons above follow along. The last tile opens your full library."
-                            : "Your recent games line up here once you’ve played some. Move left and right along the row; the last tile opens your full library.",
+                TourStop.Browse => (L10n.Get("TourBrowseTitle"),
+                    hasGame ? L10n.Get("TourBrowseBodyWithGame") : L10n.Get("TourBrowseBodyNoGame"),
                     new[] { ("◂ ▸", L10n.Get("MoveAlongTheRow")) }),
-                TourStop.Options => ("Game options",
-                    PowerService.Supported ? "Every game has its own options: power limits for battery and plugged in, artwork, its install folder and more."
-                        : "Every game has its own options, including artwork and its install folder.",
+                TourStop.Options => (L10n.Get("TourOptionsTitle"),
+                    PowerService.Supported ? L10n.Get("TourOptionsBodyPower") : L10n.Get("TourOptionsBodyPlain"),
                     new[] { ("≡", L10n.Get("OpenOptionsForThisGame")) }),
-                TourStop.CloseOptions => ("That’s the options panel",
-                    "Move up and down to look through it. B always takes you back one step, anywhere in Scarlett.",
+                TourStop.CloseOptions => (L10n.Get("TourCloseOptionsTitle"), L10n.Get("TourCloseOptionsBody"),
                     new[] { ("B", L10n.Get("CloseThePanel")) }),
-                TourStop.System => ("The System panel",
-                    "View opens System from anywhere: friends, sleep, restart and shut down, performance, and Scarlett’s Settings.",
+                // The System panel's Performance rows are only there where Scarlett can set power (OpenSystem).
+                TourStop.System => (L10n.Get("TourSystemTitle"),
+                    PowerService.Supported ? L10n.Get("TourSystemBody") : L10n.Get("TourSystemBodyPlain"),
                     new[] { ("⧉", L10n.Get("OpenSystem")) }),
-                TourStop.CloseSystem => ("Power and Settings live here",
-                    "Settings is at the bottom of this list. Move up and down to look around, then close it when you’re ready.",
+                TourStop.CloseSystem => (L10n.Get("TourCloseSystemTitle"), L10n.Get("TourCloseSystemBody"),
                     new[] { ("B", L10n.Get("CloseSystem")) }),
-                TourStop.Library => ("Switch pages with the bumpers",
-                    moreTabs ? "LB and RB move between Home, Library and the other pages along the top." : "LB and RB move between Home and Library along the top.",
+                TourStop.Library => (L10n.Get("TourLibraryTitle"),
+                    moreTabs ? L10n.Get("TourLibraryBodyAllPages") : L10n.Get("TourLibraryBodyHomeAndLibrary"),
                     new[] { ("RB", L10n.Get("GoToLibrary")) }),
-                TourStop.BackHome => ("Your whole library",
-                    "Every game from Steam, Epic, Xbox and Game Pass in one place, installed or not. The list on the left filters it; move around to look.",
+                TourStop.BackHome => (L10n.Get("TourBackHomeTitle"), L10n.Get("TourBackHomeBody"),
                     new[] { ("LB", L10n.Get("BackToHome")), ("B", L10n.Get("AlsoWorks")) }),
-                TourStop.QuickResume => ("Quick Resume",
+                TourStop.QuickResume => (L10n.Get("QuickResume"),
                     QuickResumeExplainer(),
                     new[] { ("A", L10n.Get("Next")) }),
-                TourStop.GameMenu => ("The in-game menu",
+                TourStop.GameMenu => (L10n.Get("InGameMenu"),
                     DeviceProfile.IsLivingRoom ? L10n.Format("LivingRoomGameMenuShortcut", MenuButtonName)
-                        : $"While you play, the {MenuButton} button {CommandCenterWhere()} opens Scarlett’s menu over your game: resume, suspend, power and display. Try it here.",
+                        : L10n.Format("TourGameMenuBody", MenuButton, CommandCenterWhere()),
                     DeviceProfile.IsLivingRoom ? new[] { ("A", L10n.Get("PreviewInGameMenu")) }
                         : new[] { ("⊞", MenuButton), ("A", L10n.Get("AlsoWorksHere")) }),
-                TourStop.GameMenuPreview => ("This is what you’ll see in a game",
-                    PowerService.Supported
-                        ? "Resume where you left off, suspend to free up the device, or change power and display settings without leaving the game."
-                        : "Resume where you left off, suspend the game, or change display settings without leaving the game.",
+                TourStop.GameMenuPreview => (L10n.Get("TourGameMenuPreviewTitle"),
+                    PowerService.Supported ? L10n.Get("TourGameMenuPreviewBodyPower") : L10n.Get("TourGameMenuPreviewBodyPlain"),
                     new[] { ("A", L10n.Get("Next")) }),
-                _ => ("You’re all set",
-                    "That’s everything. You can take this tour again from Settings → About. Have fun!",
+                _ => (L10n.Get("TourDoneTitle"), L10n.Get("TourDoneBody"),
                     new[] { ("A", L10n.Get("StartPlaying")) }),
             };
 
             int shown = _tourStops.Take(_tourIndex + 1).Count(TourStopApplies);
             int total = _tourStops.Count(s => s is not (TourStop.Options or TourStop.CloseOptions) || hasGame);
-            WelcomeTourCount.Text = $"TOUR · {Math.Min(shown, total)} OF {total}";
+            WelcomeTourCount.Text = L10n.Format("TourProgress", Math.Min(shown, total), total);
             WelcomeTourTitle.Text = title;
             WelcomeTourBody.Text = body;
             TourPromptRow.Children.Clear();
@@ -167,17 +166,18 @@ namespace Scarlett.Pages
         /// <summary>Where the Command Center button is on this model, in words.</summary>
         private static string CommandCenterWhere() => AllyModel.Current?.BoardPrefix switch
         {
-            "RC73X" or "RC73Y" or AllyModel.XboxAllyX20Board => "(the small button just right of the Xbox button)",
-            "RC72L" or "RC71L" => "(the lower small button left of the screen)",
+            "RC73X" or "RC73Y" or AllyModel.XboxAllyX20Board => L10n.Get("CommandCenterRightOfXboxButton"),
+            "RC72L" or "RC71L" => L10n.Get("CommandCenterLowerLeftOfScreen"),
             _ => "",
         };
 
         private string QuickResumeExplainer()
         {
-            string where = DockLayout ? "in the panel on the right" : RowLayout ? "at the start of the row" : "in the strip above your recent games";
+            string where = DockLayout ? L10n.Get("QuickResumeInThePanelOnTheRight")
+                : RowLayout ? L10n.Get("QuickResumeAtTheStartOfTheRow") : L10n.Get("QuickResumeInTheStripAboveTheRow");
             return SettingsStore.Data.AutoSuspendOnSwitch
-                ? $"When you switch games, Scarlett suspends the one you were playing and keeps it {where}. Pick it to carry on exactly where you left off."
-                : $"Suspend a game from its in-game menu and it waits {where}. Pick it to carry on exactly where you left off.";
+                ? L10n.Format("TourQuickResumeAutoSuspendBody", where)
+                : L10n.Format("TourQuickResumeManualBody", where);
         }
 
         /// <summary>The part of the screen the current stop is about (null: dim everything).</summary>
@@ -548,6 +548,11 @@ namespace Scarlett.Pages
             if (_tab != Tab.Home) ShowTab(Tab.Home);
             Focus(FocusState.Programmatic);
             DebugLogger.Log("[Onboarding] tour finished");
+            if (_addEmulatedAfterTour)
+            {
+                _addEmulatedAfterTour = false;
+                OpenAddEmulatedGames();
+            }
         }
     }
 }

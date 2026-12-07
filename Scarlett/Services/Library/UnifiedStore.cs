@@ -18,6 +18,7 @@ namespace Scarlett.Services.Library
         public GameSource Source { get; init; }
         public decimal? Price { get; set; }            // in your currency; null = unknown
         public string? PriceText { get; set; }
+        public decimal? Regular { get; set; }
         public string? RegularText { get; set; }       // before discount
         public string? CheckoutUri { get; set; }
         public StoreItem? Item { get; set; }           // for installing (owned / Game Pass)
@@ -39,6 +40,8 @@ namespace Scarlett.Services.Library
         public List<(string Name, string Thumb, string Url)> Videos { get; } = new();
         public bool Enriched { get; set; }
         public bool IsHardware { get; set; }
+        public (GameSource Source, string? Price, int? Savings)? FeaturedDeal { get; set; }
+        public string? EpicPromotion { get; set; }
 
         public StoreOffer? Cheapest => Offers.Where(o => o.Price != null).OrderBy(o => o.Price).FirstOrDefault()
                                        ?? Offers.FirstOrDefault(o => o.GamePass) ?? Offers.FirstOrDefault();
@@ -63,6 +66,51 @@ namespace Scarlett.Services.Library
         // Price services rate-limit (HTTP 429). When one does, leave it alone for a while instead of hammering it.
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, DateTime> BlockedUntil = new();
         private static readonly SemaphoreSlim CheapSharkGate = new(1, 1);
+
+        /// <summary>A shelf's title for people. Shelves are built with fixed English names (they double as lookups);
+        /// translate them where they are shown, and pass anything else (Xbox's own genre names) through.</summary>
+        public static string ShelfLabel(string title) => title switch
+        {
+            "Top sellers" => L10n.Get("ShelfTopSellers"),
+            "Deals" => L10n.Get("ShelfDeals"),
+            "Free games" => L10n.Get("ShelfFreeGames"),
+            "On sale" or "Specials" => L10n.Get("ShelfOnSale"),
+            "Included with Game Pass" => L10n.Get("IncludedWithGamePass"),
+            "New releases" => L10n.Get("ShelfNewReleases"),
+            "Free this week" => L10n.Get("ShelfFreeThisWeek"),
+            "Free next" => L10n.Get("ShelfFreeNext"),
+            "Most popular" => L10n.Get("ShelfMostPopular"),
+            "Recently added" => L10n.Get("ShelfRecentlyAdded"),
+            "Leaving soon" => L10n.Get("LeavingSoon"),
+            "Coming soon" => L10n.Get("ComingSoon"),
+            "Action & adventure" => L10n.Get("GenreActionAdventure"),
+            "Shooter" => L10n.Get("GenreShooter"),
+            "Role playing" => L10n.Get("GenreRolePlaying"),
+            "Strategy" => L10n.Get("GenreStrategy"),
+            "Racing & flying" => L10n.Get("GenreRacingFlying"),
+            "Sports" => L10n.Get("GenreSports"),
+            "Fighting" => L10n.Get("GenreFighting"),
+            "Puzzle & trivia" => L10n.Get("GenrePuzzleTrivia"),
+            "Platformer" => L10n.Get("GenrePlatformer"),
+            "Simulation" => L10n.Get("GenreSimulation"),
+            "Family & kids" => L10n.Get("GenreFamilyKids"),
+            "Music" => L10n.Get("GenreMusic"),
+            "Card & board" => L10n.Get("GenreCardBoard"),
+            "Educational" => L10n.Get("GenreEducational"),
+            "Tools" => L10n.Get("GenreTools"),
+            "Other" => L10n.Get("GenreOther"),
+            _ => title,
+        };
+
+        /// <summary>A price or status shown on a tile. "Free" and "Free now" are store sentinels, translated here.</summary>
+        public static string PriceLabel(string? text) => text switch
+        {
+            "Free" => L10n.Get("PriceFree"),
+            "Free now" => L10n.Get("PriceFreeNow"),
+            "Free soon" => L10n.Get("PriceFreeSoon"),
+            null => "",
+            _ => text,
+        };
 
         private static bool Blocked(string host) => BlockedUntil.TryGetValue(host, out var until) && DateTime.UtcNow < until;
 
@@ -118,7 +166,17 @@ namespace Scarlett.Services.Library
             var epic = Task.Run(EpicFreeAsync);
             var featured = await Safe(steam, new Dictionary<string, List<StoreGame>>());
             if (featured.TryGetValue("top_sellers", out var top)) Add("Top sellers", top);
-            Add("Deals", await Safe(deals, new List<StoreGame>()));
+            var dealList = await Safe(deals, new List<StoreGame>());
+            // Deals only know the legacy Steam art path, which 404s for newer games: take the featured list's URL when it has the game.
+            var current = featured.Values.SelectMany(l => l).Where(g => g.SteamAppId != null && g.WideUrl != null)
+                .GroupBy(g => g.SteamAppId!).ToDictionary(g => g.Key, g => g.First().WideUrl!);
+            foreach (var g in dealList)
+                if (g.SteamAppId != null && current.TryGetValue(g.SteamAppId, out var wide))
+                {
+                    g.WideUrl = wide;
+                    if (g.Offers.FirstOrDefault(o => o.Source == GameSource.Steam)?.Item is StoreItem item) item.WideUrl = wide;
+                }
+            Add("Deals", dealList);
             Add("Free games", await Safe(epic, new List<StoreGame>()));
             if (featured.TryGetValue("specials", out var specials)) Add("On sale", specials);
             Add("Included with Game Pass", gamePass.Take(40).Select(FromGamePass));
@@ -132,17 +190,19 @@ namespace Scarlett.Services.Library
             catch (Exception ex) { DebugLogger.Log($"[Store] shelf failed: {ex.Message}"); return fallback; }
         }
 
-        private static StoreGame FromSteam(string appId, string name, decimal? price, string? priceText, string? regular)
+        private static StoreGame FromSteam(string appId, string name, decimal? price, string? priceText, string? regular, decimal? regularAmount = null,
+            string? wideUrl = null)
         {
             var g = new StoreGame
             {
                 Key = Key(name), Title = name, SteamAppId = appId, IsHardware = Hardware.IsMatch(name),
-                WideUrl = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/header.jpg",
+                // The legacy header path 404s for newer games; the featured API hands out working ones.
+                WideUrl = wideUrl ?? $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/header.jpg",
                 HeroUrl = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/library_hero.jpg",
                 CoverUrl = $"https://cdn.cloudflare.steamstatic.com/steam/apps/{appId}/library_600x900.jpg",
             };
             var o = g.Offer(GameSource.Steam);
-            o.Price = price; o.PriceText = priceText; o.RegularText = regular;
+            o.Price = price; o.PriceText = priceText; o.RegularText = regular; o.Regular = regularAmount;
             o.CheckoutUri = "steam://store/" + appId;
             o.Item = new StoreItem { Id = appId, Title = name, Source = GameSource.Steam, CoverUrl = g.CoverUrl, HeroUrl = g.HeroUrl, WideUrl = g.WideUrl, InstallUri = "steam://install/" + appId };
             return g;
@@ -171,9 +231,11 @@ namespace Scarlett.Services.Library
                     var id = i.GetProperty("id").GetInt32().ToString();
                     var name = i.GetProperty("name").GetString() ?? id;
                     var currency = i.TryGetProperty("currency", out var c) ? c.GetString() ?? "EUR" : "EUR";
-                    int final = i.TryGetProperty("final_price", out var fp) ? fp.GetInt32() : 0;
-                    int orig = i.TryGetProperty("original_price", out var op) && op.ValueKind == JsonValueKind.Number ? op.GetInt32() : final;
-                    list.Add(FromSteam(id, name, final / 100m, Money(final, currency), orig > final ? Money(orig, currency) : null));
+                    int? final = i.TryGetProperty("final_price", out var fp) && fp.ValueKind == JsonValueKind.Number ? fp.GetInt32() : null;
+                    int? orig = i.TryGetProperty("original_price", out var op) && op.ValueKind == JsonValueKind.Number ? op.GetInt32() : null;
+                    string? header = i.TryGetProperty("header_image", out var h) && h.ValueKind == JsonValueKind.String ? h.GetString() : null;
+                    list.Add(FromSteam(id, name, final / 100m, final is int cents ? Money(cents, currency) : null,
+                        orig > final ? Money(orig!.Value, currency) : null, orig / 100m, string.IsNullOrEmpty(header) ? null : header));
                 }
                 result[key] = list;
             }
@@ -189,9 +251,25 @@ namespace Scarlett.Services.Library
             {
                 var title = d.GetProperty("title").GetString() ?? "";
                 var steamId = d.TryGetProperty("steamAppID", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString() : null;
-                var g = steamId != null
+                var g = !string.IsNullOrEmpty(steamId)
                     ? FromSteam(steamId, title, null, null, null)
                     : new StoreGame { Key = Key(title), Title = title, WideUrl = d.GetProperty("thumb").GetString() };
+                var source = d.GetProperty("storeID").GetString() switch
+                {
+                    "1" => GameSource.Steam, "7" => GameSource.Gog, "25" => GameSource.Epic, _ => (GameSource?)null,
+                };
+                if (source is GameSource store)
+                {
+                    int? discount = null;
+                    if (d.TryGetProperty("savings", out var savings))
+                    {
+                        var text = savings.ValueKind == JsonValueKind.String ? savings.GetString() : savings.GetRawText();
+                        if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var percent) && percent is > 0 and <= 100)
+                            discount = (int)Math.Round(percent, MidpointRounding.AwayFromZero);
+                    }
+                    var price = d.TryGetProperty("salePrice", out var sale) ? UsdPrice(sale.GetString()) : null;
+                    g.FeaturedDeal = (store, price, discount);
+                }
                 list.Add(g);
             }
             return list;
@@ -203,7 +281,7 @@ namespace Scarlett.Services.Library
             foreach (var shelf in await StoreBrowse.EpicAsync())
                 foreach (var i in shelf.Items)
                 {
-                    var g = new StoreGame { Key = Key(i.Title), Title = i.Title, WideUrl = i.WideUrl, HeroUrl = i.HeroUrl, CoverUrl = i.CoverUrl, Description = i.Description };
+                    var g = new StoreGame { Key = Key(i.Title), Title = i.Title, WideUrl = i.WideUrl, HeroUrl = i.HeroUrl, CoverUrl = i.CoverUrl, Description = i.Description, EpicPromotion = i.Price };
                     var o = g.Offer(GameSource.Epic);
                     o.Price = i.Price == "Free now" ? 0 : null;
                     o.PriceText = i.Price;
@@ -293,6 +371,7 @@ namespace Scarlett.Services.Library
                 o.Price = i.PriceAmount ?? ParsePrice(i.Price);
                 o.PriceText = i.Price;
                 o.RegularText = i.OriginalPrice;
+                o.Regular = ParsePrice(i.OriginalPrice);
             }
             g.Description ??= i.Description;
             g.HeroUrl ??= i.HeroUrl;
@@ -326,7 +405,8 @@ namespace Scarlett.Services.Library
         private static async Task SteamDetailsAsync(StoreGame g)
         {
             if (g.SteamAppId == null) return;
-            var json = await GetAsync($"https://store.steampowered.com/api/appdetails?appids={g.SteamAppId}&cc={Country}&l=english");
+            var language = GameDisplayName.StoreCode();
+            var json = await GetAsync($"https://store.steampowered.com/api/appdetails?appids={g.SteamAppId}&cc={Country}&l={language}");
             if (json == null) return;
             using var doc = JsonDocument.Parse(json);
             var root = doc.RootElement.GetProperty(g.SteamAppId);
@@ -336,11 +416,15 @@ namespace Scarlett.Services.Library
             var about = d.TryGetProperty("about_the_game", out var a) ? a.GetString() : null;
             g.Description = HtmlToText(about) ?? g.Description ?? (d.TryGetProperty("short_description", out var sd) ? sd.GetString() : null);
             var o = g.Offer(GameSource.Steam);
-            if (d.TryGetProperty("is_free", out var free) && free.GetBoolean()) { o.Price = 0; o.PriceText = "Free"; }
+            if (d.TryGetProperty("is_free", out var free) && free.GetBoolean())
+            {
+                o.Price = 0; o.PriceText = "Free"; o.Regular = null; o.RegularText = null;
+            }
             else if (d.TryGetProperty("price_overview", out var po))
             {
                 o.Price = po.GetProperty("final").GetInt32() / 100m;
                 o.PriceText = po.GetProperty("final_formatted").GetString();
+                o.Regular = po.TryGetProperty("initial", out var initial) && initial.ValueKind == JsonValueKind.Number ? initial.GetInt32() / 100m : null;
                 var init = po.TryGetProperty("initial_formatted", out var i) ? i.GetString() : null;
                 o.RegularText = string.IsNullOrEmpty(init) ? null : init;
             }
@@ -440,7 +524,8 @@ namespace Scarlett.Services.Library
                     o.Price = price.GetProperty("amount").GetDecimal();
                     o.PriceText = Money((int)Math.Round(o.Price.Value * 100), price.GetProperty("currency").GetString() ?? "EUR");
                     var regular = deal.GetProperty("regular").GetProperty("amount").GetDecimal();
-                    if (regular > o.Price) o.RegularText = Money((int)Math.Round(regular * 100), price.GetProperty("currency").GetString() ?? "EUR");
+                    o.Regular = regular;
+                    o.RegularText = regular > o.Price ? Money((int)Math.Round(regular * 100), price.GetProperty("currency").GetString() ?? "EUR") : null;
                     o.CheckoutUri ??= deal.GetProperty("url").GetString();
                 }
         }

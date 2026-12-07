@@ -37,7 +37,7 @@ namespace Scarlett.Services.Library
 
         // ── Game Pass ───────────────────────────────────────────────────
 
-        public static Task<List<StoreItem>> GamePassAsync(bool force = false) => Cached("gamepass2", force, async () =>
+        public static Task<List<StoreItem>> GamePassAsync(bool force = false) => Cached("gamepass3", force, async () =>
             (await ProductsAsync(await ListAsync(PcGamePassList))).OrderBy(i => i.Title, StringComparer.CurrentCultureIgnoreCase).ToList());
 
         /// <summary>Microsoft's curated PC Game Pass lists (ids verified against the PC catalog).</summary>
@@ -64,7 +64,7 @@ namespace Scarlett.Services.Library
 
         /// <summary>Full details for games that aren't in the catalog yet (e.g. coming soon).</summary>
         public static Task<List<StoreItem>> GamePassExtrasAsync(IEnumerable<string> ids, bool force = false) =>
-            Cached("gp_extras", force, () => ProductsAsync(ids.ToList()));
+            Cached("gp_extras2", force, () => ProductsAsync(ids.ToList()));
 
         private static async Task<List<string>> ListAsync(string listId)
         {
@@ -160,10 +160,20 @@ namespace Scarlett.Services.Library
                                     : lp.TryGetProperty("ProductDescription", out var pd) ? pd.GetString() : null,
                         InstallUri = "msxbox://game/?productId=" + id,
                         Categories = cats,
+                        ReleaseDate = OriginalReleaseDate(p),
                     });
                 }
             }
             return items;
+        }
+
+        private static DateOnly? OriginalReleaseDate(JsonElement product)
+        {
+            if (!product.TryGetProperty("MarketProperties", out var markets) || markets.ValueKind != JsonValueKind.Array || markets.GetArrayLength() == 0
+                || !markets[0].TryGetProperty("OriginalReleaseDate", out var release) || release.ValueKind != JsonValueKind.String
+                || !release.TryGetDateTimeOffset(out var value)) return null;
+            // Keep the calendar date from the market response. Midnight UTC can be yesterday on the device.
+            return DateOnly.FromDateTime(value.Date);
         }
 
         // ── Steam (owned) ───────────────────────────────────────────────

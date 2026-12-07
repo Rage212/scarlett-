@@ -27,6 +27,10 @@ namespace Scarlett.Controls
 
         internal static bool Has(string? profileId) => profileId != null && Models.ContainsKey(profileId);
 
+        /// <summary>What draws the front view (for <see cref="LineDrawing.FrontView"/>), or null when the profile isn't a Legion Go.</summary>
+        internal static Action<Pen>? FrontPen(string? profileId) =>
+            profileId != null && Models.TryGetValue(profileId, out var model) ? model.Front : null;
+
         /// <summary>The front of the device, or null when it isn't a Legion Go.</summary>
         internal static FrameworkElement? Front(string? profileId, bool thumbnail = false) =>
             profileId != null && Models.TryGetValue(profileId, out var model) ? LineDrawing.Front(model.Front, thumbnail) : null;

@@ -14,12 +14,14 @@ namespace Scarlett.Services
     /// or (back buttons only) a keyboard key. The chip's second "macro" slot does nothing on this model (tested).
     /// Command 0x05 sets the trigger ranges (start, full, per trigger, in percent) on chips that report support for user
     /// calibration (command 0x0E answers 1 in byte 4). The chip forgets them when it resets, like the mappings.
+    /// Commands 0x04 (stick dead zones), 0x06 and 0x1C (vibration strength) are built in <see cref="ControllerFeel"/>.
     /// </summary>
     internal static class AllyController
     {
         private const int ReportLength = 64;
         private const byte ReportId = 0x5A, CodePage = 0xD1, CmdSetMapping = 0x02, CmdCheckReady = 0x0A, CmdControllerDisabled = 0x0B;
         private const byte CmdSetTriggerRange = 0x05, CmdCheckUserCalSupport = 0x0E;
+        private const byte CmdSetMode = 0x01, ModeGamepad = 0x01;
         private const byte TypeNone = 0, TypePad = 1, TypeKeyboard = 2;
 
         /// <summary>Pairs as the chip groups them: (pair index, first button, second button). Left back = M2 (first).</summary>
@@ -71,15 +73,16 @@ namespace Scarlett.Services
         /// Write every pair whose mapping differs from what was last written (or all of them when force is set).
         /// Runs on the caller's thread; takes a few milliseconds. Returns false if the controller wasn't found.
         /// </summary>
-        public static bool Apply(Func<GamepadInputId, Output>? outputFor, TriggerRange? triggers = null, bool force = false)
+        public static bool Apply(Func<GamepadInputId, Output>? outputFor, TriggerRange? triggers = null, bool force = false, ChipFeel? feel = null)
         {
             lock (_lock)
             {
-                if (force) { _written.Clear(); _writtenTriggers = null; }
+                if (force) { _written.Clear(); _writtenTriggers = null; ForgetFeel(); }
                 using var h = OpenConfig();
                 if (h == null) return false;
                 if (!Ready(h)) { DebugLogger.Log("[Ally] controller never answered ready"); return false; }
                 if (triggers != null) WriteTriggers(h, triggers.Clamped());
+                if (feel != null) WriteFeel(h, feel);
                 if (outputFor == null) return true;
                 foreach (var (pair, first, second) in Pairs)
                 {
@@ -102,45 +105,217 @@ namespace Scarlett.Services
         /// Disconnect the built-in controller and connect it again (the chip's "controller disabled" switch, as G-Helper
         /// uses it). Everything that reads the controller sees it unplugged and plugged back in, like after sleep: a game
         /// that was frozen through a real reconnect (Quick Resume) gets one while it's running, which is what brings
-        /// Steam Input back in it. Takes about a second, blocks the caller. Returns false if the controller wasn't found.
-        /// The chip re-enumerates when switched, so the handle is reopened to switch it back on.
+        /// Steam Input back in it. Takes about a second, blocks the caller. Returns false if the controller wasn't found
+        /// or didn't come back on. The chip re-enumerates when switched, so the handle is reopened to switch it back on.
         /// </summary>
         public static bool Reconnect()
         {
             lock (_lock)
             {
-                using (var h = OpenConfig())
-                {
-                    if (h == null) return false;
-                    if (!HidD_SetFeature(h, Switch(off: true), ReportLength))
-                    {
-                        DebugLogger.Log($"[Ally] disconnecting the controller failed: {Marshal.GetLastWin32Error()}");
-                        return false;
-                    }
-                }
+                if (SwitchOff() is not bool wentOff) return false;
+                // Switched on again whatever the off write said: see SwitchOff.
                 System.Threading.Thread.Sleep(500);
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                while (true)
+                bool back = SwitchOn();
+                if (!wentOff) DebugLogger.Log(back ? "[Ally] switched the controller on again after the failed disconnect" : "[Ally] the controller may be left off after the failed disconnect");
+                return back;
+            }
+        }
+
+        /// <summary>
+        /// Switch the built-in controller off or on, the switch <see cref="Reconnect"/> uses (Enhanced sleep's download
+        /// mode turns the controls off while the screen is dark). Switching on retries for up to 10 s while the chip
+        /// re-enumerates, and forgets what was written, so write the mapping again afterwards (GameControllerMapping.Rewrite).
+        /// Blocks the caller. Returns false if the controller wasn't found or didn't switch; after a switch-off that
+        /// failed, the controller has been switched on again, so it is never left off behind a "false".
+        /// </summary>
+        public static bool SetEnabled(bool enabled)
+        {
+            lock (_lock)
+            {
+                if (enabled) return SwitchOn();
+                if (SwitchOff() is not bool wentOff) return false;
+                if (wentOff) return true;
+                if (!SwitchOn()) DebugLogger.Log("[Ally] the controller may be left off after the failed disconnect");
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The built-in gamepad is missing from Windows although the chip is there: something switched it off and never
+        /// back on (a switch that failed halfway, a crash). Only judged on the Ally X and the Xbox Allys, whose gamepad
+        /// is an interface of the same USB device as the chip.
+        /// </summary>
+        public static bool LeftOff()
+        {
+            lock (_lock)
+            {
+                bool chip = false, gamepad = false;
+                foreach (var path in DevicePaths())
                 {
-                    using (var h = OpenConfig())
-                        if (h != null && HidD_SetFeature(h, Switch(off: false), ReportLength)) break;
-                    if (sw.ElapsedMilliseconds > 10000)
-                    {
-                        DebugLogger.Log($"[Ally] the controller didn't come back on: {Marshal.GetLastWin32Error()}");
-                        return false;
-                    }
-                    System.Threading.Thread.Sleep(100);
+                    if (!path.Contains("vid_0b05&pid_1b4c", StringComparison.OrdinalIgnoreCase)) continue;
+                    chip = true;
+                    if (path.Contains("&ig_", StringComparison.OrdinalIgnoreCase)) gamepad = true;
                 }
-                _written.Clear(); _writtenTriggers = null;
+                return chip && !gamepad;
+            }
+        }
+
+        /// <summary>
+        /// The off switch. Null: the controller wasn't found. False: the chip is there but the write reported a failure.
+        /// That doesn't mean the controller stayed on: the chip re-enumerates as it switches, and on the ROG Xbox Ally X
+        /// the write has failed (error 31) with the gamepad gone from Windows all the same. So every caller switches
+        /// the controller on again after a false.
+        /// </summary>
+        private static bool? SwitchOff()
+        {
+            using var h = OpenConfig();
+            if (h == null) return null;
+            if (HidD_SetFeature(h, SwitchReport(off: true), ReportLength)) return true;
+            DebugLogger.Log($"[Ally] disconnecting the controller failed: {Marshal.GetLastWin32Error()}");
+            return false;
+        }
+
+        private static bool SwitchOn()
+        {
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            while (true)
+            {
+                using (var h = OpenConfig())
+                    if (h != null && HidD_SetFeature(h, SwitchReport(off: false), ReportLength)) break;
+                if (sw.ElapsedMilliseconds > 10000)
+                {
+                    DebugLogger.Log($"[Ally] the controller didn't come back on: {Marshal.GetLastWin32Error()}");
+                    return false;
+                }
+                System.Threading.Thread.Sleep(100);
+            }
+            _written.Clear(); _writtenTriggers = null; ForgetFeel();
+            return true;
+        }
+
+        private static byte[] SwitchReport(bool off)
+        {
+            var buf = new byte[ReportLength];
+            buf[0] = ReportId; buf[1] = CodePage; buf[2] = CmdControllerDisabled; buf[3] = 1; buf[4] = off ? (byte)2 : (byte)1;
+            return buf;
+        }
+
+        /// <summary>
+        /// Put the built-in controls in gamepad mode: command 0x01 with mode 1 (2 = WASD, 3 = mouse; the Linux hid-asus
+        /// Ally driver's xpad modes, and what G-Helper writes when it switches). G-Helper's Auto controller mode leaves
+        /// the chip in mouse mode outside games, and it stays there once G-Helper is ended. G-Helper writes its own button
+        /// mapping too, so write Scarlett's again afterwards (GameControllerMapping.Rewrite).
+        /// Takes a few milliseconds. Returns false if the controller wasn't found or didn't take it.
+        /// </summary>
+        public static bool SetGamepadMode()
+        {
+            lock (_lock)
+            {
+                using var h = OpenConfig();
+                if (h == null || !Ready(h)) return false;
+                var buf = new byte[ReportLength];
+                buf[0] = ReportId; buf[1] = CodePage; buf[2] = CmdSetMode; buf[3] = 1; buf[4] = ModeGamepad;
+                if (!HidD_SetFeature(h, buf, buf.Length))
+                {
+                    DebugLogger.Log($"[Ally] gamepad mode failed: {Marshal.GetLastWin32Error()}");
+                    return false;
+                }
+                _written.Clear(); _writtenTriggers = null; ForgetFeel();
                 return true;
             }
+        }
 
-            static byte[] Switch(bool off)
+        /// <summary>
+        /// Send ready-made reports to the chip in order (the stick lighting's, see AllyLighting), under the lock the
+        /// mapping uses, so the two never interleave; the handles are closed again at once. 64-byte reports with id 0x5A
+        /// go to the configuration collection, the mapping's. Reports with id 0x5D (ASUS's Aura id) go to whichever of
+        /// the controller's vendor collections takes the first of them (found by trying it, remembered after), padded to
+        /// that collection's feature length. Every report is tried, also after one is refused. Takes a few milliseconds.
+        /// Returns whether each report was taken, or null if the controller wasn't found.
+        /// </summary>
+        public static bool[]? Send(IReadOnlyList<byte[]> reports, string what)
+        {
+            lock (_lock)
             {
-                var buf = new byte[ReportLength];
-                buf[0] = ReportId; buf[1] = CodePage; buf[2] = CmdControllerDisabled; buf[3] = 1; buf[4] = off ? (byte)2 : (byte)1;
-                return buf;
+                using var h = OpenConfig();
+                if (h == null) return null;
+                if (!Ready(h)) { DebugLogger.Log($"[Ally] controller never answered ready ({what})"); return null; }
+                var taken = new bool[reports.Count];
+                SafeFileHandle? aura = null;
+                int auraLength = 0;
+                bool auraLooked = false;
+                try
+                {
+                    for (int i = 0; i < reports.Count; i++)
+                    {
+                        var report = reports[i];
+                        if (report.Length == ReportLength && report[0] == ReportId) taken[i] = HidD_SetFeature(h, report, ReportLength);
+                        else if (report.Length > 1 && report[0] == AuraReportId)
+                        {
+                            if (!auraLooked)
+                            {
+                                // The search sends this first report itself, to the collection that takes it.
+                                auraLooked = true;
+                                aura = OpenAura(report, out auraLength);
+                                taken[i] = aura != null;
+                                if (aura == null) DebugLogger.Log($"[Ally] {what}: no collection took report id 0x{AuraReportId:X2}");
+                                continue;
+                            }
+                            if (aura != null) taken[i] = HidD_SetFeature(aura, Fit(report, auraLength), auraLength);
+                        }
+                        if (!taken[i])
+                            DebugLogger.Log($"[Ally] {what}: report {i + 1} of {reports.Count} (0x{report.ElementAtOrDefault(0):X2} 0x{report.ElementAtOrDefault(1):X2}) failed: {Marshal.GetLastWin32Error()}");
+                    }
+                }
+                finally { aura?.Dispose(); }
+                return taken;
             }
+        }
+
+        private const byte AuraReportId = 0x5D;
+        /// <summary>The collection that last took a 0x5D report: tried first next time.</summary>
+        private static string? _auraPath;
+
+        /// <summary>
+        /// The controller's vendor collection (usage page 0xFF31) that takes <paramref name="first"/>, a 0x5D report,
+        /// sent to each in turn (Windows refuses a report id a collection doesn't declare); the one last found first.
+        /// Null if none took it. <paramref name="length"/>: that collection's feature report length.
+        /// </summary>
+        private static SafeFileHandle? OpenAura(byte[] first, out int length)
+        {
+            length = 0;
+            var paths = DevicePaths().ToList();
+            if (_auraPath != null && paths.Remove(_auraPath)) paths.Insert(0, _auraPath);
+            foreach (var path in paths)
+            {
+                var h = CreateFile(path, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+                if (h.IsInvalid) { h.Dispose(); continue; }
+                if (HidD_GetPreparsedData(h, out var pd))
+                {
+                    HidP_GetCaps(pd, out var caps);
+                    HidD_FreePreparsedData(pd);
+                    int size = caps.FeatureReportByteLength;
+                    if (caps.UsagePage == 0xFF31 && size > 1 && HidD_SetFeature(h, Fit(first, size), size))
+                    {
+                        if (_auraPath != path)
+                            DebugLogger.Log($"[Ally] report id 0x{AuraReportId:X2} taken by the collection with usage 0x{caps.Usage:X2} ({size}-byte feature reports)");
+                        _auraPath = path;
+                        length = size;
+                        return h;
+                    }
+                }
+                h.Dispose();
+            }
+            _auraPath = null;
+            return null;
+        }
+
+        /// <summary>A report cut or zero-padded to a collection's feature report length.</summary>
+        private static byte[] Fit(byte[] report, int length)
+        {
+            var buf = new byte[length];
+            Array.Copy(report, buf, Math.Min(report.Length, length));
+            return buf;
         }
 
         internal static bool IsBuiltInGamepad(ushort vendorId, ushort productId) =>
@@ -185,6 +360,64 @@ namespace Scarlett.Services
                 DebugLogger.Log($"[Ally] trigger actuation: left {t.Left}%, right {t.Right}%");
             }
             else DebugLogger.Log($"[Ally] trigger ranges failed: {Marshal.GetLastWin32Error()}");
+        }
+
+        // ── Stick dead zones and vibration strength ─────────────────────
+
+        private static StickDeadZones? _writtenDeadZones;
+        private static int? _writtenVibration;
+        private static bool _present;
+
+        /// <summary>
+        /// Whether the built-in controller's configuration collection was found and answered (remembered once it has).
+        /// Takes a few milliseconds until then.
+        /// </summary>
+        public static bool Present
+        {
+            get
+            {
+                lock (_lock)
+                {
+                    if (_present) return true;
+                    using var h = OpenConfig();
+                    return _present = h != null && Ready(h);
+                }
+            }
+        }
+
+        private static void ForgetFeel() { _writtenDeadZones = null; _writtenVibration = null; }
+
+        /// <summary>
+        /// Write what changed of the dead zones and vibration strength. The reports clamp their values (ControllerFeel),
+        /// so nothing out of range reaches the chip. A failed write is logged and tried again on the next apply.
+        /// </summary>
+        private static void WriteFeel(SafeFileHandle h, ChipFeel feel)
+        {
+            if (feel.DeadZones is { } zones && !Equals(_writtenDeadZones, zones))
+            {
+                if (HidD_SetFeature(h, ControllerFeel.DeadZoneReport(zones), ControllerFeel.ReportLength))
+                {
+                    _writtenDeadZones = zones.Copy();
+                    DebugLogger.Log($"[Ally] stick dead zones: left {zones.LeftInner}-{zones.LeftOuter}%, right {zones.RightInner}-{zones.RightOuter}%");
+                }
+                else DebugLogger.Log($"[Ally] stick dead zones failed: {Marshal.GetLastWin32Error()}");
+            }
+            if (feel.Vibration is int strength && _writtenVibration != strength)
+            {
+                bool ok = HidD_SetFeature(h, ControllerFeel.VibrationReport(strength), ControllerFeel.ReportLength);
+                if (!ok) DebugLogger.Log($"[Ally] vibration strength failed: {Marshal.GetLastWin32Error()}");
+                // The trigger motors are a separate setting on the Xbox Allys; they follow the grips.
+                else if (feel.TriggerMotors && !HidD_SetFeature(h, ControllerFeel.TriggerVibrationReport(strength), ControllerFeel.ReportLength))
+                {
+                    DebugLogger.Log($"[Ally] trigger vibration strength failed: {Marshal.GetLastWin32Error()}");
+                    ok = false;
+                }
+                if (ok)
+                {
+                    _writtenVibration = strength;
+                    DebugLogger.Log($"[Ally] vibration strength: {strength}%" + (feel.TriggerMotors ? " (grips and triggers)" : ""));
+                }
+            }
         }
 
         /// <summary>Send a one-byte query command and read the chip's reply (null if it didn't answer it).</summary>

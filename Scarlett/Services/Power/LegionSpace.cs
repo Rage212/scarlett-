@@ -62,6 +62,53 @@ namespace Scarlett.Services.Power
             return null;
         }
 
+        /// <summary>True when Legion Space's service is on this PC.</summary>
+        internal static bool Installed
+        {
+            get
+            {
+                foreach (var name in Services)
+                {
+                    try
+                    {
+                        using var sc = new ServiceController(name);
+                        _ = sc.Status;
+                        return true;
+                    }
+                    catch { } // not installed
+                }
+                return false;
+            }
+        }
+
+        /// <summary>True when Legion Space's service or one of its programs is running.</summary>
+        internal static bool Running
+        {
+            get
+            {
+                try
+                {
+                    foreach (var name in Services)
+                    {
+                        try
+                        {
+                            using var sc = new ServiceController(name);
+                            if (sc.Status == ServiceControllerStatus.Running) return true;
+                        }
+                        catch (InvalidOperationException) { } // not installed
+                    }
+                    foreach (var name in Processes)
+                    {
+                        var running = Process.GetProcessesByName(name);
+                        foreach (var process in running) process.Dispose();
+                        if (running.Length > 0) return true;
+                    }
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Power] Legion Space check failed: {ex.Message}"); }
+                return false;
+            }
+        }
+
         /// <summary>True when the helper task is registered (or that can't be told).</summary>
         internal static bool HelperInstalled
         {
@@ -76,14 +123,18 @@ namespace Scarlett.Services.Power
             }
         }
 
-        internal static Task<bool> SetEnabledAsync(bool enabled, string requestPath, LegionModel model)
+        /// <param name="onStep">Gets each progress marker the handoff writes (see <see cref="ArmouryCrateServices.RunElevatedAsync"/>).
+        /// The markers go around <see cref="LegionScripts.ChangeScript"/>: one before it for Legion Space, and one at the
+        /// start of the Game Bar slot change it runs last.</param>
+        internal static Task<bool> SetEnabledAsync(bool enabled, string requestPath, LegionModel model, Action<string>? onStep = null)
         {
             string helperPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "Scarlett", "legion-power.ps1");
             string user = System.Security.Principal.WindowsIdentity.GetCurrent().Name;
             DebugLogger.Log($"[Power] {(enabled ? "re-enabling" : "stopping")} Legion Space services (helper for {user} at {helperPath})");
-            return ArmouryCrateServices.RunElevatedAsync(LegionScripts.ChangeScript(enabled, user, helperPath,
+            string change = LegionScripts.ChangeScript(enabled, user, helperPath,
                 LegionScripts.HelperScript(requestPath, LegionModel.MinWatts, model.MaxWatts),
-                ArmouryCrateServices.SlotScript(!enabled, makersWidget: null)));
+                "Step 'widget'; " + ArmouryCrateServices.SlotScript(!enabled, makersWidget: null));
+            return ArmouryCrateServices.RunElevatedAsync($"Step '{(enabled ? "maker-on" : "maker-off")}'\n" + change, onStep);
         }
     }
 }

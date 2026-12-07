@@ -76,7 +76,10 @@ namespace Scarlett.Services.Power
             return null;
         }
 
-        public void Apply(int watts, PowerSource source, bool changed)
+        /// <summary>Download mode stays at 7 W here: lower limits are untried on the Legion Go's firmware.</summary>
+        public bool LowerDarkLimit => false;
+
+        public void Apply(int watts, PowerSource source, bool changed, int floor)
         {
             watts = Math.Clamp(watts, LegionModel.MinWatts, _maxWatts);
             if (_preview) { if (changed) DebugLogger.Log($"[Lenovo] preview: would switch to Custom mode and write {watts} W"); }
@@ -100,14 +103,24 @@ namespace Scarlett.Services.Power
 
         public void ControlChanged() => _modeBefore = null;
 
-        public Task<bool> SetOemSoftwareEnabledAsync(bool enabled)
+        // No third-party app is switched by script on a Legion Go yet, so there is nothing in "others".
+        public Task<bool> SetOemSoftwareEnabledAsync(bool enabled, bool scarlett, string others, Action<string>? onStep = null)
         {
-            if (!_preview) return LegionSpace.SetEnabledAsync(enabled, RequestPath, _model);
+            // Stepping back for an app that is already running (Handheld Companion): Legion Space stays off, and
+            // Scarlett only stops writing limits. No prompt.
+            if (!enabled && !scarlett) return Task.FromResult(true);
+            if (!_preview) return LegionSpace.SetEnabledAsync(enabled, RequestPath, _model, onStep);
             DebugLogger.Log($"[Lenovo] preview: would switch Legion Space {(enabled ? "back on" : "off")} (admin prompt)");
             return Task.FromResult(true);
         }
 
         public string? TakenBackReason() => _preview ? null : LegionSpace.TakenBackReason(helperNeeded: !_direct);
+
+        /// <summary>
+        /// Not detected here: finishing a switch without a prompt also needs Scarlett's power helper, and whether it is
+        /// registered can't always be read without admin rights (<see cref="LegionSpace.HelperInstalled"/> assumes it is).
+        /// </summary>
+        public bool OemSoftwareSwitchedOff() => false;
 
         /// <summary>
         /// Firmware calls take a moment, so they run off the UI thread, one at a time and in order. A request that a

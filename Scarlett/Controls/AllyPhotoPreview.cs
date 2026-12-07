@@ -91,7 +91,8 @@ namespace Scarlett.Controls
             return content;
         }
 
-        private static void AddHighlight(Canvas overlay, JsonElement buttons, GamepadInputId id, bool selected)
+        /// <summary>A ring on a button of the picture: bold for the selected one, faint for a mapped one. Also used by the Controller panel.</summary>
+        internal static void AddHighlight(Canvas overlay, JsonElement buttons, GamepadInputId id, bool selected)
         {
             if (!buttons.TryGetProperty(id.ToString(), out var center)) return;
             double radius = center[2].GetDouble();

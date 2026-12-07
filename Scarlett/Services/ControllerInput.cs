@@ -29,6 +29,8 @@ namespace Scarlett.Services
         private readonly HashSet<PadButton> _prev = new(), _current = new();
         private bool _priming = true;
         private bool _background;
+        /// <summary>The left stick moved the focus at the last poll (see <see cref="StickNavigation"/>).</summary>
+        private bool _sticksNavigated = true;
 
         public event Action<PadButton>? Pressed;
 
@@ -58,16 +60,43 @@ namespace Scarlett.Services
         internal void UseBackgroundController(bool enabled)
         {
             if (_background == enabled) return;
+            DebugLogger.Log($"[Input] background controller {(enabled ? "on" : "off")}");
             BackgroundGamepad.SetActive(enabled);
             _background = enabled;
             _priming = true;
             _held.Clear();
         }
 
+        private bool _polling;
+
+        /// <summary>
+        /// One poll at a time. A Pressed handler that waits on the UI thread lets this timer fire again inside it; the
+        /// inner poll then cleared the set the outer one was still walking ("Collection was modified"), which ended the
+        /// app with nothing in the log. An error in a handler is logged instead of ending the app, too.
+        /// </summary>
         private void Poll()
+        {
+            if (_polling) return;
+            _polling = true;
+            try { PollOnce(); }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[CRASH] controller input: {ex}");
+                // Don't deliver the same press again on the next poll.
+                _prev.Clear();
+                _prev.UnionWith(_current);
+            }
+            finally { _polling = false; }
+        }
+
+        private void PollOnce()
         {
             var now = _current;
             now.Clear();
+            // A page testing the sticks (the dead zones page) holds them off: then only the D-pad moves the focus.
+            bool sticks = StickNavigation.Active;
+            bool sticksBack = sticks && !_sticksNavigated;
+            _sticksNavigated = sticks;
             if (_background)
             {
                 for (uint slot = 0; slot < 4; slot++)
@@ -93,6 +122,7 @@ namespace Scarlett.Services
 
             void AddReading(GamepadButtons b, double x, double y, double lt, double rt)
             {
+                if (!sticks) x = y = 0;
                 if ((b & GamepadButtons.DPadUp) != 0 || y > StickThreshold) now.Add(PadButton.Up);
                 if ((b & GamepadButtons.DPadDown) != 0 || y < -StickThreshold) now.Add(PadButton.Down);
                 if ((b & GamepadButtons.DPadLeft) != 0 || x < -StickThreshold) now.Add(PadButton.Left);
@@ -117,6 +147,12 @@ namespace Scarlett.Services
                 return;
             }
 
+            // The sticks navigate again (the dead zones page was left): a stick still held from testing is not a press,
+            // and doesn't repeat, until it is let go.
+            if (sticksBack)
+                foreach (var btn in now)
+                    if (IsDirection(btn) && _prev.Add(btn)) _held[btn] = DateTime.MaxValue;
+
             var t = DateTime.UtcNow;
             foreach (var btn in now)
             {
@@ -124,12 +160,14 @@ namespace Scarlett.Services
                 {
                     _held[btn] = t + RepeatDelay;
                     _heldSince[btn] = t;
+                    PointerHider.ControllerUsed(); // controller first: no mouse pointer over Scarlett
                     Pressed?.Invoke(btn);
                 }
                 else if (IsDirection(btn) && _held.TryGetValue(btn, out var next) && t >= next)
                 {
                     bool fast = btn is PadButton.Left or PadButton.Right && _heldSince.TryGetValue(btn, out var since) && t - since > FastAfter;
                     _held[btn] = t + (fast ? RepeatRateFast : RepeatRate);
+                    PointerHider.ControllerUsed();
                     Pressed?.Invoke(btn);
                 }
             }

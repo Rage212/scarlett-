@@ -90,8 +90,18 @@ namespace Scarlett.Services.Downloads
             finally { DownloadLock.Release(); }
         }
 
-        /// <summary>Run legendary with arguments; returns (exit code, stdout+stderr).</summary>
+        /// <summary>Run legendary with arguments; returns the exit code and stdout when it is 0, stderr otherwise.</summary>
         public static async Task<(int Code, string Output)> RunAsync(string args, CancellationToken ct = default, Action<string>? onLine = null)
+        {
+            var (code, stdout, stderr) = await RunFullAsync(args, ct, onLine);
+            return (code, code == 0 ? stdout : stderr);
+        }
+
+        /// <summary>
+        /// Run legendary with arguments; returns the exit code with both outputs. Legendary (and the workers it starts)
+        /// is tied to Scarlett's lifetime, so it never keeps downloading, or holds its install lock, after Scarlett is gone.
+        /// </summary>
+        private static async Task<(int Code, string Stdout, string Stderr)> RunFullAsync(string args, CancellationToken ct = default, Action<string>? onLine = null)
         {
             await EnsureInstalledAsync();
             var psi = new ProcessStartInfo(Exe, args)
@@ -116,12 +126,13 @@ namespace Scarlett.Services.Downloads
             p.OutputDataReceived += (_, e) => Line(stdout, e.Data);
             p.ErrorDataReceived += (_, e) => Line(stderr, e.Data);
             p.Start();
+            ChildProcessJob.Add(p, "legendary");
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
             using (ct.Register(() => { try { p.Kill(entireProcessTree: true); } catch { } }))
                 await p.WaitForExitAsync();
             ct.ThrowIfCancellationRequested();
-            return (p.ExitCode, p.ExitCode == 0 ? stdout.ToString() : stderr.ToString());
+            return (p.ExitCode, stdout.ToString(), stderr.ToString());
         }
 
         /// <summary>True when signed in to Epic.</summary>
@@ -164,7 +175,7 @@ namespace Scarlett.Services.Downloads
         public static async Task InstallAsync(string appName, DownloadJob job, Action report, CancellationToken ct)
         {
             Directory.CreateDirectory(InstallBase);
-            var (code, output) = await RunAsync($"-y install {appName} --base-path \"{InstallBase}\" --skip-sdl", ct, line =>
+            var (code, stdout, stderr) = await RunFullAsync($"-y install {appName} --base-path \"{InstallBase}\" --skip-sdl", ct, line =>
             {
                 Match m;
                 if ((m = ProgressLine.Match(line)).Success)
@@ -174,6 +185,20 @@ namespace Scarlett.Services.Downloads
                     if (job.BytesTotal > 0) job.BytesDone = (long)(job.Progress * job.BytesTotal);
                     report();
                 }
+                else if (LegendaryStatus.TryTotals(line, out long downloaded, out long written))
+                {
+                    // Raw network bytes and decompressed bytes on disk, for download mode's power log.
+                    job.DownloadedBytes = downloaded;
+                    job.WrittenBytes = written;
+                    job.BytesKind = "epic download bytes";
+                }
+                else if (LegendaryStatus.TryNetwork(line, out double raw, out double decompressed))
+                {
+                    job.BytesPerSecond = raw;
+                    job.StoreRates = (raw, decompressed, job.StoreRates?.DiskWrite ?? 0);
+                }
+                else if (LegendaryStatus.TryDiskWrite(line, out double disk))
+                    job.StoreRates = (job.StoreRates?.Raw ?? 0, job.StoreRates?.Decompressed ?? 0, disk);
                 else if ((m = SpeedLine.Match(line)).Success)
                     job.BytesPerSecond = ToBytes(m.Groups[1].Value, m.Groups[2].Value);
                 else if ((m = SizeLine.Match(line)).Success)
@@ -184,10 +209,18 @@ namespace Scarlett.Services.Downloads
                     report();
                 }
             });
-            if (code != 0)
+            // Exit code 0 isn't proof: legendary also exits with 0 when another legendary holds its install lock.
+            string? installed = null;
+            try
             {
-                var last = output.Trim().Split('\n')[^1].Trim();
-                throw new InvalidOperationException(string.IsNullOrEmpty(last) ? $"Legendary exited with {code}" : last);
+                var file = Path.Combine(ConfigDir, "installed.json");
+                if (File.Exists(file)) installed = File.ReadAllText(file);
+            }
+            catch (Exception ex) { DebugLogger.Log($"[Legendary] installed.json unreadable: {ex.Message}"); }
+            if (LegendaryInstallCheck.Failure(code, stdout, stderr, installed, appName, Directory.Exists) is string failure)
+            {
+                DebugLogger.Log($"[Legendary] install {appName} exit {code}, not installed: {failure}");
+                throw new InstallFailedException(failure == LegendaryInstallCheck.DiskSpace(stdout, stderr) ? DownloadFailure.DiskSpace : DownloadFailure.Other, failure);
             }
             job.State = DownloadState.Installing;
             report();
@@ -210,7 +243,7 @@ namespace Scarlett.Services.Downloads
         {
             var list = new List<(string, string)>();
             var (code, output) = await RunAsync("list-games --json");
-            if (code != 0) throw new InvalidOperationException("Epic library could not be loaded.");
+            if (code != 0) throw new InvalidOperationException(L10n.Get("EpicLibraryCouldNotBeLoaded"));
             using var doc = JsonDocument.Parse(output);
             foreach (var g in doc.RootElement.EnumerateArray())
                 if (g.GetProperty("app_name").GetString() is { Length: > 0 } appName &&
@@ -267,11 +300,11 @@ namespace Scarlett.Services.Downloads
         public async Task RunAsync(DownloadJob job, Action report, CancellationToken ct)
         {
             job.State = DownloadState.Starting;
-            job.Message = "Preparing the Epic downloader…";
+            job.Message = L10n.Get("PreparingTheEpicDownloader");
             report();
             await Legendary.EnsureInstalledAsync();
             if (!await Legendary.IsSignedInAsync() && !await Legendary.TryImportLauncherLoginAsync())
-                throw new InvalidOperationException("Sign in to Epic Games in Scarlett Settings first");
+                throw new InvalidOperationException(L10n.Get("SignInToEpicGamesInScarlettSettings"));
 
             while (true)
             {

@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Scarlett | ROG Ally Game Launcher for Windows Xbox Mode</title>
-<meta name="description" content="Scarlett is a free, open-source game launcher and Windows 11 Xbox Mode home app for ROG Ally and living-room PCs. Install Steam, Epic and Xbox games and switch with Quick Resume.">
+<meta name="description" content="Scarlett is a free, open-source game launcher and Windows 11 Xbox Mode home app for ROG Ally and living-room PCs. Install Steam, Epic and Xbox games, switch with Quick Resume, and sleep with almost no battery drain.">
 <link rel="canonical" href="https://eltarras.github.io/scarlett/">
 <meta name="theme-color" content="#0a0c11">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Scarlett">
 <meta property="og:url" content="https://eltarras.github.io/scarlett/">
 <meta property="og:title" content="Scarlett | ROG Ally Game Launcher for Windows Xbox Mode">
-<meta property="og:description" content="One download queue, Quick Resume, and Ally controls. A free, open-source home app for Windows Xbox Mode.">
+<meta property="og:description" content="One download queue, Quick Resume, Enhanced sleep and Ally controls. A free, open-source home app for Windows Xbox Mode.">
 <meta property="og:image" content="https://eltarras.github.io/scarlett/screenshots/home-demoplayer.webp">
 <link rel="icon" href="assets/scarlett-mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -66,7 +66,7 @@ img{max-width:100%}
 
 /* ---------- Hero ---------- */
 .hero{background:radial-gradient(ellipse 50rem 34rem at 80% 45%,#17243880,transparent 70%)}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.35fr) auto;gap:clamp(2rem,6vw,6rem);align-items:center;padding-block:clamp(3rem,7vw,6rem)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.35fr) auto;gap:clamp(1.8rem,3.4vw,3rem) clamp(2rem,6vw,6rem);align-items:center;padding-block:clamp(2.6rem,5vw,4.2rem)}
 .hero h1{font-size:clamp(2.6rem,5.6vw,4.8rem);margin-top:1.1rem;max-width:14ch}
 .lede{max-width:35rem;margin-top:1.4rem;color:var(--dim);font-size:clamp(1.05rem,1.5vw,1.2rem)}
 .actions{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:1.9rem}
@@ -78,6 +78,15 @@ img{max-width:100%}
   background-position:calc(var(--u)*-4.35 - (var(--u) + var(--g))*var(--c)) calc((var(--u) + var(--g))*var(--r)*-1);
   grid-column:calc(var(--c) + 1);grid-row:calc(var(--r) + 1);box-shadow:inset 0 0 0 1px #ffffff14}
 .smark i.solid{background:var(--rose)}
+/* The two headline features, under the hero: each opens its card on the shelf */
+.pair{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.spot{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:.2rem 1.1rem;align-items:center;padding:1.2rem 1.4rem;border-radius:1.1rem;text-decoration:none;
+  border:1px solid hsl(var(--h) 30% 34%);background:linear-gradient(155deg,hsl(var(--h) 34% 20%),hsl(var(--h) 40% 10%));transition:transform .15s,border-color .15s}
+.spot:hover{transform:translateY(-2px);border-color:hsl(var(--h) 40% 60%)}
+.spot .ico{grid-row:1/3;width:2.3rem;height:2.3rem;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.spot .k{font-size:.78rem;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:#ffffffb8}
+.spot .v{grid-column:2;font-size:clamp(1.1rem,1.7vw,1.35rem);font-weight:700;line-height:1.25}
+.spot .go{grid-row:1/3;grid-column:3;font-size:1.4rem;color:#ffffffb8}
 
 /* ---------- Features: the screen ---------- */
 section{border-top:1px solid var(--line)}
@@ -120,8 +129,7 @@ button.btn.small{font-size:.9rem}
 .visual{grid-area:1/1;position:relative;aspect-ratio:16/9;border-radius:.9rem;overflow:hidden;border:1px solid #2f3644;background:var(--panel);
   opacity:0;visibility:hidden;transition:opacity .3s,visibility 0s .3s}
 .visual.on{opacity:1;visibility:visible;transition:opacity .3s}
-.visual>img{display:block;width:100%;height:100%;object-fit:cover}
-.visual.crop{background-size:150%;background-position:0 80%}
+.visual>img,.visual>video{display:block;width:100%;height:100%;object-fit:cover}
 /* Drawn stand-ins for screens without a screenshot yet */
 .mock{display:flex;flex-direction:column;justify-content:center;gap:2cqw;height:100%;padding:4cqw 7cqw;font-size:clamp(.68rem,2.7cqw,1.3rem)}
 .mock h3{font-size:1em;font-weight:600;color:var(--dim)}
@@ -172,7 +180,7 @@ button.btn.small{font-size:.9rem}
 kbd{font:600 .82em/1 var(--font);border:1px solid #ffffff55;border-radius:.35rem;padding:.12em .4em;color:var(--text);white-space:nowrap}
 /* Device matrix */
 .scroll{overflow-x:auto;margin-top:2.2rem}
-table{border-collapse:collapse;width:100%;min-width:44rem}
+table{border-collapse:collapse;width:100%;min-width:52rem}
 th,td{text-align:left;padding:1.05rem .8rem;border-bottom:1px solid var(--line);vertical-align:middle}
 thead th{font-size:.78rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);border-bottom-color:#3a4252}
 tbody th{font-weight:700;font-size:1.08rem;line-height:1.35}
@@ -230,9 +238,11 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
   .discord .btn{grid-column:1/-1}
   .tiles{grid-template-columns:1fr}
   .hero .actions .btn{flex:1 1 12rem}
+  .pair{grid-template-columns:1fr}
+  .smark{order:1}
   html{scroll-padding-top:6.5rem}
 }
-@media(prefers-reduced-motion:reduce){.swap{animation:none}.visual,.card{transition:none}}
+@media(prefers-reduced-motion:reduce){.swap{animation:none}.visual,.card,.spot{transition:none}}
 </style>
 </head>
 <body>
@@ -264,6 +274,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
     <i style="--c:2;--r:3" class="solid"></i>
     <i style="--c:0;--r:4"></i><i style="--c:1;--r:4"></i><i style="--c:2;--r:4"></i>
   </div>
+  <div class="pair">
+    <a class="spot" href="#features" data-card="1" style="--h:150">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5v14M15.5 5v14"/></svg>
+      <span class="k">Quick Resume</span><span class="v">Switch games without starting over.</span><span class="go" aria-hidden="true">→</span>
+    </a>
+    <a class="spot" href="#features" data-card="2" style="--h:236">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>
+      <span class="k">Enhanced sleep · ROG Ally</span><span class="v">Sleep that uses almost no battery.</span><span class="go" aria-hidden="true">→</span>
+    </a>
+  </div>
 </div></section>
 
 <section id="features" aria-label="Features"><div class="wrap pad">
@@ -275,10 +295,12 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
         <p id="f-sub">Your suspended games, what you played last, and everything installed, on one screen. Pick up the controller and press A.</p>
         <div class="stats" id="f-stats" hidden></div>
         <template id="stats-qr"><span><b>3</b>AAA games</span><i>or</i><span><b>13</b>small indie games</span><small>Conservative estimates for a ROG Xbox Ally X, on top of the game you’re playing. There is no hard limit: Scarlett keeps suspending games until memory runs short.</small><button type="button" class="btn small" data-open="calc">View the calculations</button></template>
+        <template id="stats-sleep"><span><b>1 min</b>to power off</span><i>or</i><span><b>1%</b>standby budget</span><small>Standard hibernate cuts all power about a minute after every sleep. Adaptive hibernate stays in standby while you’re likely to come back, up to a battery budget you set: 1% by default, estimated before each sleep. ROG Ally only. Hibernate is experimental and off by default, and waking from it takes a little longer.</small></template>
       </div>
       <div class="visuals">
         <div class="visual on"><img src="screenshots/home-demoplayer.webp" alt="Scarlett Home: a suspended game ready to resume above the Quick Resume shelf" width="1600" height="900"></div>
-        <div class="visual crop" role="img" aria-label="The Quick Resume shelf on Home with four suspended games" style="background-image:url(screenshots/home-demoplayer.webp)"></div>
+        <div class="visual"><video muted loop playsinline preload="metadata" poster="assets/quick-resume.webp" width="1280" height="720" aria-label="Recording of Quick Resume: on Home, four suspended games sit in the Quick Resume row. Picking Hollow Knight: Silksong shows its artwork with the words Quick Resume, picking up where you left off, before the game comes back. Then the same for Haste"><source src="assets/quick-resume.mp4" type="video/mp4"></video></div>
+        <div class="visual"><video muted loop playsinline preload="metadata" poster="assets/enhanced-sleep.webp" width="1280" height="720" aria-label="Recording of Enhanced sleep: Home closes to a bright line over the words Going to sleep and the screen goes dark. Then, with downloads running, the line becomes the download bar over Entering download mode, the queue counts down, and the screen turns off while the downloads continue"><source src="assets/enhanced-sleep.mp4" type="video/mp4"></video></div>
         <div class="visual" role="img" aria-label="Illustration of the download queue: one game installing from Steam, two queued from Epic and Xbox">
           <div class="mock">
             <h3>Downloads</h3>
@@ -321,11 +343,17 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
         <span class="vh h">Switch games without <em>starting over.</em></span>
         <span class="vh s">Scarlett freezes the game and hands its memory to Windows, which moves it to the SSD. A suspended game uses no CPU and next to no RAM, so it doesn’t slow down what you play next. Suspended games survive sleep, but not a Windows restart.</span>
       </button>
+      <button class="card" role="tab" aria-selected="false" aria-controls="panel" aria-label="Enhanced sleep" tabindex="-1" data-stats="stats-sleep" style="--h:236">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.6A8.2 8.2 0 0 1 9.4 4a8.2 8.2 0 1 0 10.6 10.6z"/></svg>
+        <span class="name">Enhanced sleep</span>
+        <span class="vh h">Sleep that uses <em>almost no battery.</em></span>
+        <span class="vh s">Windows standby keeps draining the battery while your Ally sleeps. With Enhanced sleep, the power button suspends your games, or keeps downloads going with the screen off. Then Hibernate saves everything to the SSD and cuts all power. An hour or a week later, your games are still ready to resume.</span>
+      </button>
       <button class="card" role="tab" aria-selected="false" aria-controls="panel" aria-label="One download queue" tabindex="-1" style="--h:190">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>
         <span class="name">One download queue</span>
         <span class="vh h">Three stores, <em>one queue.</em></span>
-        <span class="vh s">Install games from Steam, Epic Games Store and Xbox, Game Pass included, without jumping between launchers. Track progress and reorder installs in Library → Downloads.</span>
+        <span class="vh s">Install games from Steam, Epic Games Store and Xbox, Game Pass included, without jumping between launchers. Track progress and reorder installs in Library → Downloads. On a ROG Ally, the power button can keep downloads going with the screen off, then sleep when they finish.</span>
       </button>
       <button class="card" role="tab" aria-selected="false" aria-controls="panel" aria-label="One library" tabindex="-1" style="--h:262">
         <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>
@@ -373,19 +401,22 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
 <section class="sec" id="devices" aria-labelledby="devices-title"><div class="wrap pad">
   <p class="label">Handhelds</p>
   <h2 id="devices-title">Built on the Ally. <em>Runs on more.</em></h2>
-  <p class="lead">Scarlett works as a launcher on any Windows 11 handheld that meets the requirements. Power limits and extra buttons depend on the device.</p>
+  <p class="lead">Scarlett works as a launcher on any Windows 11 handheld that meets the requirements. Power limits, extra buttons and Enhanced sleep depend on the device.</p>
   <div class="scroll"><table>
-    <thead><tr><th scope="col">Device</th><th scope="col">Launcher &amp; library</th><th scope="col">Per-game power limits</th><th scope="col">Menu &amp; Library buttons</th><th scope="col">Controller remapping</th></tr></thead>
+    <thead><tr><th scope="col">Device</th><th scope="col">Launcher &amp; library</th><th scope="col">Per-game power limits</th><th scope="col">Menu &amp; Library buttons</th><th scope="col">Controller remapping</th><th scope="col">Enhanced sleep</th></tr></thead>
     <tbody>
       <tr><th scope="row">ROG Ally family<small>Ally, Ally X, Xbox Ally, Xbox Ally X</small></th>
         <td><i class="m y" role="img" aria-label="Supported"></i></td><td><i class="m y" role="img" aria-label="Supported"></i></td>
-        <td><i class="m y" role="img" aria-label="Supported"></i><small>Command Center, Library</small></td><td><i class="m y" role="img" aria-label="Supported"></i></td></tr>
+        <td><i class="m y" role="img" aria-label="Supported"></i><small>Command Center, Library</small></td><td><i class="m y" role="img" aria-label="Supported"></i></td>
+        <td><i class="m y" role="img" aria-label="Supported"></i><small>Hibernate experimental</small></td></tr>
       <tr><th scope="row">Lenovo Legion Go family<small>Legion Go, Go 2, Go S</small></th>
         <td><i class="m y" role="img" aria-label="Supported"></i></td><td><i class="m e" role="img" aria-label="Experimental"></i></td>
-        <td><i class="m e" role="img" aria-label="Experimental"></i><small>Legion L, Legion R</small></td><td><i class="m n" role="img" aria-label="Not available"></i><small>Keyboard keys only</small></td></tr>
+        <td><i class="m e" role="img" aria-label="Experimental"></i><small>Legion L, Legion R</small></td><td><i class="m n" role="img" aria-label="Not available"></i><small>Keyboard keys only</small></td>
+        <td><i class="m n" role="img" aria-label="Not available"></i></td></tr>
       <tr><th scope="row">Other Windows handhelds<small>MSI Claw, ONEXPLAYER and more</small></th>
         <td><i class="m y" role="img" aria-label="Supported"></i></td><td><i class="m n" role="img" aria-label="Not available"></i></td>
-        <td><i class="m n" role="img" aria-label="Not available"></i></td><td><i class="m n" role="img" aria-label="Not available"></i></td></tr>
+        <td><i class="m n" role="img" aria-label="Not available"></i></td><td><i class="m n" role="img" aria-label="Not available"></i></td>
+        <td><i class="m n" role="img" aria-label="Not available"></i></td></tr>
     </tbody>
   </table></div>
   <p class="legend"><span><i class="m y"></i>Supported</span><span><i class="m e"></i><span>Experimental, not yet confirmed on a device. <a href="https://github.com/Eltarras/scarlett/issues/11">Testers wanted</a></span></span><span><i class="m n"></i>Stays with the device’s own software</span></p>
@@ -472,10 +503,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
 
   // Feature shelf: the focused card drives the panel, like a game on Scarlett's Home.
   const cards=$$('.card'),visuals=$$('.visual'),shelf=$('.cards'),label=$('#f-label'),head=$('#f-h'),sub=$('#f-sub'),stats=$('#f-stats');
+  // Start a clip once its card has faded in: a browser pauses a muted video that starts playing while it can't be seen.
+  const start=clip=>setTimeout(()=>{if(!calm&&clip.parentElement.classList.contains('on'))clip.play().catch(()=>{})},350);
   function select(i,focus){
     const c=cards[i];
     cards.forEach((x,j)=>{const on=j===i;x.classList.toggle('on',on);x.setAttribute('aria-selected',on);x.tabIndex=on?0:-1});
-    visuals.forEach((v,j)=>v.classList.toggle('on',j===i));
+    visuals.forEach((v,j)=>{
+      v.classList.toggle('on',j===i);
+      const clip=v.querySelector('video');if(!clip)return;
+      if(j===i){clip.currentTime=0;start(clip)}else clip.pause();
+    });
     label.textContent=c.querySelector('.name').textContent;
     head.innerHTML=c.querySelector('.h').innerHTML;
     sub.textContent=c.querySelector('.s').textContent;
@@ -492,6 +529,16 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:1rem;justify-content:space-between;
       e.preventDefault();select(t,true);
     });
   });
+
+  // A clip plays only while its card is selected and it is on screen (it may be selected before it scrolls into view).
+  const watch=new IntersectionObserver(es=>es.forEach(e=>{
+    const clip=e.target;
+    if(e.isIntersecting)start(clip);else clip.pause();
+  }),{threshold:.25});
+  $$('.visual video').forEach(v=>watch.observe(v));
+
+  // The hero's two headline features open their card on the shelf.
+  $$('.spot').forEach(a=>a.addEventListener('click',()=>select(+a.dataset.card)));
 
   // "View the calculations" opens the dialog; a click on the backdrop closes it.
   const calc=$('#calc');

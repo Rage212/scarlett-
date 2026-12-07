@@ -5,6 +5,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Scarlett.Services.Library
@@ -32,6 +33,7 @@ namespace Scarlett.Services.Library
                 try { Cookies.Add(cookie); } catch (CookieException) { }
             Cookies.Add(new Cookie("Steam_Language", "english", "/", "steamcommunity.com"));
             HasSession = Cookies.GetCookies(new Uri("https://steamcommunity.com/")).Any(c => c.Name == "steamLoginSecure");
+            _good = null; // the sign-in may have changed: work the token out again
         }
 
         private static readonly Regex WebApiToken = new(@"(?:loyalty_)?webapi_token(?:&quot;|"")\s*:\s*(?:&quot;|"")(?<token>[A-Za-z0-9._\-]+)", RegexOptions.Compiled);
@@ -46,21 +48,27 @@ namespace Scarlett.Services.Library
             if (!HasSession) return null;
             try
             {
-                var token = await WebApiTokenAsync(userId);
-                if (token == null) { DebugLogger.Log("[Steam] owned games: no Web API token from the signed-in session"); return null; }
-                var url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?include_appinfo=true&include_played_free_games=true"
-                          + $"&steamid={userId}&access_token={Uri.EscapeDataString(token)}";
-                using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync(url));
+                var result = await WebApiAsync(userId, token => new HttpRequestMessage(HttpMethod.Get,
+                    "https://api.steampowered.com/IPlayerService/GetOwnedGames/v1/?include_appinfo=true&include_played_free_games=true"
+                    + $"&steamid={userId}&access_token={Uri.EscapeDataString(token)}"));
+                if (result.Status != WebApiStatus.Ok)
+                {
+                    DebugLogger.Log(result.Status == WebApiStatus.NotSignedIn
+                        ? "[Steam] owned games: no Web API token from the signed-in session"
+                        : $"[Steam] owned games failed: {result.Detail}");
+                    return null;
+                }
+                using var doc = System.Text.Json.JsonDocument.Parse(result.Body!);
                 if (!doc.RootElement.TryGetProperty("response", out var response) || !response.TryGetProperty("games", out var games))
                 {
                     DebugLogger.Log("[Steam] owned games: the Web API returned no games");
                     return null;
                 }
-                var result = new List<(string, string)>();
+                var list = new List<(string, string)>();
                 foreach (var g in games.EnumerateArray())
                     if (g.TryGetProperty("appid", out var id) && g.TryGetProperty("name", out var name) && name.GetString() is { Length: > 0 } n)
-                        result.Add((id.GetInt64().ToString(), n));
-                return result;
+                        list.Add((id.GetInt64().ToString(), n));
+                return list;
             }
             catch (Exception ex)
             {
@@ -69,34 +77,178 @@ namespace Scarlett.Services.Library
             }
         }
 
-        /// <summary>The signed-in session's Web API token: from the games page, or else the store's config endpoint.</summary>
+        // ── The Web API token ─────────────────────────────────────────────
+
+        internal enum WebApiStatus { Ok, NotSignedIn, Unauthorized, HttpError, Failed }
+
+        /// <summary>A Web API call's outcome. Detail is for logs: it never holds the token or the URL.</summary>
+        internal sealed record WebApiResult(WebApiStatus Status, int HttpStatus, string? Body, string Detail);
+
+        /// <summary>
+        /// Set by the shell: loads a steamcommunity.com page in Scarlett's browser so Steam renews its sign-in (only a real
+        /// page load does: the renewal cookie lives in that browser), reads the cookies again with <see cref="UseSession"/>,
+        /// and returns the token /chat/clientjstoken gave, if any.
+        /// </summary>
+        public static Func<Task<string?>>? RenewSession { get; set; }
+
+        /// <summary>Where the last token handed out came from, and how long it had left. For logs; never the token.</summary>
+        public static string? TokenSource { get; private set; }
+        public static string TokenState { get; private set; } = "missing";
+
+        private static readonly object RenewGate = new();
+        private static Task<string?>? _renewing;
+        private static long _renewedAt = long.MinValue;
+
+        /// <summary>The last token Steam accepted. Reused while it is valid, so a call doesn't work the token out again.</summary>
+        private sealed record GoodToken(string UserId, string Token);
+        private static volatile GoodToken? _good;
+
+        /// <summary>
+        /// A Web API call with the signed-in session's token. Without a usable token, or when Steam answers 401/403, the
+        /// session is renewed once (through <see cref="RenewSession"/>) and the call made once more.
+        /// </summary>
+        public static async Task<WebApiResult> WebApiAsync(string userId, Func<string, HttpRequestMessage> request, CancellationToken ct = default)
+        {
+            bool renewed = false;
+            string? token = await WebApiTokenAsync(userId);
+            if (token == null)
+            {
+                renewed = true;
+                token = await TokenAfterRenewingAsync(userId);
+            }
+            if (token == null) return new(WebApiStatus.NotSignedIn, 0, null, "no usable Web API token");
+            var result = await SendAsync(request(token), ct);
+            if (result.Status == WebApiStatus.Unauthorized && !renewed)
+            {
+                _good = null;
+                DebugLogger.Log($"[Steam] the Web API refused the token ({result.HttpStatus}); renewing the Steam sign-in");
+                token = await TokenAfterRenewingAsync(userId);
+                if (token == null) return new(WebApiStatus.NotSignedIn, result.HttpStatus, null, "the token was refused and no new one came");
+                result = await SendAsync(request(token), ct);
+            }
+            if (result.Status == WebApiStatus.Unauthorized) _good = null;
+            else if (result.Status == WebApiStatus.Ok) _good = new(userId, token);
+            return result;
+        }
+
+        private static async Task<WebApiResult> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            using (request)
+            {
+                try
+                {
+                    using var response = await Http.SendAsync(request, ct);
+                    var body = await response.Content.ReadAsStringAsync(ct);
+                    int code = (int)response.StatusCode;
+                    if (code is 401 or 403) return new(WebApiStatus.Unauthorized, code, null, $"HTTP {code}");
+                    if (!response.IsSuccessStatusCode) return new(WebApiStatus.HttpError, code, body, $"HTTP {code}");
+                    // Service methods answer 200 and put Steam's own result code in a header; 1 is OK.
+                    if (response.Headers.TryGetValues("x-eresult", out var results) && results.FirstOrDefault() is string eresult && eresult != "1")
+                        return new(WebApiStatus.HttpError, code, body, $"HTTP {code}, Steam result {eresult}");
+                    return new(WebApiStatus.Ok, code, body, $"HTTP {code}");
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.IO.IOException)
+                {
+                    return new(WebApiStatus.Failed, 0, null, ex is TaskCanceledException ? "timed out" : ex.GetType().Name);
+                }
+            }
+        }
+
+        private static async Task<string?> TokenAfterRenewingAsync(string userId)
+        {
+            string? fromChat = await RenewAsync();
+            var token = await WebApiTokenAsync(userId);
+            if (token == null && SteamWebToken.Usable(fromChat, DateTimeOffset.UtcNow)) token = Note("Steam Community chat", fromChat!);
+            return token;
+        }
+
+        /// <summary>One renewal at a time: callers that arrive while one runs share it.</summary>
+        private static Task<string?> RenewAsync()
+        {
+            lock (RenewGate)
+            {
+                if (RenewSession == null) return Task.FromResult<string?>(null);
+                if (_renewing != null) return _renewing;
+                // A renewal loads pages in a browser: when one has just run, another won't change the answer.
+                if (_renewedAt != long.MinValue && Environment.TickCount64 - _renewedAt < 60_000) return Task.FromResult<string?>(null);
+                return _renewing = RunRenewalAsync(RenewSession);
+            }
+        }
+
+        private static async Task<string?> RunRenewalAsync(Func<Task<string?>> renew)
+        {
+            await Task.Yield(); // _renewing is set before this can finish
+            try
+            {
+                DebugLogger.Log("[Steam] renewing the Steam sign-in in Scarlett's browser");
+                return await renew();
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Steam] renewing the Steam sign-in failed: {ex.GetType().Name}");
+                return null;
+            }
+            finally { lock (RenewGate) { _renewing = null; _renewedAt = Environment.TickCount64; } }
+        }
+
+        private static string Note(string source, string token)
+        {
+            TokenSource = source;
+            TokenState = SteamWebToken.Describe(token, DateTimeOffset.UtcNow);
+            DebugLogger.Log($"[Steam] Web API token from {source} ({TokenState})");
+            return token;
+        }
+
+        /// <summary>
+        /// The signed-in session's Web API token, only when it is valid for a while yet: from the sign-in cookie, the games
+        /// page, or the store's config endpoint. An expired one is never used: they last about a day, and only a page
+        /// load in Scarlett's browser renews them (see <see cref="RenewSession"/>).
+        /// </summary>
         private static async Task<string?> WebApiTokenAsync(string userId)
         {
+            var now = DateTimeOffset.UtcNow;
+            if (_good is { } good && good.UserId == userId && SteamWebToken.Usable(good.Token, now)) return good.Token;
             // The sign-in cookie is "<steam id>||<access token>": the token works with the Web API as it is.
             foreach (Cookie c in Cookies.GetCookies(new Uri("https://steamcommunity.com/")))
-                if (c.Name == "steamLoginSecure" && Uri.UnescapeDataString(c.Value).Split("||") is [var id, var jwt] && id == userId && jwt.Length > 0)
+                if (c.Name == "steamLoginSecure" && SteamWebToken.FromCookie(c.Value, userId) is string jwt)
                 {
-                    DebugLogger.Log("[Steam] Web API token from the sign-in cookie");
-                    return jwt;
+                    if (SteamWebToken.Usable(jwt, now)) return Note("the sign-in cookie", jwt);
+                    TokenSource = "the sign-in cookie";
+                    TokenState = SteamWebToken.Describe(jwt, now);
+                    DebugLogger.Log($"[Steam] the sign-in cookie's token isn't usable ({TokenState})");
                 }
 
-            var page = await Http.GetStringAsync($"https://steamcommunity.com/profiles/{userId}/games/?tab=all&l=english");
-            if (WebApiToken.Match(page) is { Success: true } m) { DebugLogger.Log("[Steam] Web API token from the games page"); return m.Groups["token"].Value; }
-
-            // The store hands it out too. Steam's sign-in cookie is the same for both sites, so offer it to the store.
-            foreach (Cookie c in Cookies.GetCookies(new Uri("https://steamcommunity.com/")))
-                if (c.Name is "steamLoginSecure" or "sessionid")
-                    try { Cookies.Add(new Cookie(c.Name, c.Value, "/", "store.steampowered.com") { Secure = true }); } catch (CookieException) { }
-            var config = await Http.GetStringAsync("https://store.steampowered.com/pointssummary/ajaxgetasyncconfig");
-            if (!config.TrimStart().StartsWith("{")) { DebugLogger.Log("[Steam] the store isn't signed in"); return null; }
-            using var doc = System.Text.Json.JsonDocument.Parse(config);
-            if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == System.Text.Json.JsonValueKind.Object
-                && data.TryGetProperty("webapi_token", out var t) && t.GetString() is { Length: > 0 } token)
+            try
             {
-                DebugLogger.Log("[Steam] Web API token from the store");
-                return token;
+                var page = await Http.GetStringAsync($"https://steamcommunity.com/profiles/{userId}/games/?tab=all&l=english");
+                if (WebApiToken.Match(page) is { Success: true } m && SteamWebToken.Usable(m.Groups["token"].Value, now))
+                    return Note("the games page", m.Groups["token"].Value);
             }
-            DebugLogger.Log($"[Steam] the store gave no Web API token (success={(doc.RootElement.TryGetProperty("success", out var ok) ? ok.ToString() : "?")})");
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { DebugLogger.Log($"[Steam] games page unavailable: {ex.GetType().Name}"); }
+
+            try
+            {
+                // The store hands it out too. Steam's sign-in cookie is the same for both sites, so offer it to the store.
+                foreach (Cookie c in Cookies.GetCookies(new Uri("https://steamcommunity.com/")))
+                    if (c.Name is "steamLoginSecure" or "sessionid")
+                        try { Cookies.Add(new Cookie(c.Name, c.Value, "/", "store.steampowered.com") { Secure = true }); } catch (CookieException) { }
+                var config = await Http.GetStringAsync("https://store.steampowered.com/pointssummary/ajaxgetasyncconfig");
+                if (!config.TrimStart().StartsWith("{")) { DebugLogger.Log("[Steam] the store isn't signed in"); return null; }
+                using var doc = System.Text.Json.JsonDocument.Parse(config);
+                if (doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == System.Text.Json.JsonValueKind.Object
+                    && data.TryGetProperty("webapi_token", out var t) && t.GetString() is { Length: > 0 } token)
+                {
+                    if (SteamWebToken.Usable(token, now)) return Note("the store", token);
+                    DebugLogger.Log($"[Steam] the store's token isn't usable ({SteamWebToken.Describe(token, now)})");
+                    return null;
+                }
+                DebugLogger.Log($"[Steam] the store gave no Web API token (success={(doc.RootElement.TryGetProperty("success", out var ok) ? ok.ToString() : "?")})");
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                DebugLogger.Log($"[Steam] the store's token unavailable: {ex.GetType().Name}");
+            }
             return null;
         }
 

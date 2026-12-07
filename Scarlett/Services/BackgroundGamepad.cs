@@ -27,6 +27,8 @@ namespace Scarlett.Services
         private static volatile bool _active;
         private static volatile bool _menuInput;
         private static bool _shortcutInput;
+        // Gyro aiming's hold button: needs the triggers too, as the menu does.
+        private static volatile bool _gyroInput;
         private static bool _registered;
         private static int _chordSeen;
         private static int _logged;
@@ -43,9 +45,16 @@ namespace Scarlett.Services
             UpdateActive();
         }
 
+        /// <summary>Gyro aiming watches its hold button (a trigger or bumper) while the game is in front.</summary>
+        internal static void SetGyroActive(bool active)
+        {
+            _gyroInput = active;
+            UpdateActive();
+        }
+
         private static void UpdateActive()
         {
-            bool active = _menuInput || _shortcutInput;
+            bool active = _menuInput || _shortcutInput || _gyroInput;
             if (_active == active) return;
             _active = active;
             if (!active)
@@ -187,7 +196,7 @@ namespace Scarlett.Services
                 var report = new byte[sizeHid];
                 // The latest report is the last one in the batch.
                 Marshal.Copy(buffer + (int)header + 8 + sizeHid * (count - 1), report, 0, sizeHid);
-                var reading = device.Decode(report, _menuInput);
+                var reading = device.Decode(report, _menuInput || _gyroInput);
                 lock (Lock)
                 {
                     if (!_active) return;

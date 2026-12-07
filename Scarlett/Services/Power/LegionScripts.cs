@@ -56,34 +56,22 @@ namespace Scarlett.Services.Power
         /// <param name="user">The signed-in user (DOMAIN\name): the helper task runs as them, elevated.</param>
         /// <param name="helperPath">Where the helper script is kept: a folder only administrators can write to.</param>
         /// <param name="slotScript">Puts Scarlett's widget in Game Bar's device slot, or what was there before back.</param>
+        /// <remarks>
+        /// Legion Space's services are switched with <see cref="ServiceScripts"/>, which never waits on their cooperation
+        /// (as for Armoury Crate); its programs are ended with them when switching off.
+        /// </remarks>
         internal static string ChangeScript(bool enabled, string user, string helperPath, string helperScript, string slotScript)
         {
-            var names = string.Join(",", Services.Select(s => $"'{s}'"));
-            var processes = string.Join(",", Processes.Select(p => $"'{p}'"));
             return $$"""
                 $ErrorActionPreference = 'Stop'
-                $services = @(Get-Service -Name @({{names}}) -ErrorAction SilentlyContinue)
-                $before = @($services | ForEach-Object {
-                    [pscustomobject]@{ Name = $_.Name; Startup = $_.StartType; WasRunning = $_.Status -eq 'Running' }
-                })
+                {{ServiceScripts.Setup(Services, Processes)}}
                 $enable = {{(enabled ? "$true" : "$false")}}
                 $helper = '{{Quote(helperPath)}}'
                 try {
-                    foreach ($service in $services) {
-                        if ($enable) {
-                            Set-Service -Name $service.Name -StartupType Automatic
-                            Start-Service -Name $service.Name
-                        } else {
-                            # Disable first so the service can't restart while it's being stopped.
-                            Set-Service -Name $service.Name -StartupType Disabled
-                            Stop-Service -Name $service.Name -Force -NoWait -ErrorAction SilentlyContinue
-                            try { $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(15)) }
-                            catch {
-                                $id = (Get-CimInstance Win32_Service -Filter "Name='$($service.Name)'").ProcessId
-                                if ($id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
-                                $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(10))
-                            }
-                        }
+                    if ($enable) {
+                        {{ServiceScripts.Start("Legion Space did not start")}}
+                    } else {
+                        {{ServiceScripts.Stop}}
                     }
                     if ($enable) {
                         Unregister-ScheduledTask -TaskName '{{HelperTask}}' -Confirm:$false -ErrorAction SilentlyContinue
@@ -91,8 +79,6 @@ namespace Scarlett.Services.Power
                         # Leave Custom mode, so the firmware's own limits apply again until Legion Space sets its mode.
                         try { (Get-WmiObject -Namespace root\WMI -Class LENOVO_GAMEZONE_DATA | Select-Object -First 1).SetSmartFanMode([uint32]{{LenovoFirmware.ModeBalanced}}) | Out-Null } catch { }
                     } else {
-                        Get-Process -Name @({{processes}}) -ErrorAction SilentlyContinue |
-                            Stop-Process -Force -ErrorAction SilentlyContinue
                         New-Item -ItemType Directory -Force (Split-Path $helper) | Out-Null
                         Set-Content -LiteralPath $helper -Encoding UTF8 -Value @'
                 {{helperScript}}
@@ -104,13 +90,7 @@ namespace Scarlett.Services.Power
                         Register-ScheduledTask -TaskName '{{HelperTask}}' -Action $action -Principal $principal -Settings $settings -Force | Out-Null
                     }
                 } catch {
-                    foreach ($service in $before) {
-                        try {
-                            Set-Service -Name $service.Name -StartupType $service.Startup
-                            if ($service.WasRunning) { Start-Service -Name $service.Name }
-                            else { Stop-Service -Name $service.Name -Force }
-                        } catch { }
-                    }
+                    {{ServiceScripts.Rollback}}
                     exit 1
                 }
                 # The Game Bar slot is a nicety: not every Legion has the setting, and it can't undo the handoff.

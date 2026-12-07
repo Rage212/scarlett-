@@ -15,6 +15,11 @@ namespace Scarlett.Controls
         private string? _path;
         private bool _visible, _resolved;
 
+        /// <summary>The local art file once the lookup has finished; null before that or when nothing was found.</summary>
+        internal string? Path => _path;
+        /// <summary>Raised on the UI thread each time a lookup finishes, found or not.</summary>
+        internal event Action? Resolved;
+
         internal void Show()
         {
             if (_visible) return;
@@ -59,6 +64,7 @@ namespace Scarlett.Controls
                 }
                 finally { Gate.Release(); }
                 ApplyImage();
+                Resolved?.Invoke();
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested) { }
             catch (Exception ex) { DebugLogger.Log($"[Art] card artwork failed: {ex.Message}"); }

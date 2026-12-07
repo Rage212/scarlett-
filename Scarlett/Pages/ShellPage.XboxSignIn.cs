@@ -50,7 +50,7 @@ namespace Scarlett.Pages
             try
             {
                 var device = await XboxFriends.StartSignInAsync();
-                step.Text = $"On your phone or another device, go to {device.VerificationUri.Replace("https://", "")} and enter this code:";
+                step.Text = L10n.Format("OnYourPhoneOrAnotherDeviceGoTo0", device.VerificationUri.Replace("https://", ""));
                 code.Text = device.UserCode;
                 if (Uri.TryCreate(device.VerificationUri, UriKind.Absolute, out var link) && link.Scheme == "https")
                 {
@@ -62,7 +62,7 @@ namespace Scarlett.Pages
                 panel.Back?.Invoke();
                 settings.Refresh();
                 if (!ok) { ShowToast(L10n.Get("XboxSignInDidntFinishTryAgain")); return; }
-                ShowToast(XboxFriends.Gamertag is string tag ? $"Signed in to Xbox as {tag}" : "Signed in to Xbox");
+                ShowToast(XboxFriends.Gamertag is string tag ? L10n.Format("SignedInToXboxAs0", tag) : L10n.Get("SignedInToXbox"));
                 _nextFriendsRefresh = DateTimeOffset.MinValue;
                 _ = RefreshFriendsAsync();
             }

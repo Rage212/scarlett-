@@ -57,6 +57,13 @@ namespace Scarlett.Services.Library
             Save();
         }
 
+        /// <summary>Keep the program an entry turned out to run as (see <see cref="Game.RunsAs"/>).</summary>
+        public static void SetRunsAs(string key, string program)
+        {
+            foreach (var entry in Entries) if (entry.Key == key) entry.RunsAs = program;
+            Save();
+        }
+
         private static void Save()
         {
             try { File.WriteAllText(PathOnDisk, JsonSerializer.Serialize(Entries, ScarlettJsonContext.Default.ListGame)); }

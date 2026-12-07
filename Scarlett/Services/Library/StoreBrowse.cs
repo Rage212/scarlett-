@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 namespace Scarlett.Services.Library
 {
     /// <summary>A titled row of games in the Store.</summary>
-    public sealed record Shelf(string Title, List<StoreItem> Items);
+    public sealed record Shelf(string Title, List<StoreItem> Items, bool RankedCovers = false);
 
     /// <summary>
     /// Store catalogs for browsing and buying: Steam (featured lists + search), Xbox (Game Pass + search),
@@ -89,7 +89,8 @@ namespace Scarlett.Services.Library
         {
             try
             {
-                using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={item.Id}&cc={Country}&l=english"));
+                var language = GameDisplayName.StoreCode();
+                using var doc = JsonDocument.Parse(await Http.GetStringAsync($"https://store.steampowered.com/api/appdetails?appids={item.Id}&cc={Country}&l={language}"));
                 var root = doc.RootElement.GetProperty(item.Id);
                 if (!root.GetProperty("success").GetBoolean()) return;
                 var data = root.GetProperty("data");

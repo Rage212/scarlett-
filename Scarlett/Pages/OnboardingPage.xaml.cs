@@ -16,24 +16,32 @@ using System.Collections.Generic;
 using System.Linq;
 using Windows.ApplicationModel;
 using Windows.ApplicationModel.DataTransfer;
+using Step = Scarlett.Services.SetupFlow.Step;
 
 namespace Scarlett.Pages
 {
     /// <summary>First-run choices. The manually selected profile never overrides physical hardware detection.</summary>
-    public sealed partial class OnboardingPage : UserControl
+    public sealed partial class OnboardingPage : UserControl, IFeatureStepHost
     {
-        private enum Step { Device, DeviceControl, LivingRoom, QuickResume, Home, Theme, Pages, Updates, SteamGridDb, Accounts }
         private static readonly Uri SteamGridDbPreferences = new("https://www.steamgriddb.com/profile/preferences/api");
-        private static readonly SolidColorBrush Muted = Paint(0xFF, 0xC0, 0xC9, 0xC3);
-        private static readonly SolidColorBrush White = Paint(0xFF, 0xF5, 0xF7, 0xF5);
+        internal static readonly SolidColorBrush Muted = Paint(0xFF, 0xC0, 0xC9, 0xC3);
+        internal static readonly SolidColorBrush White = Paint(0xFF, 0xF5, 0xF7, 0xF5);
         private static readonly SolidColorBrush SurfaceBrush = Paint(0x24, 0xDE, 0xF5, 0xE7);
-        private static readonly SolidColorBrush Outline = Paint(0x47, 0xDE, 0xF5, 0xE7);
+        internal static readonly SolidColorBrush Outline = Paint(0x47, 0xDE, 0xF5, 0xE7);
         private readonly Dictionary<Button, Action> _actions = new();
+        /// <summary>Buttons whose value Left and Right change (the hold shortcuts), with what a step does.</summary>
+        private readonly Dictionary<Button, Action<int>> _cycles = new();
         private readonly List<(Button Button, Action ShowPreview)> _layoutChoices = new();
+        /// <summary>The new-feature pages, shared with the update screen, and their answers (saved in Finish).</summary>
+        private readonly FeatureSteps _features;
 
         private ControllerInput? _input;
-        private Step[] _steps = Array.Empty<Step>();
-        private int _stage;
+        /// <summary>The page on screen.</summary>
+        private Step _step;
+        /// <summary>The pages shown before it, in order: Back returns to the last, whatever has changed since.</summary>
+        private readonly List<Step> _shown = new();
+        private Microsoft.UI.Dispatching.DispatcherQueueTimer? _previewTimer;
+        private Action? _pendingPreview;
         private DeviceProfile? _detected;
         private DeviceProfile _device = DeviceProfile.OtherHandheld;
         private bool _devicePicker;
@@ -49,13 +57,14 @@ namespace Scarlett.Pages
         private string? _error;
         private Control? _initialFocus;
         private int _layoutFocus;
-        private bool? _requestedDeviceControl;
+        private ControlRequest? _requestedDeviceControl;
 
         public event Action? Completed;
 
         public OnboardingPage()
         {
             InitializeComponent();
+            _features = new FeatureSteps(this, setup: true);
             PowerService.ControlChanged += OnDeviceControlChanged;
             PreviewKeyDown += (_, e) =>
             {
@@ -86,8 +95,10 @@ namespace Scarlett.Pages
             _showStore = !settings.HideStore;
             _showFriends = !settings.HideFriends;
             _showPlayStats = !settings.HidePlayStats;
-            SetSteps();
-            _stage = 0;
+            _features.Load(settings, asksEnhancedSleep: true);
+            _features.LookForEmulators(); // while the earlier pages are answered; the Emulated games page needs its result
+            _shown.Clear();
+            _step = Step.Device;
             _accountPage = AccountPage.List;
             DevicePhotos.Prefetch(_detected?.Ally?.BoardPrefix); // every view of this device, for Controller settings later
             Visibility = Visibility.Visible;
@@ -105,26 +116,25 @@ namespace Scarlett.Pages
         {
             _requestedDeviceControl = null;
             _input?.Stop();
+            StopPreviewSwap();
             Visibility = Visibility.Collapsed;
+            // Collapsing doesn't unload the page, and the sleep animation previews play until they are unloaded.
+            PageContent.Content = null;
         }
 
         private void Render()
         {
             _actions.Clear();
+            _cycles.Clear();
             _layoutChoices.Clear();
             _layoutFocus = 0;
             _initialFocus = null;
+            StopPreviewSwap();
             Actions.Children.Clear();
             Hint.Text = _error ?? "";
-            ProgressBars.Children.Clear();
-            ProgressText.Text = L10n.Format("SETUP0OF1", _stage + 1, _steps.Length);
-            for (int i = 0; i < _steps.Length; i++)
-                ProgressBars.Children.Add(new Border
-                {
-                    Width = 24, Height = 3, CornerRadius = new CornerRadius(2), Background = i <= _stage ? White : Outline,
-                });
+            RenderProgress();
 
-            var page = _steps[_stage] switch
+            var page = FeatureId(_step) is { } feature ? _features.Render(feature) : _step switch
             {
                 Step.Device => RenderDevice(),
                 Step.DeviceControl => RenderDeviceControl(),
@@ -148,13 +158,32 @@ namespace Scarlett.Pages
             });
         }
 
+        /// <summary>
+        /// The pages shown so far, then the rest of the way. On the Device page that is the longer of a handheld's and
+        /// a living-room PC's way, and pages that hang on an answer not given yet count, so the total never grows.
+        /// </summary>
+        private void RenderProgress()
+        {
+            int stage = _shown.Count;
+            int count = stage + (_step == Step.Device
+                ? SetupFlow.Remaining(_step, FactsFor(livingRoom: false), FactsFor(livingRoom: true))
+                : SetupFlow.Remaining(_step, FactsFor(LivingRoomChosen)));
+            ProgressBars.Children.Clear();
+            ProgressText.Text = L10n.Format("SETUP0OF1", stage + 1, count);
+            for (int i = 0; i < count; i++)
+                ProgressBars.Children.Add(new Border
+                {
+                    Width = 24, Height = 3, CornerRadius = new CornerRadius(2), Background = i <= stage ? White : Outline,
+                });
+        }
+
         private UIElement RenderDevice()
         {
             if (_devicePicker || _detected == null)
             {
-                var layout = Heading(_detected == null ? "Which device is this?" : "Which one do you have?",
-                    _detected == null ? "Choose how you play. Scarlett works with a handheld or with a controller on a TV."
-                        : $"Windows detected {_detected.DisplayName}. Choose the profile you want to use.");
+                var layout = Heading(
+                    _detected == null ? L10n.Get("SETUP0OF1DeviceTitle") : L10n.Get("SETUP0OF1DeviceDetectedTitle"),
+                    _detected == null ? L10n.Get("SETUP0OF1DeviceDescription") : L10n.Format("SETUP0OF1DeviceDetectedDescription", _detected.DisplayName));
                 // The two choices that aren't a model sit side by side on top, then every handheld Scarlett knows by name.
                 var general = new Grid { ColumnSpacing = 10, Margin = new Thickness(0, 14, 0, 0) };
                 general.ColumnDefinitions.Add(new ColumnDefinition());
@@ -175,8 +204,8 @@ namespace Scarlett.Pages
                     var picture = DeviceImage(device, 40, icon) ?? icon;
                     item.Children.Add(ShellPreview.Device(picture, padding: 4));
                     var labels = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-                    labels.Children.Add(Text(device.Name, 15, strong: true));
-                    labels.Children.Add(Text(device.IsExperimental ? L10n.Get("ExperimentalDeviceSupport") : device.Detail, 12, Muted));
+                    labels.Children.Add(Text(device.LocalizedName, 15, strong: true));
+                    labels.Children.Add(Text(device.IsExperimental ? L10n.Get("ExperimentalDeviceSupport") : device.LocalizedDetail, 12, Muted));
                     Grid.SetColumn(labels, 1);
                     item.Children.Add(labels);
                     var button = MakeButton(item, () => { _device = device; Next(); });
@@ -198,15 +227,15 @@ namespace Scarlett.Pages
                 return layout;
             }
 
-            var details = Heading(_detected.Name,
-                _detected.IsExperimental ? L10n.Get("ExperimentalDeviceSupport") : _detected.Detail,
-                "We recognized your handheld");
+            var details = Heading(_detected.LocalizedName,
+                _detected.IsExperimental ? L10n.Get("ExperimentalDeviceSupport") : _detected.LocalizedDetail,
+                L10n.Get("RecognizedYourHandheld"));
             details.Children.Add(Text(LegionModel.Current != null ? L10n.Get("ExperimentalLegionDescription")
                 : _detected.IsExperimental ? L10n.Get("ExperimentalDeviceDescription")
                 : L10n.Get("ScarlettUsesModelShowRightControls"), 17, Muted));
             var buttons = new StackPanel { Spacing = 9, Margin = new Thickness(0, 14, 0, 0) };
-            buttons.Children.Add(MakeButton("That’s my device", Next, primary: true));
-            buttons.Children.Add(MakeButton("Pick another device", () => { _devicePicker = true; Render(); }));
+            buttons.Children.Add(MakeButton(L10n.Get("ThatsMyDevice"), Next, primary: true));
+            buttons.Children.Add(MakeButton(L10n.Get("PickAnotherDevice"), () => { _devicePicker = true; Render(); }));
             details.Children.Add(buttons);
             var bigIcon = new FontIcon { Glyph = "\uE7FC", FontSize = 120, Height = 220, Foreground = Muted };
             var detectedPicture = DeviceImage(_detected, 300, bigIcon) ?? bigIcon;
@@ -215,13 +244,12 @@ namespace Scarlett.Pages
 
         private UIElement RenderLivingRoom()
         {
-            var page = Heading("Play from the couch", "Use an Xbox-compatible controller or a keyboard to get around.");
-            page.Children.Add(Benefit("Move and select", "D-pad or left stick · Arrow keys\nA to select · Enter or Space\nB to go back · Esc"));
-            page.Children.Add(Benefit("Pages and options", "LB / RB · Q / E\nLT / RT · Page Up / Page Down\nX / Y · X / Y\nMenu · M    View · V"));
-            page.Children.Add(Benefit("Get back to Scarlett",
-                "Press View + Menu together, or Ctrl + Shift + M. In a recognized game this opens the in-game menu. Ctrl + Shift + H goes straight to Home. Settings → In game → Menu button switches to the Xbox button."));
-            AddAction("Continue", Next, primary: true);
-            AddAction("Start Scarlett at sign-in", EnableLivingRoomStartup);
+            var page = Heading(L10n.Get("PlayFromTheCouch"), L10n.Get("UseXboxCompatibleControllerOrKeyboard"));
+            page.Children.Add(Benefit(L10n.Get("MoveAndSelect"), L10n.Get("MoveAndSelectDescription")));
+            page.Children.Add(Benefit(L10n.Get("PagesAndOptions"), L10n.Get("PagesAndOptionsDescription")));
+            page.Children.Add(Benefit(L10n.Get("GetBackToScarlett"), L10n.Get("GetBackToScarlettDescription")));
+            AddAction(L10n.Get("Continue"), Next, primary: true);
+            AddAction(L10n.Get("StartScarlettAtSignIn"), EnableLivingRoomStartup);
             AddBack();
             return Split(page, ControllerMapPreview.Create(null));
         }
@@ -235,7 +263,7 @@ namespace Scarlett.Pages
                 var result = task.State;
                 if (result == StartupTaskState.Disabled) result = await task.RequestEnableAsync();
                 Hint.Text = result is StartupTaskState.Enabled or StartupTaskState.EnabledByPolicy
-                    ? "Scarlett will start when you sign in to Windows." : L10n.Get("EnableScarlettInStartupApps");
+                    ? L10n.Get("ScarlettWillStartWhenSignInToWindows") : L10n.Get("EnableScarlettInStartupApps");
             }
             catch (Exception ex)
             {
@@ -248,44 +276,59 @@ namespace Scarlett.Pages
         private UIElement RenderDeviceControl()
         {
             var details = Heading(L10n.Get("DeviceControl"),
-                $"Choose what manages power on your {_detected?.Name}.");
-            details.Children.Add(Benefit("In-game menu", LegionModel.Current != null
-                ? "Press Legion R to resume, suspend, or adjust settings."
-                : "Press Command Center to resume, suspend, or adjust settings."));
-            details.Children.Add(Benefit("Per-game TDP", "Set separate watt limits for battery and plugged-in play."));
-            details.Children.Add(Benefit("Save power when you suspend", "Lower the power limit when games are suspended and none are active."));
+                L10n.Format("ChooseWhatManagesPowerOnYour", _detected?.Name));
+            details.Children.Add(Benefit(L10n.Get("InGameMenu"), LegionModel.Current != null
+                ? L10n.Get("PressLegionRToResumeSuspendAdjust")
+                : L10n.Get("PressCommandCenterToResumeSuspend")));
+            details.Children.Add(Benefit(L10n.Get("PerGameTDP"), L10n.Get("SetSeparateWattLimitsBatteryPluggedIn")));
+            details.Children.Add(Benefit(L10n.Get("SavePowerWhenYouSuspend"), L10n.Get("LowerPowerLimitWhenGamesSuspended")));
             if (_detected?.IsExperimental == true)
                 details.Children.Add(Text(PowerService.Oem(L10n.Get("ExperimentalPowerControlNote")), 14, Muted));
             if (string.IsNullOrEmpty(Hint.Text))
                 Hint.Text = L10n.Get("WindowsMayAskAdministratorApprovalChange");
 
+            // Scarlett, then each control app Settings' Performance control lists (and the app in control if it isn't one
+            // of them), each named. The one in control now is the filled button: "Keep" it, or "Use" another.
             bool active = PowerService.ScarlettControl;
-            AddAction(active ? "Keep Scarlett control" : "Enable Scarlett control", () => SetDeviceControl(true), active);
-            AddAction(PowerService.Oem(active ? "Use Armoury Crate" : "Keep Armoury Crate"), () => SetDeviceControl(false), !active);
+            string owner = PowerService.ControlOwner.Id;
+            AddAction(active ? L10n.Get("KeepScarlettControl") : L10n.Get("EnableScarlettControl"), () => SetDeviceControl(null), active);
+            foreach (var app in PowerService.SetupControlChoices)
+            {
+                bool current = !active && app.Id == owner;
+                string id = app.Id;
+                AddAction(PowerService.Oem(L10n.Get(current ? "KeepArmouryCrate" : "UseArmouryCrate"), app.Name), () => SetDeviceControl(id), current);
+            }
             AddBack();
             return Split(details, ShellPreview.GameMenu(ShellPage.MenuTabs));
         }
 
-        private async void SetDeviceControl(bool scarlett)
+        /// <summary>Hand the device to Scarlett (null) or to a control app (a ControlSoftware id), as Settings does.</summary>
+        private async void SetDeviceControl(string? target)
         {
             if (_busy) return;
-            _requestedDeviceControl = scarlett;
+            _requestedDeviceControl = new ControlRequest(target);
             _busy = true;
             foreach (var button in _actions.Keys) button.IsEnabled = false;
             Hint.Text = L10n.Get("WaitingForWindowsApproval");
             try
             {
-                if (await PowerService.SetScarlettControlAsync(scarlett))
+                // An app Scarlett can't switch off itself (Handheld Companion) has to be closed first. Keeping what is in
+                // control changes nothing, so nothing is in its way.
+                bool keeping = target == null ? PowerService.ScarlettControl
+                    : !PowerService.ScarlettControl && PowerService.ControlOwner.Id == target;
+                if (!keeping && await PowerService.SwitchBlockedByAsync(target) is { } blocking)
+                    _error = L10n.Format("CloseAppToSwitchDeviceControl", blocking);
+                else if (await PowerService.SwitchControlAsync(target))
                 {
                     Next();
                     return;
                 }
-                _error = "Device control stayed as it was. Choose again to retry or keep the current setting.";
+                else _error = L10n.Get("DeviceControlStayedAsItWas");
             }
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Onboarding] device control failed: {ex.Message}");
-                _error = "Couldn’t change device control. Choose again to retry or keep the current setting.";
+                _error = L10n.Get("CouldntChangeDeviceControlChooseAgain");
             }
             finally
             {
@@ -295,14 +338,19 @@ namespace Scarlett.Pages
             Render();
         }
 
+        /// <summary>The device went where this page last asked for (a switch that finished after the page gave up on it).</summary>
         private void OnDeviceControlChanged(bool scarlett)
         {
             DispatcherQueue.TryEnqueue(() =>
             {
-                if (Visibility == Visibility.Visible && !_busy && _steps[_stage] == Step.DeviceControl
-                    && _requestedDeviceControl == scarlett) Next();
+                if (Visibility == Visibility.Visible && !_busy && _step == Step.DeviceControl
+                    && _requestedDeviceControl is { } request
+                    && (request.Target == null ? scarlett : !scarlett && SettingsStore.Data.DeviceControlApp == request.Target)) Next();
             });
         }
+
+        /// <summary>Where the Device control page asked the device to go: Scarlett (null) or a control app's id.</summary>
+        private readonly record struct ControlRequest(string? Target);
 
         private UIElement RenderQuickResume()
         {
@@ -310,7 +358,7 @@ namespace Scarlett.Pages
                 L10n.Get("ScarlettCanSuspendCurrentGameWhen"));
             var choices = Split(
                 Choice(L10n.Get("AutomaticallySuspend"), L10n.Get("KeepPlaceFreeMemoryGamePlay"), _autoSuspend,
-                    () => { _autoSuspend = true; Next(); }, ShellPreview.QuickResumeRow(suspended: true), badge: "Recommended"),
+                    () => { _autoSuspend = true; Next(); }, ShellPreview.QuickResumeRow(suspended: true), badge: L10n.Get("Recommended")),
                 Choice(L10n.Get("LeaveGamesRunning"), L10n.Get("SwitchGamesWithoutAutomaticallySuspendingThem"), !_autoSuspend,
                     () => { _autoSuspend = false; Next(); }, ShellPreview.QuickResumeRow(suspended: false)));
             choices.Margin = new Thickness(0, 8, 0, 0);
@@ -326,9 +374,9 @@ namespace Scarlett.Pages
             var choices = new StackPanel { Spacing = 10, Margin = new Thickness(0, 8, 0, 0), MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var (id, title, description) in new[]
             {
-                ("auto", "Install updates automatically", "Scarlett updates itself when you're on Home and no game is running. Windows may ask you to approve it."),
-                ("notify", "Tell me when there's an update", "You get a message and a dot on the Settings icon, then install it from Settings → Updates."),
-                ("off", "Don't tell me", "No messages and no automatic installs. You can still check for updates in Settings → Updates."),
+                ("auto", L10n.Get("InstallUpdatesAutomatically"), L10n.Get("InstallUpdatesAutomaticallyDescription2")),
+                ("notify", L10n.Get("TellMeWhenTheresAnUpdate"), L10n.Get("TellMeWhenTheresAnUpdateDescription")),
+                ("off", L10n.Get("DontTellMe"), L10n.Get("DontTellMeDescription")),
             })
             {
                 var choice = Choice(title, description, _updates == id, () => { _updates = id; Next(); });
@@ -444,7 +492,7 @@ namespace Scarlett.Pages
             preview.Children.Add(Text(L10n.Get("VisibleTabs"), 16, Muted, strong: true));
             preview.Children.Add(tabs);
             page.Children.Add(Split(rows, preview));
-            AddAction("Continue", Next, primary: true);
+            AddAction(L10n.Get("Continue"), Next, primary: true);
             AddBack();
             Hint.Text = L10n.Get("ATogglePageSettingsHome");
             return page;
@@ -452,13 +500,13 @@ namespace Scarlett.Pages
 
         private static ToggleSwitch Switch(string name, bool enabled, Action<bool> update)
         {
-            var toggle = new ToggleSwitch { IsOn = enabled, OnContent = "On", OffContent = "Off", MinWidth = 94 };
-            AutomationProperties.SetName(toggle, name + " page");
+            var toggle = new ToggleSwitch { IsOn = enabled, OnContent = L10n.Get("On"), OffContent = L10n.Get("Off"), MinWidth = 94 };
+            AutomationProperties.SetName(toggle, L10n.Format("PageName", name));
             toggle.Toggled += (_, _) => update(toggle.IsOn);
             return toggle;
         }
 
-        private static Border DetailRow(string title, string detail, string glyph, FrameworkElement right)
+        internal static Border DetailRow(string title, string detail, string glyph, FrameworkElement right)
         {
             var row = new Grid { ColumnSpacing = 12 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -484,7 +532,7 @@ namespace Scarlett.Pages
             if (ArtworkService.ApiKey != null)
             {
                 page.Children.Add(Text(L10n.Get("YourSteamGridDBKeyIsAlreadySet"), 17, Muted));
-                AddAction("Continue", Next, primary: true);
+                AddAction(L10n.Get("Continue"), Next, primary: true);
                 AddBack();
                 return Split(page, ShellPreview.Artwork());
             }
@@ -492,7 +540,7 @@ namespace Scarlett.Pages
             page.Children.Add(Text(L10n.Get("SignSteamGridDBCreateAPIKeyPreferences"), 17, Muted));
             var keyBox = new PasswordBox
             {
-                Header = "SteamGridDB API key",
+                Header = L10n.Get("SteamGridDBAPIKey"),
                 PlaceholderText = L10n.Get("PasteYourAPIKey"),
                 PasswordRevealMode = PasswordRevealMode.Hidden,
                 MaxWidth = 540,
@@ -500,7 +548,7 @@ namespace Scarlett.Pages
             };
             keyBox.Unloaded += (_, _) => keyBox.Password = "";
             var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            buttons.Children.Add(MakeButton("Open SteamGridDB", async () =>
+            buttons.Children.Add(MakeButton(L10n.Get("OpenSteamGridDB"), async () =>
             {
                 try
                 {
@@ -509,7 +557,7 @@ namespace Scarlett.Pages
                 catch { }
                 if (keyBox.IsLoaded) Hint.Text = L10n.Get("CouldnOpenSteamGridDBVisitSteamgriddbCom");
             }));
-            buttons.Children.Add(MakeButton("Paste key", async () =>
+            buttons.Children.Add(MakeButton(L10n.Get("PasteKey"), async () =>
             {
                 try
                 {
@@ -527,7 +575,7 @@ namespace Scarlett.Pages
             page.Children.Add(buttons);
             page.Children.Add(keyBox);
 
-            AddAction("Save key and continue", () =>
+            AddAction(L10n.Get("SaveKeyAndContinue"), () =>
             {
                 string key = keyBox.Password.Trim();
                 if (key.Length == 0 || key.Any(char.IsWhiteSpace))
@@ -543,7 +591,7 @@ namespace Scarlett.Pages
                 ArtworkService.ClearMisses();
                 Next();
             }, primary: true);
-            AddAction("Skip for now", Next);
+            AddAction(L10n.Get("SkipForNow"), Next);
             AddBack();
             page.Children.Add(Text(L10n.Get("ScarlettCanFetchArtworkFromStores"), 15, Muted));
             return Split(page, ShellPreview.Artwork());
@@ -564,28 +612,73 @@ namespace Scarlett.Pages
             settings.UpdateNotify = _updates != "off";
             settings.XboxArtworkUpdateSeen = true;
             settings.OnboardingCompleted = true;
+            // A fresh install has nothing to catch up on: the "Scarlett updated" screen counts from this version.
+            settings.LastSeenVersion = UpdateFlow.Format(UpdateCheck.Installed);
+            settings.SeenUpdateSteps = UpdatePage.StepIds.ToList();
+            // The new-feature pages shown here, saved as the update screen saves them (after the device, which they go by).
+            foreach (var step in _shown.Append(_step))
+                if (FeatureId(step) is { } id) FeatureSteps.Get(id).Apply(_features);
             SettingsStore.Save();
             DebugLogger.Log($"[Onboarding] completed for {_device.Id}");
             Completed?.Invoke();
         }
 
+        /// <summary>After setup: open "Add emulated games" on Home once the welcome tour is over.</summary>
+        internal bool OpenEmulatedGames => _features.OpenEmulatedGames;
+
         private void Next()
         {
             _error = null;
             _requestedDeviceControl = null;
-            if (_stage == 0) SetSteps();
-            _stage++;
+            // The page on screen counts as answered from here: the holds go by the Device control answer once it's given.
+            _shown.Add(_step);
+            var order = Order();
+            int at = order.IndexOf(_step);
+            if (at + 1 >= order.Count)
+            {
+                _shown.RemoveAt(_shown.Count - 1);
+                Finish();
+                return;
+            }
+            _step = order[at + 1];
             Render();
         }
 
-        private void SetSteps()
+        // ── Which pages ─────────────────────────────────────────────────
+
+        private bool LivingRoomChosen => _device.Id == DeviceProfile.DesktopId;
+
+        /// <summary>The pages in order for the device chosen, with the page on screen kept in.</summary>
+        private List<Step> Order() => SetupFlow.Order(FactsFor(LivingRoomChosen), _step);
+
+        /// <summary>Scarlett's control as the holds see it: until the Device control page is answered, as if it were on.</summary>
+        private bool ControlForHolds => PowerService.ScarlettControl || (PowerService.HardwareSupported && !_shown.Contains(Step.DeviceControl));
+
+        /// <summary>
+        /// Judged by the device chosen here, which isn't saved until Finish, so not by DeviceProfile.IsLivingRoom (nor
+        /// PowerButtonService.CanRun or ShellPage.HoldShortcutSlots(), which go by it).
+        /// </summary>
+        private SetupFlow.Facts FactsFor(bool livingRoom) => new(
+            LivingRoom: livingRoom,
+            DeviceControl: PowerService.HardwareSupported,
+            HoldShortcuts: ShellPage.HoldShortcutSlots(livingRoom, ControlForHolds).Length > 0,
+            EnhancedSleep: _features.SleepCanRun(livingRoom),
+            Hibernate: _features.HibernateCanRun(livingRoom) && _features.WantsHibernate,
+            SleepAnimation: _features.WantsSleepAnimation,
+            EmulatedGames: _features.WantsEmulatedGames);
+
+        /// <summary>The pages that are FeatureSteps', by their id there.</summary>
+        private static string? FeatureId(Step step) => step switch
         {
-            var steps = new List<Step> { Step.Device };
-            if (_device.Id == DeviceProfile.DesktopId) steps.Add(Step.LivingRoom);
-            else if (PowerService.HardwareSupported) steps.Add(Step.DeviceControl);
-            steps.AddRange(new[] { Step.QuickResume, Step.Home, Step.Theme, Step.Pages, Step.Updates, Step.SteamGridDb, Step.Accounts });
-            _steps = steps.ToArray();
-        }
+            Step.HoldShortcuts => FeatureSteps.HoldShortcutsId,
+            Step.EnhancedSleep => FeatureSteps.EnhancedSleepId,
+            Step.Hibernate => FeatureSteps.HibernateId,
+            Step.SleepAnimation => FeatureSteps.SleepAnimationId,
+            Step.EmulatedGames => FeatureSteps.EmulatedGamesId,
+            Step.SettingsLayout => FeatureSteps.SettingsLayoutId,
+            Step.Community => FeatureSteps.DiscordId,
+            _ => null,
+        };
 
         private void Back()
         {
@@ -602,17 +695,25 @@ namespace Scarlett.Pages
                 ShowAccount(AccountPage.List);
                 return;
             }
-            if (_stage > 0) _stage--;
+            if (_shown.Count > 0)
+            {
+                _step = _shown[^1];
+                _shown.RemoveAt(_shown.Count - 1);
+            }
             else if (_devicePicker && _detected != null) { _device = _detected; _devicePicker = false; }
             Render();
         }
 
-        private void AddBack() => AddAction("Back", Back);
+        private void AddBack() => AddAction(L10n.Get("Back"), Back);
 
-        private void AddAction(string label, Action action, bool primary = false)
-            => Actions.Children.Add(MakeButton(label, action, primary));
+        private Button AddAction(string label, Action action, bool primary = false)
+        {
+            var button = MakeButton(label, action, primary);
+            Actions.Children.Add(button);
+            return button;
+        }
 
-        private Button Choice(string label, string description, bool selected, Action action, FrameworkElement? preview = null, string? badge = null)
+        private Button Choice(string label, string? description, bool selected, Action action, FrameworkElement? preview = null, string? badge = null)
         {
             var column = new StackPanel { Spacing = 4 };
             if (badge == null) column.Children.Add(Text(label, 17, strong: true));
@@ -627,7 +728,7 @@ namespace Scarlett.Pages
                 });
                 column.Children.Add(title);
             }
-            column.Children.Add(Text(description, 14, Muted));
+            if (description != null) column.Children.Add(Text(description, 14, Muted));
             if (preview != null)
             {
                 preview.MaxHeight = 126;
@@ -678,6 +779,12 @@ namespace Scarlett.Pages
             var focused = XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as Control ?? _initialFocus : _initialFocus;
             if (button == PadButton.A && _layoutChoices.Count > 0)
                 focused = _layoutChoices[_layoutFocus].Button;
+            if ((button is PadButton.Left or PadButton.Right) && focused is Button cycling && _cycles.TryGetValue(cycling, out var cycle))
+            {
+                cycle(button == PadButton.Left ? -1 : 1);
+                UiSound.Play(ElementSoundKind.Focus);
+                return;
+            }
             if (button == PadButton.A && focused is ToggleSwitch toggle)
             {
                 toggle.IsOn = !toggle.IsOn;
@@ -699,12 +806,72 @@ namespace Scarlett.Pages
                 PadButton.Down => FocusNavigationDirection.Down,
                 _ => FocusNavigationDirection.None,
             };
-            if (direction != FocusNavigationDirection.None
-                && FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = Surface }))
-                UiSound.Play(ElementSoundKind.Focus);
+            if (direction == FocusNavigationDirection.None
+                || !FocusManager.TryMoveFocus(direction, new FindNextElementOptions { SearchRoot = Surface }))
+                return;
+            // Down from the page lands on whichever action sits nearest under it, often Back. Go to the first one
+            // (Continue) instead; Left and Right move along the actions from there.
+            if (button == PadButton.Down && !ReferenceEquals(focused?.Parent, Actions) && XamlRoot is { } xamlRoot
+                && FocusManager.GetFocusedElement(xamlRoot) is Button landed && ReferenceEquals(landed.Parent, Actions)
+                && Actions.Children.OfType<Button>().FirstOrDefault(action => action.Visibility == Visibility.Visible) is { } first
+                && !ReferenceEquals(first, landed))
+                first.Focus(FocusState.Keyboard);
+            UiSound.Play(ElementSoundKind.Focus);
         }
 
-        private static StackPanel Heading(string title, string body, string? context = null)
+        /// <summary>
+        /// Show a browse list's preview once the selection has rested for a moment, as the update screen does (see
+        /// UpdatePage.ShowPreviewSoon): the sleep animation previews can't be swapped on every step of a held Up or Down.
+        /// </summary>
+        private void ShowPreviewSoon(Action show)
+        {
+            _pendingPreview = show;
+            if (_previewTimer == null)
+            {
+                _previewTimer = DispatcherQueue.CreateTimer();
+                _previewTimer.Interval = TimeSpan.FromMilliseconds(140);
+                _previewTimer.IsRepeating = false;
+                _previewTimer.Tick += (_, _) =>
+                {
+                    var pending = _pendingPreview;
+                    _pendingPreview = null;
+                    if (Visibility == Visibility.Visible) pending?.Invoke();
+                };
+            }
+            _previewTimer.Stop();
+            _previewTimer.Start();
+        }
+
+        private void StopPreviewSwap()
+        {
+            _previewTimer?.Stop();
+            _pendingPreview = null;
+        }
+
+        // ── Hosting the feature steps ───────────────────────────────────
+
+        bool IFeatureStepHost.LivingRoom => LivingRoomChosen;
+        bool IFeatureStepHost.ScarlettControl => ControlForHolds;
+        bool IFeatureStepHost.OnLastPage => Order()[^1] == _step;
+        Control? IFeatureStepHost.InitialFocus { set => _initialFocus = value; }
+        List<(Button Button, Action ShowPreview)> IFeatureStepHost.Browse => _layoutChoices;
+        int IFeatureStepHost.BrowseFocus { set => _layoutFocus = value; }
+        Button IFeatureStepHost.AddAction(string label, Action action, bool primary) => AddAction(label, action, primary);
+        void IFeatureStepHost.AddBack() => AddBack();
+        Button IFeatureStepHost.MakeButton(object content, Action action, bool primary) => MakeButton(content, action, primary);
+        Button IFeatureStepHost.Choice(string label, string? description, bool selected, Action action) => Choice(label, description, selected, action);
+        void IFeatureStepHost.SetHint(string text) => Hint.Text = text;
+        void IFeatureStepHost.Next() => Next();
+        void IFeatureStepHost.AddCycle(Button button, Action<int> cycle) => _cycles[button] = cycle;
+        void IFeatureStepHost.ShowPreviewSoon(Action show) => ShowPreviewSoon(show);
+        bool IFeatureStepHost.IsOnScreen(string id) => Visibility == Visibility.Visible && FeatureId(_step) == id;
+
+        void IFeatureStepHost.PagesChanged()
+        {
+            if (Visibility == Visibility.Visible) RenderProgress();
+        }
+
+        internal static StackPanel Heading(string title, string body, string? context = null)
         {
             var column = new StackPanel { Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
             if (context != null) column.Children.Add(Text(context, 15, Muted));
@@ -713,7 +880,7 @@ namespace Scarlett.Pages
             return column;
         }
 
-        private static Grid Split(FrameworkElement first, FrameworkElement second)
+        internal static Grid Split(FrameworkElement first, FrameworkElement second)
         {
             var grid = new Grid { ColumnSpacing = 26, VerticalAlignment = VerticalAlignment.Center };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
@@ -724,7 +891,7 @@ namespace Scarlett.Pages
             return grid;
         }
 
-        private static StackPanel Benefit(string title, string description)
+        internal static StackPanel Benefit(string title, string description)
         {
             var panel = new StackPanel { Spacing = 2, Margin = new Thickness(0, 2, 0, 0) };
             panel.Children.Add(Text(title, 16, strong: true));
@@ -745,7 +912,7 @@ namespace Scarlett.Pages
         /// DevicePhotos): until it has arrived, or if it can't be downloaded (offline), <paramref name="placeholder"/>
         /// shows instead. For a Legion Go, Scarlett's own drawing of it.
         /// </summary>
-        private static FrameworkElement? DeviceImage(DeviceProfile device, double height, FrameworkElement? placeholder = null)
+        internal static FrameworkElement? DeviceImage(DeviceProfile device, double height, FrameworkElement? placeholder = null)
         {
             if (LegionDrawing.Front(device.Id, thumbnail: height < 100) is { } drawing)
                 return new Viewbox { Child = drawing, MaxHeight = height, Stretch = Stretch.Uniform, VerticalAlignment = VerticalAlignment.Center };

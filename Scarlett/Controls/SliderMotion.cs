@@ -77,7 +77,7 @@ namespace Scarlett.Controls
         }
 
         /// <summary>A short rumble in both grips (XInput reaches the controller in the background too).</summary>
-        private static void Click(double strength, int ms)
+        internal static void Click(double strength, int ms)
         {
             var v = new XInputVibration { Left = (ushort)(strength * 0.6 * 65535), Right = (ushort)(strength * 65535) };
             for (uint slot = 0; slot < 4; slot++) XInputSetState(slot, ref v);

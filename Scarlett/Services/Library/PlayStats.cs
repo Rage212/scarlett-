@@ -58,10 +58,10 @@ namespace Scarlett.Services.Library
         private static string Format(long seconds)
         {
             long minutes = seconds / 60;
-            if (minutes < 1) return "Less than a minute";
-            if (minutes < 60) return $"{minutes} min";
+            if (minutes < 1) return L10n.Get("LessThanAMinute");
+            if (minutes < 60) return L10n.Format("PlaytimeMinutes", minutes);
             long h = minutes / 60, m = minutes % 60;
-            return h >= 10 || m == 0 ? $"{h} h" : $"{h} h {m} min";
+            return h >= 10 || m == 0 ? L10n.Format("PlaytimeHours", h) : L10n.Format("PlaytimeHoursMinutes", h, m);
         }
 
         /// <summary>Where a launcher keeps this game's total. Steam shortcuts added by hand use their Steam game's.</summary>
@@ -195,33 +195,57 @@ namespace Scarlett.Services.Library
 
         public sealed record Achievement(string Name, string Description, bool Unlocked, DateTimeOffset? UnlockedAt, bool Hidden);
 
-        private static readonly ConcurrentDictionary<string, (DateTime Stamp, List<Achievement>? List)> _achievementCache = new();
+        private static readonly ConcurrentDictionary<string, (DateTime Stamp, long CheckedAt, List<Achievement>? List)> _achievementCache = new();
+        /// <summary>
+        /// Home asks on every move along the row: finding Steam's files (registry, folder scans) is only redone after this
+        /// many milliseconds. A new unlock still shows within a few seconds.
+        /// </summary>
+        private const long AchievementRecheckMs = 5000;
 
         /// <summary>
         /// The game's achievements as its launcher has them, or null when there are none to show (not a Steam game,
         /// no achievements, or Steam hasn't cached them on this PC yet). Steam: read from Steam's stats cache, which it
         /// keeps in step with your account while it runs.
         /// </summary>
+        /// <summary>
+        /// What's known without reading any file: whether a list is cached, whether it's recent enough not to check
+        /// again, and the list. Epic's never blocks, so it always counts as known.
+        /// </summary>
+        public static (bool Known, bool Fresh, List<Achievement>? List) CachedAchievements(Game g)
+        {
+            if (g.Source == GameSource.Epic) return (true, true, EpicAchievements(g));
+            string? app = g.Source == GameSource.Steam ? g.SourceId : g.Source == GameSource.Manual ? ArtworkService.SteamShortcutAppId(g.LaunchTarget) : null;
+            if (app == null) return (true, true, null);
+            if (!_achievementCache.TryGetValue(app, out var hit)) return (false, false, null);
+            return (true, Environment.TickCount64 - hit.CheckedAt < AchievementRecheckMs, hit.List);
+        }
+
         public static List<Achievement>? Achievements(Game g)
         {
             if (g.Source == GameSource.Epic) return EpicAchievements(g);
             string? app = g.Source == GameSource.Steam ? g.SourceId : g.Source == GameSource.Manual ? ArtworkService.SteamShortcutAppId(g.LaunchTarget) : null;
-            if (app == null || GameSources.SteamPath() is not string steam || SteamAccount() is not string account) return null;
+            if (app == null) return null;
+            if (_achievementCache.TryGetValue(app, out var recent) && Environment.TickCount64 - recent.CheckedAt < AchievementRecheckMs) return recent.List;
+            if (GameSources.SteamPath() is not string steam || SteamAccount() is not string account) return null;
             var schema = Path.Combine(steam, "appcache", "stats", $"UserGameStatsSchema_{app}.bin");
             var mine = Path.Combine(steam, "appcache", "stats", $"UserGameStats_{account}_{app}.bin");
-            if (!File.Exists(schema)) return null;
+            if (!File.Exists(schema)) { _achievementCache[app] = (default, Environment.TickCount64, null); return null; }
             var stamp = new[] { File.GetLastWriteTimeUtc(schema), File.Exists(mine) ? File.GetLastWriteTimeUtc(mine) : default }.Max();
-            if (_achievementCache.TryGetValue(app, out var hit) && hit.Stamp == stamp) return hit.List;
+            if (_achievementCache.TryGetValue(app, out var hit) && hit.Stamp == stamp)
+            {
+                _achievementCache[app] = hit with { CheckedAt = Environment.TickCount64 };
+                return hit.List;
+            }
             List<Achievement>? list = null;
             try { list = ReadSteamAchievements(app, schema, mine); }
             catch (Exception ex) { DebugLogger.Log($"[Achievements] Steam {app}: {ex.Message}"); }
-            _achievementCache[app] = (stamp, list);
+            _achievementCache[app] = (stamp, Environment.TickCount64, list);
             return list;
         }
 
-        /// <summary>"23 of 45" for a game, or null.</summary>
-        public static string? AchievementSummary(Game g) =>
-            Achievements(g) is { Count: > 0 } a ? $"{a.Count(x => x.Unlocked)} of {a.Count}" : null;
+        /// <summary>How many achievements are unlocked out of how many, or null.</summary>
+        public static (int Unlocked, int Total)? AchievementSummary(Game g) =>
+            Achievements(g) is { Count: > 0 } a ? (a.Count(x => x.Unlocked), a.Count) : null;
 
         private static List<Achievement>? ReadSteamAchievements(string app, string schemaFile, string userFile)
         {

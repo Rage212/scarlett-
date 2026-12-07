@@ -117,27 +117,38 @@ namespace Scarlett.Services.Library
                         LaunchTarget = "steam://rungameid/" + id,
                         LastPlayed = lastPlayed,
                         Added = Directory.Exists(installDir) ? ToUnix(Directory.GetCreationTimeUtc(installDir)) : 0,
-                        LocalCover = FindFile(artDir, "library_600x900.jpg", "library_capsule.jpg"),
-                        LocalLandscape = FindFile(artDir, "header.jpg", "library_header.jpg"),
-                        LocalHero = FindFile(artDir, "library_hero.jpg"),
-                        LocalLogo = FindFile(artDir, "logo.png"),
+                        LocalCover = FindArt(artDir, "library_600x900", ".jpg") ?? FindArt(artDir, "library_capsule", ".jpg"),
+                        LocalLandscape = FindArt(artDir, "header", ".jpg") ?? FindArt(artDir, "library_header", ".jpg"),
+                        LocalHero = FindArt(artDir, "library_hero", ".jpg"),
+                        LocalLogo = FindArt(artDir, "logo", ".png"),
                     };
                 }
             }
         }
 
         /// <summary>Steam stores art either directly in the app folder or in hashed subfolders.</summary>
-        private static string? FindFile(string dir, params string[] names)
+        /// <remarks>
+        /// Newer games also name the art after the language the Steam client downloaded it in ("logo_schinese.png",
+        /// "library_capsule_schinese.jpg" next to "library_hero.jpg"), which is what the client shows itself, so that
+        /// file comes first and the plain name second. Anything is better than nothing for the last case: no other
+        /// source has art for these games, so a missing file means the name is shown instead.
+        /// </remarks>
+        private static string? FindArt(string dir, string stem, string extension)
         {
             if (!Directory.Exists(dir)) return null;
-            foreach (var n in names)
-            {
-                var direct = Path.Combine(dir, n);
-                if (File.Exists(direct)) return direct;
-                var nested = Directory.EnumerateFiles(dir, n, SearchOption.AllDirectories).FirstOrDefault();
-                if (nested != null) return nested;
-            }
-            return null;
+            if (GameDisplayName.ArtCode() is string language
+                && Find(dir, $"{stem}_{language}{extension}") is string translated) return translated;
+            if (Find(dir, $"{stem}{extension}") is string plain) return plain;
+            // The client picks its language on its own, so ours may have no file at all.
+            return Directory.EnumerateFiles(dir, $"{stem}_*{extension}", SearchOption.AllDirectories)
+                .FirstOrDefault(file => !Path.GetFileNameWithoutExtension(file).EndsWith("_blur", StringComparison.OrdinalIgnoreCase));
+        }
+
+        private static string? Find(string dir, string name)
+        {
+            var direct = Path.Combine(dir, name);
+            if (File.Exists(direct)) return direct;
+            return Directory.EnumerateFiles(dir, name, SearchOption.AllDirectories).FirstOrDefault();
         }
 
         // ── Xbox / Microsoft Store (GDK games) ─────────────────────────────

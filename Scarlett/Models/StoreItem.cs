@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Scarlett.Models
@@ -23,5 +24,6 @@ namespace Scarlett.Models
         public string? CheckoutUri { get; set; }
         /// <summary>Genres (e.g. "Shooter", "Role playing"), where the store provides them.</summary>
         public List<string>? Categories { get; set; }
+        public DateOnly? ReleaseDate { get; set; }
     }
 }

@@ -7,28 +7,47 @@ namespace Scarlett.Services
     /// <summary>
     /// Listens to the ROG Ally's extra buttons (ASUS HID device) in the background, the way AnyFSE does,
     /// so the Library button can open Scarlett's Library. Events arrive on a background thread.
+    /// Clicks come from the buttons' vendor collection (MI_02 COL01, <c>5A &lt;code&gt;</c>: Library 147, Command Center
+    /// 166, each a pulse followed by a zero). Holds come from the controller chip's own keyboard interface (MI_03): on a
+    /// ROG Xbox Ally X (0B05:1B4C, measured 2026-12-05 with the Armoury Crate SE service stopped) holding a button for
+    /// about a second types F21 (Command Center) or F22 (Library) as a down and an up 1 ms apart, and sends no click
+    /// code; see <see cref="AllyButtonGestures"/>. So on an Ally the listener also takes keyboards (input sink only,
+    /// never RIDEV_NOLEGACY, so typing is unaffected), acts only on keys from the ASUS controller, and drops every other
+    /// keyboard's keys unread. What the older Allys' chip types for a hold is not yet known.
     /// On a Legion Go it listens to Lenovo's controller instead (<see cref="LegionButtons"/>) and reports Legion L
     /// as the Library button and Legion R as the Command Center button, so the rest of Scarlett treats them alike.
     /// </summary>
-    public static class AllyButtons
+    public static partial class AllyButtons
     {
         // Button codes (second byte of the HID report). On the Xbox Ally models the Library button
         // reports 147, and on some firmware 56 (the old "Armoury Crate" code).
-        public const byte LibraryPress = 147, LegacyAcPress = 56;
+        public const byte LibraryPress = AllyButtonGestures.LibraryPress, LegacyAcPress = AllyButtonGestures.ArmouryCratePress;
         /// <summary>The Command Center / Armoury Crate button (left side on the Xbox Ally models).</summary>
-        public const byte CommandCenterPress = 166;
+        public const byte CommandCenterPress = AllyButtonGestures.CommandCenterPress;
 
+        /// <summary>A button was pressed (the chip reports clicks, not presses and releases).</summary>
         public static event Action<byte>? Pressed;
+        /// <summary>A button with a hold shortcut was held (its press code). Arrives on a background thread, like <see cref="Pressed"/>.</summary>
+        public static event Action<byte>? Held;
+        /// <summary>Which buttons (by press code) have a hold shortcut right now. Asked on the listener's thread. Null: none.</summary>
+        public static Func<byte, bool>? HasHold { get; set; }
 
         private static Thread? _thread;
         private static WndProc? _proc; // keep the delegate alive
+        private static readonly AllyButtonGestures _gestures = new();
 
-        /// <summary>Act as if a button was pressed (testing).</summary>
-        public static void Simulate(byte code) => Pressed?.Invoke(code);
+        /// <summary>Act as if a button was pressed, or held (testing).</summary>
+        public static void Simulate(byte code, bool held = false) => (held ? Held : Pressed)?.Invoke(code);
 
         public static void Start()
         {
             if (_thread != null) return;
+            try
+            {
+                var flag = System.IO.Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "dev-button-log");
+                _rawLog = System.IO.File.Exists(flag);
+            }
+            catch { }
             _thread = new Thread(Run) { IsBackground = true, Name = "AllyButtons" };
             _thread.SetApartmentState(ApartmentState.STA);
             _thread.Start();
@@ -58,6 +77,16 @@ namespace Scarlett.Services
                     return;
                 }
                 DebugLogger.Log($"[AllyButtons] listening (usage page 0x{usagePage:X4}, usage 0x{usage:X4})");
+                // The chip's keyboard types the holds. Registered even if it isn't listed yet (it may come and go with
+                // the controller's mode). Input sink only, never RIDEV_NOLEGACY: typing everywhere stays exactly as it was.
+                if (Power.AllyModel.Current != null || _rawLog)
+                {
+                    var keys = new RAWINPUTDEVICE { usUsagePage = 0x01, usUsage = 0x06, dwFlags = 0x00000100 /* RIDEV_INPUTSINK */, hwndTarget = hwnd };
+                    bool keyboardOn = RegisterRawInputDevices(new[] { keys }, 1, (uint)Marshal.SizeOf<RAWINPUTDEVICE>());
+                    DebugLogger.Log(keyboardOn ? "[AllyButtons] listening to the controller's keyboard for holds"
+                        : $"[AllyButtons] keyboard registration failed: {Marshal.GetLastWin32Error()}");
+                }
+                if (_rawLog) StartRawLog(hwnd, usagePage, usage);
                 while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
                 {
                     TranslateMessage(ref msg);
@@ -67,6 +96,10 @@ namespace Scarlett.Services
             catch (Exception ex)
             {
                 DebugLogger.Log($"[AllyButtons] failed: {ex.Message}");
+            }
+            finally
+            {
+                if (_rawLog) StopRawLog();
             }
         }
 
@@ -184,6 +217,8 @@ namespace Scarlett.Services
             {
                 uint size = 0;
                 uint header = (uint)Marshal.SizeOf<RAWINPUTHEADER>();
+                // A key from any keyboard but the ASUS controller is dropped on its header alone, before its key is read.
+                if (!FromControllerOrHid(lParam, header)) return DefWindowProc(hwnd, msg, wParam, lParam);
                 GetRawInputData(lParam, 0x10000003 /* RID_INPUT */, IntPtr.Zero, ref size, header);
                 var buf = Marshal.AllocHGlobal((int)size);
                 try
@@ -193,23 +228,96 @@ namespace Scarlett.Services
                         var hdr = Marshal.PtrToStructure<RAWINPUTHEADER>(buf);
                         if (hdr.dwType == 2 /* RIM_TYPEHID */)
                         {
-                            // RAWHID: DWORD dwSizeHid, DWORD dwCount, BYTE bRawData[]
+                            // With dev-button-log on, every report is logged first; the extra collections stop there.
+                            bool buttons = !_rawLog || LogRaw(hdr.hDevice, buf, (int)header, size);
+                            // RAWHID: DWORD dwSizeHid, DWORD dwCount, BYTE bRawData[dwSizeHid * dwCount]
                             int dataOffset = (int)header + 8;
-                            if (size >= dataOffset + 2)
+                            if (buttons && size >= dataOffset)
                             {
-                                byte code = Marshal.ReadByte(buf, dataOffset + 1);
-                                if (code != 0)
+                                int reportSize = Marshal.ReadInt32(buf, (int)header), count = Marshal.ReadInt32(buf, (int)header + 4);
+                                if (reportSize >= 2 && count > 0 && dataOffset + (long)reportSize * count <= size)
                                 {
-                                    DebugLogger.Log($"[AllyButtons] button {code}");
-                                    Pressed?.Invoke(code);
+                                    // One message can carry several reports (a click and its zero, say): each one counts.
+                                    for (int i = 0; i < count; i++)
+                                    {
+                                        byte code = Marshal.ReadByte(buf, dataOffset + i * reportSize + 1);
+                                        if (code == 0) continue;
+                                        DebugLogger.Log($"[AllyButtons] button {code}");
+                                        Raise(_gestures.Report(code, Environment.TickCount64, HasHoldShortcut));
+                                    }
                                 }
                             }
                         }
+                        else if (hdr.dwType == 1 /* RIM_TYPEKEYBOARD */) ControllerKey(hdr.hDevice, buf, (int)header, size);
                     }
                 }
                 finally { Marshal.FreeHGlobal(buf); }
             }
+            else if (msg == 0x0113 /* WM_TIMER */ && wParam == RawLogTimer)
+            {
+                FlushStaleRepeats();
+                return IntPtr.Zero;
+            }
             return DefWindowProc(hwnd, msg, wParam, lParam);
+        }
+
+        private static bool HasHoldShortcut(byte code) => HasHold?.Invoke(code) == true;
+
+        // ── The controller chip's keyboard ──
+
+        // Whether each keyboard (by handle) is the ASUS controller. Handles change when the device comes back.
+        private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> _controllerKeyboards = new();
+
+        /// <summary>
+        /// Whether a WM_INPUT is worth reading: anything but a keyboard, or a key from the ASUS controller's own keyboard.
+        /// Injected keys have no device (handle 0) and are dropped like any other keyboard's.
+        /// </summary>
+        private static bool FromControllerOrHid(IntPtr lParam, uint header)
+        {
+            uint size = header;
+            var hdrBuf = Marshal.AllocHGlobal((int)header);
+            try
+            {
+                if (GetRawInputData(lParam, 0x10000005 /* RID_HEADER */, hdrBuf, ref size, header) != header) return true;
+                var hdr = Marshal.PtrToStructure<RAWINPUTHEADER>(hdrBuf);
+                return hdr.dwType != 1 /* RIM_TYPEKEYBOARD */ || IsControllerKeyboard(hdr.hDevice);
+            }
+            finally { Marshal.FreeHGlobal(hdrBuf); }
+        }
+
+        private static bool IsControllerKeyboard(IntPtr device)
+        {
+            if (device == IntPtr.Zero) return false;
+            if (!_controllerKeyboards.TryGetValue(device, out bool asus))
+                _controllerKeyboards[device] = asus = DeviceName(device).ToUpperInvariant().Contains("VID_0B05");
+            return asus;
+        }
+
+        /// <summary>A key from the ASUS controller's keyboard (already checked): logged with dev-button-log, and holds raised.</summary>
+        private static void ControllerKey(IntPtr device, IntPtr buf, int header, uint size)
+        {
+            if (!IsControllerKeyboard(device)) return; // checked on the header already; never read another keyboard's key
+            if (_rawLog) LogRawKey(device, buf, header, size);
+            // RAWKEYBOARD: USHORT MakeCode, Flags, Reserved, VKey; UINT Message; ULONG ExtraInformation (16 bytes).
+            if (size < header + 16) return;
+            ushort flags = (ushort)Marshal.ReadInt16(buf, header + 2), vk = (ushort)Marshal.ReadInt16(buf, header + 6);
+            bool up = (flags & 1) != 0; // RI_KEY_BREAK
+            var gesture = _gestures.Key(vk, up, Environment.TickCount64, HasHoldShortcut);
+            if (gesture == null && !up && AllyButtonGestures.HoldButtonForKey(vk) is { } button)
+                DebugLogger.Log($"[AllyButtons] button {button} held (key 0x{vk:X2}): ignored, "
+                    + (HasHoldShortcut(button) ? "same hold" : "no hold shortcut"));
+            Raise(gesture);
+        }
+
+        private static void Raise(AllyButtonGestures.Gesture? gesture)
+        {
+            if (gesture is not { } g) return;
+            if (g.Kind == AllyButtonGestures.Kind.Hold)
+            {
+                DebugLogger.Log($"[AllyButtons] button {g.Button} held");
+                Held?.Invoke(g.Button);
+            }
+            else Pressed?.Invoke(g.Button);
         }
 
         /// <summary>The ASUS HID collection that carries the extra buttons (VID 0B05, interface 2, collection 1).</summary>
@@ -286,6 +394,7 @@ namespace Scarlett.Services
         [DllImport("user32.dll")] private static extern int GetMessage(out MSG msg, IntPtr hwnd, uint min, uint max);
         [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MSG msg);
         [DllImport("user32.dll")] private static extern IntPtr DispatchMessage(ref MSG msg);
+        [DllImport("user32.dll")] private static extern IntPtr SetTimer(IntPtr hwnd, IntPtr id, uint ms, IntPtr proc);
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr GetModuleHandle(string? name);
         [DllImport("user32.dll", SetLastError = true)] private static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
         [DllImport("user32.dll")] private static extern uint GetRawInputData(IntPtr hRawInput, uint command, IntPtr data, ref uint size, uint headerSize);

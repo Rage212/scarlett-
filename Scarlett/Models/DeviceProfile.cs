@@ -6,11 +6,18 @@ using System.Linq;
 namespace Scarlett.Models
 {
     /// <summary>A device choice for presentation. Hardware capabilities always come from AllyModel.Current.</summary>
-    internal sealed record DeviceProfile(string Id, string Name, string Detail, AllyModel? Ally = null, bool IsExperimental = false)
+    internal sealed record DeviceProfile(string Id, string Name, string Detail, AllyModel? Ally = null, bool IsExperimental = false,
+        string? NameKey = null, string? DetailKey = null)
     {
         internal const string DesktopId = "desktop";
         internal static bool IsLivingRoom => SettingsStore.Data.DeviceProfile == DesktopId;
-        internal static readonly DeviceProfile OtherHandheld = new("handheld", "Another handheld", "Built-in screen and controls");
+        internal static readonly DeviceProfile OtherHandheld = new("handheld", "Another handheld", "Built-in screen and controls",
+            NameKey: "AnotherHandheld", DetailKey: "BuiltInScreenAndControls");
+
+        // The name and detail shown to people: a resource entry for Scarlett's own choices, the model's own name for hardware.
+        // Read here rather than built into the fields, because Program reads IsLivingRoom before the app's resources exist.
+        internal string LocalizedName => NameKey is { } key ? L10n.Get(key) : Name;
+        internal string LocalizedDetail => DetailKey is { } key ? L10n.Get(key) : Detail;
 
         // Every model is offered, whether or not this PC is one: setup's list is where an unrecognized handheld is picked.
         private static readonly DeviceProfile[] ExperimentalProfiles = ExperimentalHandheld.All
@@ -25,19 +32,27 @@ namespace Scarlett.Models
                 "RC73Y" => "White · AMD Ryzen Z2 A",
                 "RC72L" => "Black · AMD Ryzen Z1 Extreme",
                 _ => "White · AMD Ryzen Z1 series",
-            }, model)).ToArray();
+            }, model, DetailKey: model.BoardPrefix switch
+            {
+                AllyModel.XboxAllyX20Board => "AllyDetailOledZ2Extreme",
+                "RC73X" => "AllyDetailBlackZ2Extreme",
+                "RC73Y" => "AllyDetailWhiteZ2A",
+                "RC72L" => "AllyDetailBlackZ1Extreme",
+                _ => "AllyDetailWhiteZ1Series",
+            })).ToArray();
 
         internal static readonly DeviceProfile[] All =
             AllyProfiles.Concat(ExperimentalProfiles).Concat(new[]
             {
                 OtherHandheld,
-                new DeviceProfile(DesktopId, "Living-room PC", "Full-screen on a TV with a controller"),
+                new DeviceProfile(DesktopId, "Living-room PC", "Full-screen on a TV with a controller",
+                    NameKey: "LivingRoomPC", DetailKey: "FullScreenOnATVWithController"),
             }).ToArray();
 
         internal static DeviceProfile? Detected => Array.Find(AllyProfiles, profile => profile.Ally == AllyModel.Current)
             ?? Array.Find(ExperimentalProfiles, profile => profile.Id == ExperimentalHandheld.Current?.Id);
         internal static DeviceProfile Get(string? id) => Array.Find(All, profile => profile.Id == id) ?? Detected ?? OtherHandheld;
-        internal string DisplayName => IsExperimental ? L10n.Format("ExperimentalDeviceName", Name) : Name;
+        internal string DisplayName => IsExperimental ? L10n.Format("ExperimentalDeviceName", Name) : LocalizedName;
 
         // Existing X20s could only select a different handheld profile before the X20 had its own.
         internal static bool UpgradeX20Selection(ScarlettSettingsData settings, AllyModel? detected)

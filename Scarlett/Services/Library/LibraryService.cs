@@ -29,8 +29,9 @@ namespace Scarlett.Services.Library
         /// <summary>Raised (on a background thread) after the library changes.</summary>
         public static event Action? Changed;
 
-        /// <summary>Every game: scanned from stores plus ones added by hand.</summary>
-        public static IReadOnlyList<Game> Games => Named(_games.Where(g => !g.IsApp).Concat(ManualLibrary.Entries.Where(e => !e.IsApp)).ToList());
+        /// <summary>Every game: scanned from stores, plus ones added by hand and emulated games.</summary>
+        public static IReadOnlyList<Game> Games => Named(_games.Where(g => !g.IsApp).Concat(ManualLibrary.Entries.Where(e => !e.IsApp))
+            .Concat(EmulatedLibrary.Entries).ToList());
 
         /// <summary>Apps (Library → Apps): software installed through Steam, plus apps added by hand.</summary>
         public static IReadOnlyList<Game> Apps => Named(_games.Where(g => g.IsApp).Concat(ManualLibrary.Entries.Where(e => e.IsApp)).ToList());
@@ -44,7 +45,7 @@ namespace Scarlett.Services.Library
         public static bool IsHidden(Game g) => SettingsStore.Data.HiddenGames.Contains(g.Key);
 
         /// <summary>Games and apps you hid, by name.</summary>
-        public static IReadOnlyList<Game> Hidden => Named(_games.Concat(ManualLibrary.Entries).Where(IsHidden).ToList())
+        public static IReadOnlyList<Game> Hidden => Named(_games.Concat(ManualLibrary.Entries).Concat(EmulatedLibrary.Entries).Where(IsHidden).ToList())
             .OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
 
         /// <summary>Hide games or apps from Home and the Library (or show them again).</summary>
@@ -80,9 +81,27 @@ namespace Scarlett.Services.Library
             return g;
         }
 
+        /// <summary>Add a game file you picked, started with the emulator you picked.</summary>
+        internal static Game AddEmulatedByHand(string name, EmuPlatform platform, string rom, string emulator, EmulatorCommand command)
+        {
+            var game = EmulatedLibrary.AddByHand(name, platform, rom, emulator, command);
+            Changed?.Invoke();
+            return game;
+        }
+
+        /// <summary>Add emulated games found on this device. Returns how many were new.</summary>
+        internal static int AddEmulated(IEnumerable<FoundRom> roms)
+        {
+            int added = EmulatedLibrary.Add(roms);
+            if (added > 0) Changed?.Invoke();
+            return added;
+        }
+
+        /// <summary>Take a game you added (by hand, or an emulated one) out of the library. Its files are left alone.</summary>
         public static void RemoveManual(Game g)
         {
             ManualLibrary.Remove(g.Key);
+            EmulatedLibrary.Remove(g.Key);
             if (SettingsStore.Data.GameLaunchOptions.Remove(g.Key)) SettingsStore.Save();
             Changed?.Invoke();
         }
@@ -103,7 +122,7 @@ namespace Scarlett.Services.Library
                 if (File.Exists(CachePath))
                     _games = JsonSerializer.Deserialize(File.ReadAllText(CachePath), ScarlettJsonContext.Default.ListGame) ?? new();
                 GameNames.Apply(_games);
-                foreach (var m in ManualLibrary.Entries)
+                foreach (var m in ManualLibrary.Entries.Concat(EmulatedLibrary.Entries))
                     if (_played.TryGetValue(m.Key, out var t)) m.LastPlayed = t;
                 DebugLogger.Log($"[Library] cache loaded: {_games.Count} games");
             }
@@ -115,6 +134,7 @@ namespace Scarlett.Services.Library
 
         public static async Task RefreshAsync()
         {
+            if (DevPreview.FrozenHome) return; // demo recording: keep the copied library
             if (!await _scanLock.WaitAsync(0)) return; // a scan is already running
             try
             {
@@ -140,16 +160,26 @@ namespace Scarlett.Services.Library
             }
         }
 
-        public static async Task LaunchAsync(Game game)
+        /// <summary>
+        /// Start a game or app. Returns the process Windows started for it when there is one (a program, batch file or
+        /// shortcut started directly), so the loading screen can follow what that process starts.
+        /// </summary>
+        public static async Task<int?> LaunchAsync(Game game)
         {
             var options = GameLaunchOptions.Get(game);
             if (options != null && !GameLaunchOptions.Supports(game))
                 throw new InvalidOperationException(L10n.Get("LaunchOptionsUnavailable"));
+            if (EmulatedLibrary.Problem(game) != null)
+            {
+                // The emulator may have moved, or an update may have renamed its program: look for it again first.
+                await EmulatedLibrary.FindAgainAsync(game);
+                if (EmulatedLibrary.Problem(game) is string problem) throw new InvalidOperationException(problem);
+            }
             QuickResume.MakeRoom(); // keep enough memory free for this game
             long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
             _played[game.Key] = now;
             game.LastPlayed = now;
-            foreach (var m in ManualLibrary.Entries) if (m.Key == game.Key) m.LastPlayed = now;
+            foreach (var m in ManualLibrary.Entries.Concat(EmulatedLibrary.Entries)) if (m.Key == game.Key) m.LastPlayed = now;
             Save();
             DebugLogger.Log($"[Library] launch {game.Key} via {game.LaunchKind}: {game.LaunchTarget}");
             PlayStats.Started(game, viaLegendary: game.Source == GameSource.Epic && Downloads.Legendary.IsInstalled);
@@ -162,7 +192,7 @@ namespace Scarlett.Services.Library
                     var result = await Downloads.Legendary.RunAsync(GameLaunchOptions.LegendaryCommand(game, options));
                     if (result.Code != 0) throw new InvalidOperationException(L10n.Get("LegendaryLaunchOptionsFailed"));
                     Changed?.Invoke();
-                    return;
+                    return null;
                 }
                 _ = Downloads.Legendary.RunAsync($"launch {game.SourceId}").ContinueWith(t =>
                 {
@@ -174,9 +204,10 @@ namespace Scarlett.Services.Library
                     }
                 });
                 Changed?.Invoke();
-                return;
+                return null;
             }
 
+            int? started = null;
             switch (game.LaunchKind)
             {
                 case LaunchKind.Uri when options != null && GameLaunchOptions.SteamAppId(game) is uint appId:
@@ -193,11 +224,30 @@ namespace Scarlett.Services.Library
                     Process.Start(new ProcessStartInfo("explorer.exe", "shell:AppsFolder\\" + game.LaunchTarget) { UseShellExecute = true });
                     break;
                 case LaunchKind.Exe:
-                    Process.Start(GameLaunchOptions.Executable(game, options))?.Dispose();
+                    using (var process = Process.Start(GameLaunchOptions.Executable(game, options)))
+                    {
+                        try { started = process?.Id; }
+                        catch (InvalidOperationException) { } // already gone
+                    }
                     break;
             }
             Changed?.Invoke();
+            return started;
         }
+
+        /// <summary>
+        /// Note the program a game or app added by hand turned out to run as (see <see cref="Game.RunsAs"/>), so it's
+        /// recognised from now on: for the in-game menu, time played, and closing it.
+        /// </summary>
+        public static void RememberProgram(Game game, string program)
+        {
+            if (game.Source != GameSource.Manual || string.Equals(game.RunsAs, program, StringComparison.OrdinalIgnoreCase)) return;
+            game.RunsAs = program;
+            ManualLibrary.SetRunsAs(game.Key, program);
+            DebugLogger.Log($"[Library] {game.Key} runs as {program}");
+            Changed?.Invoke();
+        }
+
 
         private static void Save()
         {

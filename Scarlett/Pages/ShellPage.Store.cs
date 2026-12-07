@@ -29,27 +29,116 @@ namespace Scarlett.Pages
         private readonly Dictionary<string, StoreGame> _storeGames = new();
         private List<(string Title, List<StoreGame> Games)> _shelves = new();
         private (string Query, List<StoreGame> Results)? _search;
+        private readonly FrontBlock _storeFront = new("store_u");
+        private FrontPicks.Store<StoreGame>? _storePicks;
+        private HashSet<string> _storeFrontKeys = new();
+        private bool _storeLoading;
+        private string? _storeSearchStatus;
 
         // ── Shelves ─────────────────────────────────────────────────────
 
         private async void EnsureStoreLoaded(bool force = false)
         {
+            if (_storeLoading) return;
+            // Keep the laid-out cards when revisiting. Only their prices and statuses may have changed.
+            if (_storeLoaded && !force) { RefreshStorePrices(); return; }
+            _storeLoading = true;
             ShowStore();
-            if (_storeLoaded && !force) return;
-            _storeLoaded = true;
-            StoreInfoText.Text = L10n.Get("LoadingTheStore");
+            UpdateStoreInfo();
             try
             {
-                if (!_gpLoaded) { _gpLoaded = true; _gamePass = await StoreCatalog.GamePassAsync(); ShowGamePass(); }
-                var installedStore = LibraryService.Games.Where(g => g.StoreId != null).Select(g => g.StoreId!).ToHashSet(StringComparer.OrdinalIgnoreCase);
-                _shelves = await UnifiedStore.ShelvesAsync(_gamePass.Where(g => !installedStore.Contains(g.Id)));
+                var gamePass = _gpLoaded && _gpReady ? _gamePass : await LoadGamePassCatalogAsync(force);
+                var installed = InstalledStoreIds();
+                _shelves = await UnifiedStore.ShelvesAsync(gamePass.Where(g => !installed.Contains(g.Id)));
                 foreach (var (_, games) in _shelves) foreach (var g in games) _storeGames[g.Key] = g;
             }
             catch (Exception ex) { DebugLogger.Log($"[Store] load failed: {ex.Message}"); }
-            StoreInfoText.Text = "";
+            _storeLoaded = true;
+            _storeLoading = false;
+            PickStoreFront();
             ShowStore();
+            UpdateStoreInfo();
             _ = EnrichVisibleAsync();
         }
+
+        private void AlignStoreInfo() => StoreInfoText.Translation =
+            new System.Numerics.Vector3(0, (float)(StoreHeaderTitle.BaselineOffset - StoreInfoText.BaselineOffset), 0);
+
+        private void UpdateStoreInfo() => StoreInfoText.Text =
+            _storeSearchStatus ?? L10n.Get(_storeLoading ? "LoadingTheStore" : "StoreFrontSubtitle");
+
+        private void PickStoreFront()
+        {
+            _storePicks = FrontPicks.ForStore(_shelves, game => game.Key);
+            _storeFrontKeys = _storePicks.Games.Select(game => game.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            UpdateStoreFront();
+        }
+
+        private void UpdateStoreFront()
+        {
+            if (_storePicks is not { Feature: { } feature } picks) { _storeFront.Update(new(null)); return; }
+
+            static string Label(string shelf) => shelf switch
+            {
+                "Top sellers" => L10n.Get("FrontTopSeller"),
+                "New releases" => L10n.Get("FrontNewRelease"),
+                _ => UnifiedStore.ShelfLabel(shelf),
+            };
+
+            FrontCard? Spot(FrontPicks.Pick<StoreGame>? pick)
+            {
+                if (pick == null) return null;
+                var game = pick.Game;
+                var label = pick.Shelf == "Free games"
+                    ? PriceWithStore(UnifiedStore.PriceLabel(game.EpicPromotion), GameSource.Epic) : Label(pick.Shelf);
+                return new FrontCard(FrontStoreItem(game), Label: label, Detail: OfferPrice(game.Cheapest), Regular: RegularPrice(game.Cheapest));
+            }
+
+            var chips = new List<FrontChip>();
+            bool included = feature.Game.Offers.Any(offer => offer.GamePass);
+            foreach (var offer in feature.Game.Offers.Where(offer => offer.Price != null).OrderBy(offer => offer.Price).Take(included ? 3 : 4))
+            {
+                bool lowest = chips.Count == 0;
+                chips.Add(new FrontChip(StoreName(offer.Source), OfferPrice(offer), lowest ? RegularPrice(offer) : null, Lowest: lowest));
+            }
+            if (included) chips.Add(new FrontChip(L10n.Get("GamePass"), L10n.Get("Included"), Included: true));
+
+            FrontPanel? deals = null;
+            if (picks.Deals.Count > 0)
+            {
+                int index = _shelves.FindIndex(shelf => shelf.Title == "Deals");
+                var rows = picks.Deals.Select(game =>
+                {
+                    var best = game.Cheapest;
+                    bool local = best?.Price != null;
+                    var quote = game.FeaturedDeal;
+                    int? percent = local ? FrontPicks.Discount(best!.Price, best.Regular) : quote?.Savings;
+                    var detail = local ? PriceWithStore(OfferPrice(best), best!.Source)
+                        : quote is { Price: string price } deal ? PriceWithStore(price, deal.Source) : null;
+                    return new FrontCard(FrontStoreItem(game), Detail: detail,
+                        Accent: percent is int value ? L10n.Format("PercentOff", value) : null);
+                }).ToList();
+                deals = new FrontPanel(UnifiedStore.ShelfLabel("Deals"), ViewAllTile(index, _shelves[index].Games.Count), rows);
+            }
+
+            var label = feature.Shelf == "Top sellers" ? L10n.Get("FrontTopSeller") : UnifiedStore.ShelfLabel(feature.Shelf);
+            _storeFront.Update(new(new FrontCard(FrontStoreItem(feature.Game), Label: label, Chips: chips),
+                Spot(picks.TopSpot), Spot(picks.BottomSpot), Right: deals));
+        }
+
+        private static string OfferPrice(StoreOffer? offer) =>
+            offer is { GamePass: true, Price: null, PriceText: "Game Pass" } ? L10n.Get("GamePass") : UnifiedStore.PriceLabel(offer?.PriceText);
+
+        private static string? RegularPrice(StoreOffer? offer) =>
+            offer?.RegularText != offer?.PriceText ? offer?.RegularText : null;
+
+        private static string? PriceWithStore(string price, GameSource source) =>
+            price.Length == 0 ? null : $"{price} · {StoreName(source)}";
+
+        private static StoreItem FrontStoreItem(StoreGame game) => new()
+        {
+            Id = game.Key, Title = game.Title, HeroUrl = game.HeroUrl, WideUrl = game.WideUrl, CoverUrl = game.CoverUrl,
+        };
 
         private static StoreItem Tile(StoreGame g) => new()
         {
@@ -58,18 +147,23 @@ namespace Scarlett.Pages
 
         private void ShowStore()
         {
+            bool showFront = _search == null && !_storeLoading;
+            StoreShelves.ShowHeader(showFront);
             var shelves = new List<Shelf>();
             if (_search is (string query, List<StoreGame> results))
-                shelves.Add(new Shelf($"Results for \"{query}\"", results.Take(ShelfPreview).Select(Tile).Append(ViewAllTile(-1, results.Count)).ToList()));
+                shelves.Add(new Shelf(L10n.Format("ResultsFor0", query), results.Take(ShelfPreview).Select(Tile).Append(ViewAllTile(-1, results.Count)).ToList()));
             for (int i = 0; i < _shelves.Count; i++)
             {
                 var (title, games) = _shelves[i];
-                var tiles = games.Take(ShelfPreview).Select(Tile).ToList();
-                if (games.Count > ShelfPreview) tiles.Add(ViewAllTile(i, games.Count));
-                shelves.Add(new Shelf(title, tiles));
+                var tiles = (showFront ? StorePreview(games) : games.Take(ShelfPreview)).Select(Tile).ToList();
+                if (games.Count > tiles.Count) tiles.Add(ViewAllTile(i, games.Count));
+                shelves.Add(new Shelf(UnifiedStore.ShelfLabel(title), tiles));
             }
-            StoreShelves.SetShelves(shelves, _storeLoaded ? "Couldn't load the store. Check your connection." : "Loading…", StoreBadge);
+            StoreShelves.SetShelves(shelves, _storeLoaded ? L10n.Get("CouldnTLoadTheStoreCheckConnection") : L10n.Get("Loading"), StoreBadge);
         }
+
+        private IEnumerable<StoreGame> StorePreview(IEnumerable<StoreGame> games) =>
+            games.Where(game => !_storeFrontKeys.Contains(game.Key)).Take(ShelfPreview);
 
         private static StoreItem ViewAllTile(int shelf, int count) => new() { Id = $"viewall:{shelf}", Title = L10n.Format("ViewAll0", count) };
 
@@ -79,65 +173,74 @@ namespace Scarlett.Pages
             if (tile.Id.StartsWith("viewall:")) return null;
             if (!_storeGames.TryGetValue(tile.Id, out var g)) return null;
             var entry = EntryForTitle(g.Title);
-            if (entry?.Installed == true) return "Installed";
+            if (entry?.Installed == true) return L10n.Get("Installed");
             var job = g.Offers.Select(o => o.Item).Where(i => i != null).Select(i => DownloadManager.Find(i!)).FirstOrDefault(j => j is { Active: true });
             if (job != null) return job.Badge;
-            if (entry?.Owned.Count > 0) return "Owned";
+            if (entry?.Owned.Count > 0) return L10n.Get("Owned");
             var best = g.Cheapest;
             if (best == null) return null;
-            if (best.GamePass && best.Price == null) return "Game Pass";
-            var text = best.PriceText ?? "";
-            if (best.RegularText != null && best.RegularText != best.PriceText) text += "  (was " + best.RegularText + ")";
+            if (best.GamePass && best.Price == null) return L10n.Get("GamePass");
+            var text = UnifiedStore.PriceLabel(best.PriceText);
+            if (best.RegularText != null && best.RegularText != best.PriceText) text += L10n.Format("WasPrice", best.RegularText);
             return text.Length > 0 ? text : null;
         }
 
         /// <summary>Fill in every store's price for the tiles on screen, a few at a time.</summary>
         private async Task EnrichVisibleAsync()
         {
-            var visible = _shelves.SelectMany(s => s.Games.Take(ShelfPreview)).Where(g => !g.Enriched).ToList();
-            foreach (var batch in visible.Chunk(2))
+            var attempted = new HashSet<StoreGame>();
+            while (true)
             {
-                await Task.WhenAll(batch.Select(UnifiedStore.EnrichAsync));
-                await Task.Delay(400); // spread requests out so price services don't rate-limit us
-                DispatcherQueue.TryEnqueue(() => StoreShelves.UpdateBadges(StoreBadge));
-            }
-            // Drop anything that turned out to be hardware (details say so).
-            if (_shelves.Any(s => s.Games.Any(g => g.IsHardware)))
-                DispatcherQueue.TryEnqueue(() =>
+                var shelves = _shelves;
+                var visible = (_storePicks?.Games ?? Enumerable.Empty<StoreGame>())
+                    .Concat(shelves.SelectMany(shelf => StorePreview(shelf.Games)))
+                    .Where(game => !game.Enriched && attempted.Add(game)).ToList();
+                foreach (var batch in visible.Chunk(2))
                 {
-                    _shelves = _shelves.Select(s => (s.Title, s.Games.Where(g => !g.IsHardware).ToList())).ToList();
-                    ShowStore();
-                });
+                    await Task.WhenAll(batch.Select(UnifiedStore.EnrichAsync));
+                    if (!ReferenceEquals(shelves, _shelves) || _storeLoading) return;
+                    RefreshStorePrices();
+                    await Task.Delay(400); // spread requests out so price services don't rate-limit us
+                    if (!ReferenceEquals(shelves, _shelves) || _storeLoading) return;
+                }
+                // Details can identify hardware omitted by the name filter. The replacement games need prices too.
+                if (!shelves.Any(shelf => shelf.Games.Any(game => game.IsHardware))) return;
+                _shelves = shelves.Select(shelf => (shelf.Title, shelf.Games.Where(game => !game.IsHardware).ToList())).ToList();
+                PickStoreFront();
+                ShowStore();
+            }
         }
+
+        private void RefreshStorePrices()
+        {
+            UpdateStoreFront();
+            StoreShelves.UpdateBadges(StoreBadge);
+        }
+
+        private StoreGame? StoreGameForTile(StoreItem tile) =>
+            StoreShelves.HeaderFocused ? _storePicks?.Games.FirstOrDefault(game => game.Key == tile.Id)
+                : _storeGames.GetValueOrDefault(tile.Id);
 
         private void OnShelfActivated(StoreItem tile)
         {
             if (tile.Id.StartsWith("viewall:"))
             {
                 int i = int.Parse(tile.Id["viewall:".Length..]);
-                (string title, List<StoreGame> games) = i < 0 && _search is (string q, List<StoreGame> r) ? ($"Results for \"{q}\"", r) : _shelves[Math.Max(0, i)];
+                (string title, List<StoreGame> games) = i < 0 && _search is (string q, List<StoreGame> r) ? (L10n.Format("ResultsFor0", q), r) : _shelves[Math.Max(0, i)];
                 OpenViewAll(title, games);
                 return;
             }
-            if (_storeGames.TryGetValue(tile.Id, out var g)) OpenStoreProduct(g);
+            if (StoreGameForTile(tile) is StoreGame game) OpenStoreProduct(game);
         }
 
         private void OpenViewAll(string title, List<StoreGame> games)
         {
-            var grid = new CoverGrid { Height = 520 };
-            grid.SetColumns(6, 150, 232);
             var items = games.Select(g => new CoverItem
             {
                 Title = g.Title, Tag = g, Badge = StoreBadge(Tile(g)) ?? "",
                 Artwork = () => ArtworkService.StoreArtAsync(g.CoverUrl ?? g.WideUrl, g.Title, ArtKind.Cover, $"store_u_{g.Key}_cover"),
             });
-            grid.SetItems(items, L10n.Get("NothingHere"));
-            grid.Activated += item => { if (item.Tag is StoreGame g) { CloseAllPanels(); OpenStoreProduct(g); } };
-            var p = new PadPanel(PanelSide.Full, L10n.Get("Store"), title) { Extra = grid };
-            p.List.Visibility = Visibility.Collapsed;
-            p.ExtraInput = b => b != PadButton.B && grid.Handle(b);
-            p.SetHints(("A", L10n.Get("Open")), ("B", L10n.Get("Back")));
-            Push(p);
+            OpenCatalogGrid<StoreGame>(L10n.Get("Store"), title, items, OpenStoreProduct);
         }
 
         private void StoreInput(PadButton b)
@@ -145,7 +248,7 @@ namespace Scarlett.Pages
             switch (b)
             {
                 case PadButton.Y: BeginSearch(); break;
-                case PadButton.B when _search != null: StoreSearchBox.Text = ""; _search = null; ShowStore(); break;
+                case PadButton.B when _search != null: StoreSearchBox.Text = ""; break;
                 case PadButton.B: ShowTab(Tab.Home); break;
                 default:
                     // Up from the top shelf reaches the search box, like the Library and Game Pass.
@@ -190,22 +293,32 @@ namespace Scarlett.Pages
             var q = text.Trim();
             try
             {
+                if (q.Length == 0)
+                {
+                    _storeSearchStatus = null;
+                    UpdateStoreInfo();
+                    if (_search != null) { _search = null; ShowStore(); }
+                    return;
+                }
                 if (delayMs > 0) await Task.Delay(delayMs, cts.Token);
-                if (q.Length == 0) { if (_search != null) { _search = null; ShowStore(); } return; }
                 if (q.Length < 2 || _search?.Query == q) return;
-                StoreInfoText.Text = L10n.Format("SearchingFor0", q);
+                _storeSearchStatus = L10n.Format("SearchingFor0", q);
+                UpdateStoreInfo();
                 var results = await UnifiedStore.SearchAsync(q);
                 if (cts.IsCancellationRequested) return;
                 foreach (var g in results) _storeGames[g.Key] = g;
                 _search = (q, results);
                 ShowStore();
-                StoreInfoText.Text = results.Count == 0 ? $"Nothing found for \"{q}\"" : $"{results.Count} results for \"{q}\"";
+                _storeSearchStatus = results.Count == 0 ? L10n.Format("NothingFoundFor0", q) : L10n.Format("0ResultsFor1", results.Count, q);
+                UpdateStoreInfo();
             }
             catch (TaskCanceledException) { }
             catch (Exception ex)
             {
                 DebugLogger.Log($"[Store] search failed: {ex.Message}");
-                StoreInfoText.Text = L10n.Get("SearchFailedCheckYourConnection");
+                if (cts.IsCancellationRequested) return;
+                _storeSearchStatus = L10n.Get("SearchFailedCheckYourConnection");
+                UpdateStoreInfo();
             }
         }
 
