@@ -1,0 +1,46 @@
+name: Integration validation (no release)
+on:
+  push:
+    branches: [integration/upstream-0.2.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: integration-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - name: Run all tests
+        run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
+      - name: Validate translations
+        if: always()
+        run: python scripts/check-translations.py
+  app:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - uses: microsoft/setup-msbuild@v2
+      - name: Compile Windows app
+        run: msbuild Scarlett\Scarlett.csproj /restore /m /v:minimal /nologo /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64
+  widget:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: microsoft/setup-msbuild@v2
+      - name: Compile widget without signing
+        run: msbuild ScarlettWidget\ScarlettWidget.csproj /restore /m /v:minimal /nologo /p:Configuration=Release /p:Platform=x64 /p:AppxPackageSigningEnabled=false

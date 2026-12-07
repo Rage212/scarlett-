@@ -3,6 +3,14 @@
 All notable changes to Scarlett are listed here. Versions follow [Semantic Versioning](https://semver.org);
 release tags are `v<version>` (for example `v0.1.0`), which the in-app update check reads.
 
+## 0.2.10 (2026-12-07)
+
+Integration work in progress; not published. Retains 0.2.9 as the fallback.
+
+- Rework Blades Home and Library into list-and-detail layouts; sculpted full-height rails, integrated Settings, retro menu surfaces, Friends panels, storefront shelf framing, download and game action styling.
+- Import upstream 0.2.0 source and reconcile package identities, settings schema, manifest features, asset references, translations and test project references. Remaining source overlaps and runtime compatibility must be resolved before release.
+- Keep the existing signed update identity and Classic dashboard. Windows CI and Ally visual/hardware checks are outstanding.
+
 ## 0.2.9 (2026-12-06)
 
 - Extend the curved blade rail to the full screen height and keep profile, status and footer hints between the blade stacks.

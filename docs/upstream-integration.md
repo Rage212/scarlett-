@@ -10,17 +10,17 @@ This intermediate branch imports 246 paths changed only upstream, retaining all 
 - [ ] CHANGELOG.md
 - [ ] README.md
 - [ ] Scarlett.Tests/LibraryCatalogTests.cs
-- [ ] Scarlett.Tests/Scarlett.Tests.csproj
+- [x] Scarlett.Tests/Scarlett.Tests.csproj (source reconciliation; validation pending)
 - [ ] Scarlett/App.xaml.cs
-- [ ] Scarlett/Controls/CoverGrid.xaml
+- [x] Scarlett/Controls/CoverGrid.xaml (source reconciliation; validation pending)
 - [ ] Scarlett/Controls/PadList.cs
 - [ ] Scarlett/Controls/PadPanel.cs
 - [ ] Scarlett/Controls/SettingsView.cs
 - [ ] Scarlett/MainWindow.xaml
 - [ ] Scarlett/MainWindow.xaml.cs
-- [ ] Scarlett/Models/ScarlettSettingsData.cs
+- [x] Scarlett/Models/ScarlettSettingsData.cs (source reconciliation; validation pending)
 - [ ] Scarlett/Models/SuspendedGame.cs
-- [ ] Scarlett/Package.appxmanifest
+- [x] Scarlett/Package.appxmanifest (source reconciliation; validation pending)
 - [ ] Scarlett/Pages/ShellPage.ControllerMaps.cs
 - [ ] Scarlett/Pages/ShellPage.Focus.cs
 - [ ] Scarlett/Pages/ShellPage.GameMenu.cs
@@ -33,7 +33,7 @@ This intermediate branch imports 246 paths changed only upstream, retaining all 
 - [ ] Scarlett/Pages/ShellPage.xaml
 - [ ] Scarlett/Pages/ShellPage.xaml.cs
 - [ ] Scarlett/Program.cs
-- [ ] Scarlett/Scarlett.csproj
+- [x] Scarlett/Scarlett.csproj (source reconciliation; validation pending)
 - [ ] Scarlett/Services/AmdGraphics.cs
 - [ ] Scarlett/Services/CommandCenterBridge.cs
 - [ ] Scarlett/Services/Downloads/DownloadManager.cs
@@ -48,11 +48,15 @@ This intermediate branch imports 246 paths changed only upstream, retaining all 
 - [ ] Scarlett/Services/QuickResume.cs
 - [ ] Scarlett/Services/SettingsStore.cs
 - [ ] Scarlett/Services/UpdateCheck.cs
-- [ ] Scarlett/Strings/en-US/Resources.resw
-- [ ] Scarlett/Strings/zh-CN/Resources.resw
+- [x] Scarlett/Strings/en-US/Resources.resw (source reconciliation; validation pending)
+- [x] Scarlett/Strings/zh-CN/Resources.resw (source reconciliation; validation pending)
 - [ ] ScarlettWidget/MainPage.xaml.cs
 - [ ] ScarlettWidget/Package.appxmanifest
 - [ ] Scarlett.Tests/EnhancedSleepTests.cs
 - [ ] Scarlett/Services/AllyLighting.cs
 
 Preserve fork package identities, signer, verified experimental updater, Classic and Blades layouts, FPS presets in Quick Access > Display, themes, plugins, Auto TDP, controller profiles, backups, remote play, library enhancements, existing sleep mode and diagnostics. Integrate upstream sleep, RGB, controller, emulator, storefront, launch fixes, performance and Lossless Scaling with safe settings migration. Test Y for Steam attention and automatic game launcher foreground handoff separately. Keep 0.2.9 available. Version next release 0.2.10 (0.2.10.0 manifests); run Windows build, tests and smoke before release. Validate Ally UI and hardware separately.
+
+## Integration validation
+
+The integration-only workflow runs unit tests, app compilation and widget compilation as separate jobs. It has contents-read permission only and does not sign or publish packages. Failures must be resolved before promotion to a release branch.
