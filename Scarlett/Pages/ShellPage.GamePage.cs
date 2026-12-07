@@ -309,7 +309,25 @@ namespace Scarlett.Pages
                 sp.Children.Add(new TextBlock { Text = l, FontSize = 12, Foreground = (Brush)Resources["Muted"], VerticalAlignment = VerticalAlignment.Center });
                 GpHints.Children.Add(sp);
             }
+            ApplyBladeGamePageStyle(play);
             UpdatePageFocus();
+        }
+
+        private void ApplyBladeGamePageStyle(bool play)
+        {
+            bool retro = SettingsStore.Data.BladesLayout;
+            var color = BladeBrush(RetroBladeColors[(int)_tab]).Color;
+            var secondary = retro ? RetroGloss(Shade(color, .65)) : (Brush)BladeBrush(0x24FFFFFF);
+            GpPrimary.CornerRadius = GpStore.CornerRadius = GpMore.CornerRadius = new CornerRadius(retro ? 6 : 10);
+            GpDlPause.CornerRadius = GpDlCancel.CornerRadius = new CornerRadius(retro ? 6 : 10);
+            GpBack.CornerRadius = new CornerRadius(retro ? 6 : 10);
+            GpBack.Background = retro ? RetroGloss(Shade(color, .65)) : BladeBrush(0x59000000);
+            GpStore.Background = GpMore.Background = GpDlPause.Background = GpDlCancel.Background = secondary;
+            GpDlBar.Height = retro ? 11 : 8;
+            GpDlBar.Foreground = BladeBrush(retro ? 0xFFCEE68Eu : 0xFFFFFFFFu);
+            GpDlBar.Background = BladeBrush(retro ? 0xFF29451Du : 0x33FFFFFFu);
+            if (!retro) return;
+            GpPrimary.Background = RetroGloss(play ? BladeBrush(0xFFE0E9CC).Color : Shade(color, .65));
         }
 
         private static Windows.UI.Color StoreColor(GameSource s) => s switch
