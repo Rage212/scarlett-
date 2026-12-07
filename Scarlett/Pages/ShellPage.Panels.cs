@@ -144,8 +144,8 @@ namespace Scarlett.Pages
                     Glyph = isHidden ? "\uE7B3" : "\uED1A",
                     Invoke = () => SetHidden(g, !isHidden),
                 });
-                if (!g.IsApp && PlayStats.AchievementSummary(g) is string earned)
-                    rows.Add(new PadRow { Label = L10n.Get("Achievements"), Detail = earned + " unlocked", Glyph = "\uE734", Invoke = () => OpenAchievements(g) });
+                if (!g.IsApp && PlayStats.AchievementSummary(g) is { } earned)
+                    rows.Add(new PadRow { Label = L10n.Get("Achievements"), Detail = L10n.Format("AchievementsSummary", earned.Unlocked, earned.Total), Glyph = "\uE734", Invoke = () => OpenAchievements(g) });
                 if (!g.IsApp)
                     rows.Add(new PadRow { Label = L10n.Get("RefreshArtwork"), Detail = L10n.Get("FetchArtAgainYourPicksAreKept"), Glyph = "\uE91B", Invoke = () => { CloseAllPanels(); RefreshArt(g); } });
                 if (g.InstallDir != null && Directory.Exists(g.InstallDir))
@@ -446,6 +446,8 @@ namespace Scarlett.Pages
         }
 
         private bool _switchingControl;
+        /// <summary>The progress window of the switch running now (null when none). It takes every button (OnPad).</summary>
+        private ControlSwitchWindow? _switchWindow;
 
         /// <summary>Living-room PCs leave power to Windows: give an Ally's power control back to Armoury Crate.</summary>
         internal void HandPowerBackForLivingRoom()
@@ -453,75 +455,485 @@ namespace Scarlett.Pages
             if (DeviceProfile.IsLivingRoom && PowerService.ScarlettControl) TogglePowerControl();
         }
 
-        private async void TogglePowerControl()
+        /// <summary>Between Scarlett and the software that has the device, or had it last.</summary>
+        private void TogglePowerControl() => SwitchControl(PowerService.ScarlettControl ? PowerService.HandBackTarget : null);
+
+        // async void: anything that escaped would end the app, and a switch that fails half way must not.
+        /// <summary>
+        /// Hand the device to Scarlett (null) or to one of the control apps (a <see cref="ControlSoftware"/> id), in one
+        /// admin prompt however many apps it turns off or on, with a window showing each step.
+        /// </summary>
+        private async void SwitchControl(string? target)
         {
             if (_switchingControl) return;
             _switchingControl = true;
-            bool toScarlett = !PowerService.ScarlettControl;
-            if (toScarlett && !PowerService.Supported)
+            try
             {
-                ShowToast(DeviceProfile.IsLivingRoom ? L10n.Get("LivingRoomPowerManagedByWindows")
-                    : PowerService.UnavailableReason ?? L10n.Get("PowerUnavailableNotAnAlly"));
-                _switchingControl = false;
+                bool toScarlett = target == null;
+                if (toScarlett && !PowerService.Supported)
+                {
+                    ShowToast(DeviceProfile.IsLivingRoom ? L10n.Get("LivingRoomPowerManagedByWindows")
+                        : PowerService.UnavailableReason ?? L10n.Get("PowerUnavailableNotAnAlly"));
+                    return;
+                }
+                // An app Scarlett can't switch off itself (Handheld Companion) has to be closed first.
+                if (await PowerService.SwitchBlockedByAsync(target) is { } blocking)
+                {
+                    ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking), ms: 5000);
+                    return;
+                }
+                string name = target == null ? "Scarlett" : ControlAppName(target);
+                // The app already in control, chosen again: that turns off the apps running beside it.
+                bool again = target != null && !PowerService.ScarlettControl && PowerService.ControlOwner.Id == target;
+                var plan = await PowerService.PlanSwitchAsync(target, again: again);
+                await RunSwitchAsync(name,
+                    target == null ? L10n.Get("ScarlettNowControlsPerformance") : L10n.Format("App0ControlsPerformance", name),
+                    plan, progress => PowerService.SwitchControlAsync(target, progress, again));
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Power] switching control failed: {ex.GetType().Name} {ex.Message}");
+                ShowToast(L10n.Get("NotChangedAdminPromptDeclined"));
+            }
+            finally { _switchingControl = false; }
+            RefreshPowerViews();
+        }
+
+        /// <summary>
+        /// Run one switch: with nothing planned (it would change nothing) just the service call; otherwise behind the
+        /// progress window, which follows the steps as the service reports them. Returns once the window has closed.
+        /// </summary>
+        /// <param name="name">Where the device goes, for the title ("Switching to G-Helper").</param>
+        /// <param name="success">The result line on success.</param>
+        private async Task RunSwitchAsync(string name, string success, IReadOnlyList<ControlSwitchStep> plan,
+            Func<IProgress<ControlSwitchStep>?, Task<bool>> run)
+        {
+            if (plan.Count == 0)
+            {
+                bool done = await run(null);
+                DebugLogger.Log($"[Power] switch to {name} with nothing to do: {(done ? "ok" : "failed")}");
                 return;
             }
-            ShowToast(PowerService.Oem(toScarlett ? "Approve the admin prompt to turn off Armoury Crate's power control…" : "Approve the admin prompt to turn Armoury Crate back on…"), spinner: true, ms: 60000);
-            bool ok = await PowerService.SetScarlettControlAsync(toScarlett);
-            ShowToast(ok ? (toScarlett ? "Scarlett now controls performance" : PowerService.Oem("Armoury Crate controls performance again")) : "Not changed (the admin prompt was declined or failed)");
-            _switchingControl = false;
-            if (ActiveSettings is { } settings) settings.Refresh();
+            var steps = plan.ToList();
+            var window = new ControlSwitchWindow(L10n.Format("SwitchingTo0", name), steps.Select(SwitchStepLine).ToList(),
+                L10n.Get("SwitchStepSlowHelp"), slowFrom: steps.IndexOf(ControlSwitchStep.Approve) + 1);
+            var closed = new TaskCompletionSource();
+            window.Closed += () =>
+            {
+                if (_switchWindow == window) _switchWindow = null;
+                if (_panels.Count == 0 && _menuOpen) GameMenuOverlay.Focus(FocusState.Programmatic);
+                else Focus(FocusState.Programmatic);
+                closed.TrySetResult();
+            };
+            ShowSwitchWindow(window);
+
+            // Created here, on the UI thread, so the reports arrive here; each one is a step starting.
+            var progress = new Progress<ControlSwitchStep>(step =>
+            {
+                int index = steps.IndexOf(step);
+                if (DispatcherQueue.HasThreadAccess) window.SetCurrent(index);
+                else DispatcherQueue.TryEnqueue(() => window.SetCurrent(index));
+            });
+            bool ok;
+            try { ok = await run(progress); }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Power] switch to {name} failed: {ex.GetType().Name} {ex.Message}");
+                ok = false;
+            }
+            if (ok) window.Succeed(success);
+            else window.Fail(L10n.Get("NotChangedAdminPromptDeclined"));
+            await closed.Task;
+        }
+
+        /// <summary>Over everything but the toast, wherever Scarlett is (Settings in either layout, another panel, Home).</summary>
+        private void ShowSwitchWindow(ControlSwitchWindow window)
+        {
+            _switchWindow = window;
+            int toast = Root.Children.IndexOf(Toast);
+            if (toast >= 0) Root.Children.Insert(toast, window);
+            else Root.Children.Add(window);
+            // Keys reach OnKeyDown (and so the window), not a text box behind it.
+            Focus(FocusState.Programmatic);
+            UiSound.Play(ElementSoundKind.Show);
+        }
+
+        /// <summary>A step's line in the progress window, and the help shown under the list while it runs.</summary>
+        private static (string Label, string? Help) SwitchStepLine(ControlSwitchStep step) => step switch
+        {
+            // Windows' prompt names Windows PowerShell (it runs the handoff), not Scarlett: say so, so it isn't declined.
+            ControlSwitchStep.Approve => (L10n.Get("SwitchStepApprove"), L10n.Get("SwitchStepApproveHelp")),
+            ControlSwitchStep.MakerOff => (L10n.Format("SwitchStepTurnOff0", MakerName()), null),
+            ControlSwitchStep.GHelperOff => (L10n.Format("SwitchStepClose0", ControlAppName(ControlSoftware.GHelper)), null),
+            ControlSwitchStep.MakerOn => (L10n.Format("SwitchStepTurnOn0", MakerName()), null),
+            ControlSwitchStep.GHelperOn => (L10n.Format("SwitchStepStart0", ControlAppName(ControlSoftware.GHelper)), null),
+            ControlSwitchStep.Widget => (L10n.Get("SwitchStepWidget"), null),
+            ControlSwitchStep.Controls => (L10n.Get("SwitchStepControls"), null),
+            _ => (L10n.Get("SwitchStepFinish"), null),
+        };
+
+        /// <summary>The display name of a control app, from what was detected; its usual name when it wasn't.</summary>
+        private static string ControlAppName(string id)
+        {
+            foreach (var app in PowerService.ControlChoices)
+                if (app.Id == id) return app.Name;
+            if (PowerService.ControlOwner.Id == id) return PowerService.ControlOwner.Name;
+            return id switch
+            {
+                ControlSoftware.ArmouryCrate => "Armoury Crate",
+                ControlSoftware.LegionSpace => "Legion Space",
+                ControlSoftware.GHelper => "G-Helper",
+                ControlSoftware.HandheldCompanion => "Handheld Companion",
+                _ => PowerService.OemSoftware,
+            };
+        }
+
+        /// <summary>The device maker's software (Armoury Crate, Legion Space), whichever app has the device now.</summary>
+        private static string MakerName()
+        {
+            foreach (var app in PowerService.ControlChoices)
+                if (app.Maker) return app.Name;
+            if (PowerService.ControlOwner is { Maker: true } owner) return owner.Name;
+            return LegionModel.Current != null ? "Legion Space" : "Armoury Crate";
+        }
+
+        /// <summary>Rows in Settings follow power control (power defaults, hold shortcuts, the living-room row): build them again.</summary>
+        private void RefreshPowerViews()
+        {
+            if (ActiveSettings is { } settings) settings.Rebuild();
             else if (_panels.Count > 0) _panels[^1].List.RefreshValues();
+        }
+
+        /// <summary>The control apps the Performance control rows were built with (choices and keep rows, by id), to tell when they changed.</summary>
+        private string? _controlChoicesShown;
+
+        private static string ControlChoicesKey() => string.Join("|", PowerService.ControlChoices.Select(app => app.Id))
+            + "#" + string.Join("|", PowerService.KeepChoices.Select(app => app.Id));
+
+        /// <summary>
+        /// While Settings is open: a control app started or stopped. Its rows follow without moving the focus: the values
+        /// and notes are read again, or the rows are built again when the Performance control list itself changed. Left
+        /// alone while a switch runs (its window is up, and Settings is built again when it ends).
+        /// </summary>
+        private void OnControlStatusChanged()
+        {
+            if (_switchWindow != null || _switchingControl || ActiveSettings is not { } settings) return;
+            if (_controlChoicesShown != null && _controlChoicesShown != ControlChoicesKey()) settings.Rebuild();
+            else settings.Refresh();
+        }
+
+        /// <summary>
+        /// "Also running: G-Helper. Both act on power limits and the controller (mode and button mapping)." for the
+        /// control apps that run beside the one in control; null when none does.
+        /// </summary>
+        private static string? AlsoRunningNote(ControlStatus status)
+        {
+            if (status.AlsoRunning.Count == 0) return null;
+            var names = status.AlsoRunning.Select(app => IsKeptIn(status, app.Id) ? L10n.Format("AppKept0", app.Name) : app.Name);
+            var sentences = new List<string> { L10n.Format("ControlAlsoRunning0", JoinNames(names)) };
+            if (ConflictText(status) is { } conflicts) sentences.Add(conflicts);
+            // G-Helper beside Scarlett with its controller mode on Auto turns the controls into a mouse outside games:
+            // say which of its settings ends that.
+            string gHelper = ControlAppName(ControlSoftware.GHelper);
+            if (status.Scarlett && status.Conflicts.Any(conflict =>
+                    conflict.Resource.HasFlag(ControlResource.Controller) && conflict.Apps.Contains(gHelper)))
+                sentences.Add(L10n.Get("GHelperControllerAdvice"));
+            return JoinSentences(sentences);
+        }
+
+        private static bool IsKeptIn(ControlStatus status, string id) => status.Kept.Any(kept => kept.Id == id);
+
+        /// <summary>The apps running beside the one in control that the user didn't choose to keep: the ones to name, turn off or ask about.</summary>
+        private static List<ControlAppState> NotKept(ControlStatus status) =>
+            status.AlsoRunning.Where(app => !IsKeptIn(status, app.Id)).ToList();
+
+        /// <summary>
+        /// What the running parties both act on, from <see cref="ControlStatus.Conflicts"/>: one sentence per set of
+        /// parties ("Both act on power limits and the hardware buttons."); null when nothing overlaps.
+        /// </summary>
+        private static string? ConflictText(ControlStatus status)
+        {
+            // The one in control and everything else running: with only two, "Both" says who.
+            int parties = status.AlsoRunning.Count + 1;
+            var sentences = new List<string>();
+            foreach (var group in status.Conflicts.GroupBy(conflict => string.Join("\n", conflict.Apps)))
+            {
+                var apps = group.First().Apps;
+                if (apps.Count < 2) continue;
+                string what = JoinNames(group.SelectMany(conflict => ResourceNames(conflict.Resource)).Distinct());
+                sentences.Add(apps.Count == 2 && parties == 2 ? L10n.Format("ControlBothActOn0", what)
+                    : apps.Count == 2 ? L10n.Format("ControlTwoActOn012", apps[0], apps[1], what)
+                    : L10n.Format("ControlAllActOn01", JoinNames(apps), what));
+            }
+            return sentences.Count == 0 ? null : JoinSentences(sentences);
+        }
+
+        private static IEnumerable<string> ResourceNames(ControlResource resource)
+        {
+            if (resource.HasFlag(ControlResource.Power)) yield return L10n.Get("ControlResourcePower");
+            if (resource.HasFlag(ControlResource.Controller)) yield return L10n.Get("ControlResourceController");
+            if (resource.HasFlag(ControlResource.Buttons)) yield return L10n.Get("ControlResourceButtons");
+        }
+
+        /// <summary>"A", "A and B", "A, B and C", in the language's own words.</summary>
+        private static string JoinNames(IEnumerable<string> names)
+        {
+            var list = names.ToList();
+            if (list.Count <= 1) return list.Count == 0 ? "" : list[0];
+            string head = list[0];
+            for (int i = 1; i < list.Count - 1; i++) head = L10n.Format("ListMore01", head, list[i]);
+            return L10n.Format("ListAnd01", head, list[^1]);
+        }
+
+        /// <summary>Sentences one after another: a space after one that ends in Latin punctuation, none after "。".</summary>
+        private static string JoinSentences(IReadOnlyList<string> sentences)
+        {
+            var text = new System.Text.StringBuilder();
+            foreach (var sentence in sentences)
+            {
+                if (text.Length > 0 && text[text.Length - 1] < 0x2E80) text.Append(' ');
+                text.Append(sentence);
+            }
+            return text.ToString();
         }
 
         private bool _armouryCrateAsked;
 
         /// <summary>
-        /// When Scarlett comes to the front: if it controls performance but another app switched Armoury Crate back on,
-        /// say so and offer to switch it off again. Asked once per session.
+        /// When Scarlett comes to the front: if it controls performance but other control apps run again (another app
+        /// switched Armoury Crate back on, G-Helper was started for its fans or lighting), name each of them and what they
+        /// act on alongside Scarlett, and offer to switch them off again (one prompt), to hand the device to one of them,
+        /// or to leave it. An app Scarlett can't switch (Handheld Companion) is named as one to close by hand. Asked once
+        /// per session. With another app in control there is no prompt: the Performance control row says what runs.
         /// </summary>
         private async Task CheckArmouryCrateAsync()
         {
             if (_armouryCrateAsked || _switchingControl || !PowerService.Supported || !PowerService.ScarlettControl
                 || !SettingsStore.Data.OnboardingCompleted) return;
-            string? reason = await Task.Run(() => PowerService.Backend?.TakenBackReason());
-            if (reason == null || _armouryCrateAsked || TourActive || _panels.Count > 0 || _menuOpen || _pageOpen) return;
+            string? reason = await Task.Run(() => PowerService.TakenBackReason());
+            if (reason == null || _armouryCrateAsked || _switchingControl || !PowerService.ScarlettControl
+                || TourActive || _panels.Count > 0 || _menuOpen || _pageOpen) return;
             _armouryCrateAsked = true;
-            DebugLogger.Log($"[Power] {PowerService.OemSoftware} is back on: {reason}");
+            var status = PowerService.ControlStatus;
+            // Kept apps run beside Scarlett on purpose: never named, turned off or asked about here.
+            var running = NotKept(status);
+            DebugLogger.Log($"[Power] {PowerService.OemSoftware} is back on: {reason}; running: {string.Join(", ", running.Select(app => app.Name))}");
 
-            var p = new PadPanel(PanelSide.Right, L10n.Get("Performance"), PowerService.Oem(L10n.Get("ArmouryCrateIsBackOn")), 480);
+            var rows = new List<PadRow>();
+            string title;
+            if (running.Count == 0)
+            {
+                // The maker's software was switched back on but isn't running yet: today's wording.
+                title = PowerService.Oem(L10n.Get("ArmouryCrateIsBackOn"));
+                rows.Add(new PadRow { Label = PowerService.Oem(L10n.Get("AnotherAppTurnedArmouryCrateBackOn")), Enabled = false,
+                    Detail = PowerService.Oem(L10n.Get("AnotherAppTurnedArmouryCrateBackOnDescription")) });
+                rows.Add(new PadRow { Label = PowerService.Oem(L10n.Get("TurnArmouryCrateOffAgain")), Glyph = "",
+                    Detail = PowerService.Oem(L10n.Get("TurnArmouryCrateOffAgainDescription")),
+                    Invoke = () => { Pop(); RetakeArmouryCrate(); } });
+                rows.Add(new PadRow { Label = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformance")), Glyph = "",
+                    Detail = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformanceDescription")),
+                    Invoke = () => { Pop(); TogglePowerControl(); } });
+            }
+            else
+            {
+                string names = JoinNames(running.Select(app => app.Name));
+                title = running.Count == 1 ? PowerService.Oem(L10n.Get("ArmouryCrateIsBackOn"), running[0].Name)
+                    : L10n.Format("ControlAppsBackOn0", names);
+                rows.Add(new PadRow { Label = L10n.Format("ControlRunningBesideScarlett0", names), Enabled = false,
+                    Detail = ConflictText(status) ?? L10n.Get("DeviceControlOnlyOne") });
+                var scripted = running.Where(app => app.Scripted).ToList();
+                if (scripted.Count > 0)
+                    rows.Add(new PadRow { Label = L10n.Format("TurnAppsOffAgain0", JoinNames(scripted.Select(app => app.Name))), Glyph = "",
+                        Detail = L10n.Get("TurnArmouryCrateOffAgainDescription"),
+                        Invoke = () => { Pop(); RetakeArmouryCrate(); } });
+                foreach (var app in running.Where(app => !app.Scripted))
+                    rows.Add(new PadRow { Label = L10n.Format("CloseAppByHand0", app.Name), Enabled = false,
+                        Detail = L10n.Format("CloseAppByHandDescription0", app.Name) });
+                foreach (var app in scripted)
+                {
+                    string id = app.Id;
+                    rows.Add(new PadRow { Label = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformance"), app.Name), Glyph = "",
+                        Detail = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformanceDescription"), app.Name),
+                        Invoke = () => { Pop(); SwitchControl(id); } });
+                }
+                foreach (var app in running.Where(PowerService.CanKeep))
+                {
+                    string id = app.Id, name = app.Name;
+                    rows.Add(new PadRow { Label = L10n.Format("KeepAppRunning0", name), Glyph = "\uE718",
+                        Detail = L10n.Format("KeepAppRunningPromptDescription0", name),
+                        Invoke = () =>
+                        {
+                            PowerService.SetKept(id, true);
+                            Pop();
+                            ShowToast(L10n.Format("AppStaysOnBesideScarlett0", name));
+                        } });
+                }
+                if (scripted.Count == 0)
+                    rows.Add(new PadRow { Label = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformance")), Glyph = "",
+                        Detail = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformanceDescription")),
+                        Invoke = () => { Pop(); TogglePowerControl(); } });
+            }
+            rows.Add(new PadRow { Label = L10n.Get("NotNow"), Glyph = "", Detail = L10n.Get("AskAgainTheNextTimeScarlettStarts"), Invoke = Pop });
+
+            var p = new PadPanel(PanelSide.Right, L10n.Get("Performance"), title, 480);
+            p.List.SetRows(rows, 1);
+            p.SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("NotNow")));
+            Push(p);
+        }
+
+        // async void: see SwitchControl.
+        /// <summary>Scarlett is in control but other apps came back: switch them off again, with the progress window.</summary>
+        private async void RetakeArmouryCrate()
+        {
+            if (_switchingControl) return;
+            _switchingControl = true;
+            try
+            {
+                if (await PowerService.SwitchBlockedByAsync(null) is { } blocking)
+                {
+                    ShowToast(L10n.Format("CloseAppToSwitchDeviceControl", blocking), ms: 5000);
+                    return;
+                }
+                // Named before the switch: afterwards nothing else runs.
+                var back = NotKept(PowerService.ControlStatus).Where(app => app.Scripted).Select(app => app.Name).ToList();
+                string success = back.Count switch
+                {
+                    0 => PowerService.Oem(L10n.Get("ArmouryCrateIsOffAgainScarlettControlsPerformance"), MakerName()),
+                    1 => PowerService.Oem(L10n.Get("ArmouryCrateIsOffAgainScarlettControlsPerformance"), back[0]),
+                    _ => L10n.Format("AppsAreOffAgain0", JoinNames(back)),
+                };
+                var plan = await PowerService.PlanSwitchAsync(null, retake: true);
+                await RunSwitchAsync("Scarlett", success, plan, PowerService.RetakeControlAsync);
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Power] switching {PowerService.OemSoftware} off again failed: {ex.GetType().Name} {ex.Message}");
+                ShowToast(L10n.Get("NotChangedAdminPromptDeclined"));
+            }
+            finally { _switchingControl = false; }
+            RefreshPowerViews();
+        }
+
+        /// <summary>
+        /// When Scarlett comes to the front on an Ally that G-Helper controls: G-Helper's Auto controller mode puts the
+        /// built-in controls in mouse mode whenever no game is rendering, which includes Scarlett's own screens, so the
+        /// gamepad stops reaching Scarlett. Say so and offer the two ways out: Gamepad mode in G-Helper, or Scarlett
+        /// control (which switches G-Helper off). Shares the one ask per session with the other check; "Keep G-Helper"
+        /// ends it for good. Rows can be tapped: the controls may well be a mouse right now.
+        /// </summary>
+        private async Task CheckGHelperControllerModeAsync()
+        {
+            if (_armouryCrateAsked || _switchingControl || PowerService.ScarlettControl || DeviceProfile.IsLivingRoom
+                || AllyModel.Current == null || SettingsStore.Data.GHelperMouseModeNoticeDismissed
+                || !SettingsStore.Data.OnboardingCompleted) return;
+            bool auto = await Task.Run(() =>
+            {
+                ControlApps.Refresh();
+                return PowerService.ControlOwner is { Id: ControlSoftware.GHelper, Running: true } && ControlApps.GHelperControllerModeAuto();
+            });
+            if (!auto || PowerService.ScarlettControl || _armouryCrateAsked || _switchingControl
+                || TourActive || _panels.Count > 0 || _menuOpen || _pageOpen) return;
+            _armouryCrateAsked = true;
+            DebugLogger.Log("[Power] G-Helper is in control with its controller mode on Auto: the controls become a mouse outside games");
+
+            var rows = new List<PadRow>
+            {
+                new() { Label = L10n.Get("GHelperMouseMode"), Enabled = false, Detail = L10n.Get("GHelperMouseModeDescription") },
+            };
+            if (PowerService.Supported)
+                rows.Add(new PadRow { Label = L10n.Get("LetScarlettControlPerformance"), Glyph = "\uE945",
+                    Detail = L10n.Get("GHelperLetScarlettControlDescription"),
+                    Invoke = () => { Pop(); SwitchControl(null); } });
+            rows.Add(new PadRow { Label = L10n.Get("GHelperKeep"), Glyph = "\uE7E8", Detail = L10n.Get("GHelperKeepDescription"),
+                Invoke = () => { SettingsStore.Data.GHelperMouseModeNoticeDismissed = true; SettingsStore.Save(); Pop(); } });
+            rows.Add(new PadRow { Label = L10n.Get("NotNow"), Glyph = "\uE711", Detail = L10n.Get("AskAgainTheNextTimeScarlettStarts"), Invoke = Pop });
+            var p = new PadPanel(PanelSide.Right, L10n.Get("Controller"), "G-Helper", 480);
+            p.List.SetRows(rows, 1);
+            p.SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("NotNow")));
+            Push(p);
+        }
+
+        /// <summary>
+        /// When Scarlett comes to the front: the mirror of <see cref="CheckArmouryCrateAsync"/>. The setting says Armoury
+        /// Crate controls performance, but Armoury Crate is switched off: a switch to Scarlett that didn't finish (Scarlett
+        /// closed while the admin prompt was up). Nothing manages power then, and the Command Center button does nothing.
+        /// Offer to finish the switch or turn Armoury Crate back on. Asked once per session, like the other check.
+        /// </summary>
+        private async Task CheckUnfinishedSwitchAsync()
+        {
+            if (_armouryCrateAsked || _switchingControl || !PowerService.Supported || PowerService.ScarlettControl
+                || !SettingsStore.Data.OnboardingCompleted) return;
+            bool unfinished = await Task.Run(() => PowerService.SwitchUnfinished());
+            if (!unfinished || PowerService.ScarlettControl || _armouryCrateAsked || _switchingControl
+                || TourActive || _panels.Count > 0 || _menuOpen || _pageOpen) return;
+            _armouryCrateAsked = true;
+            DebugLogger.Log($"[Power] {PowerService.OemSoftware} is off but the setting says it controls performance: a switch didn't finish");
+
+            var p = new PadPanel(PanelSide.Right, L10n.Get("Performance"), L10n.Get("NothingIsControllingPerformance"), 480);
             p.List.SetRows(new[]
             {
-                new PadRow { Label = PowerService.Oem(L10n.Get("AnotherAppTurnedArmouryCrateBackOn")), Enabled = false,
-                    Detail = PowerService.Oem(L10n.Get("AnotherAppTurnedArmouryCrateBackOnDescription")) },
-                new PadRow { Label = PowerService.Oem(L10n.Get("TurnArmouryCrateOffAgain")), Glyph = "\uE945",
-                    Detail = PowerService.Oem(L10n.Get("TurnArmouryCrateOffAgainDescription")),
-                    Invoke = () => { Pop(); RetakeArmouryCrate(); } },
-                new PadRow { Label = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformance")), Glyph = "\uE7E8",
-                    Detail = PowerService.Oem(L10n.Get("LetArmouryCrateControlPerformanceDescription")),
-                    Invoke = () => { Pop(); TogglePowerControl(); } },
+                new PadRow { Label = L10n.Get("ASwitchDidNotFinish"), Enabled = false,
+                    Detail = PowerService.Oem(L10n.Get("ASwitchDidNotFinishDescription")) },
+                new PadRow { Label = L10n.Get("LetScarlettControlPerformance"), Glyph = "\uE945",
+                    Detail = PowerService.Oem(L10n.Get("LetScarlettControlPerformanceDescription")),
+                    Invoke = () => { Pop(); FinishScarlettControl(); } },
+                new PadRow { Label = PowerService.Oem(L10n.Get("TurnArmouryCrateBackOn")), Glyph = "\uE7E8",
+                    Detail = PowerService.Oem(L10n.Get("TurnArmouryCrateBackOnDescription")),
+                    Invoke = () => { Pop(); TurnArmouryCrateBackOn(); } },
                 new PadRow { Label = L10n.Get("NotNow"), Glyph = "\uE711", Detail = L10n.Get("AskAgainTheNextTimeScarlettStarts"), Invoke = Pop },
             }, 1);
             p.SetHints(("A", L10n.Get("Select")), ("B", L10n.Get("NotNow")));
             Push(p);
         }
 
-        private async void RetakeArmouryCrate()
+        /// <summary>Armoury Crate is already off: only the setting changes, so there is no admin prompt.</summary>
+        private async void FinishScarlettControl()
         {
             if (_switchingControl) return;
             _switchingControl = true;
-            ShowToast(PowerService.Oem(L10n.Get("ApproveAdminPromptTurnOffArmoury")), spinner: true, ms: 60000);
-            bool ok = await PowerService.RetakeControlAsync();
-            ShowToast(ok ? PowerService.Oem("Armoury Crate is off again. Scarlett controls performance") : "Not changed (the admin prompt was declined or failed)");
-            _switchingControl = false;
+            try
+            {
+                bool ok = await PowerService.FinishScarlettControlAsync();
+                ShowToast(ok ? L10n.Get("ScarlettNowControlsPerformance") : L10n.Get("NotChangedAdminPromptDeclined"));
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Power] finishing the switch failed: {ex.GetType().Name} {ex.Message}");
+                ShowToast(L10n.Get("NotChangedAdminPromptDeclined"));
+            }
+            finally { _switchingControl = false; }
+            RefreshPowerViews();
         }
 
-        private PadRow DefaultPowerRow(PowerSource source) => new()
+        private async void TurnArmouryCrateBackOn()
         {
-            Label = (source == PowerSource.Battery ? "Default on battery" : "Default plugged in") + (PowerService.ScarlettControl ? "" : " (mode)"),
-            Detail = PowerService.Supported ? "Outside games, and for games without their own limit" : PowerService.UnavailableReason,
+            if (_switchingControl) return;
+            _switchingControl = true;
+            try
+            {
+                ShowToast(PowerService.Oem(L10n.Get("ApproveAdminPromptTurnArmouryBackOn")), spinner: true, ms: 60000);
+                bool ok = await PowerService.TurnOemSoftwareBackOnAsync();
+                ShowToast(ok ? PowerService.Oem(L10n.Get("ArmouryCrateControlsPerformanceAgain")) : L10n.Get("NotChangedAdminPromptDeclined"));
+            }
+            catch (Exception ex)
+            {
+                DebugLogger.Log($"[Power] turning {PowerService.OemSoftware} back on failed: {ex.GetType().Name} {ex.Message}");
+                ShowToast(L10n.Get("NotChangedAdminPromptDeclined"));
+            }
+            finally { _switchingControl = false; }
+            RefreshPowerViews();
+        }
+
+        /// <param name="stepper">Drawn as a stepper (Settings); the System panel keeps its plain ‹ value › row.</param>
+        private PadRow DefaultPowerRow(PowerSource source, bool stepper = false) => new()
+        {
+            Stepper = stepper,
+            Label = (source == PowerSource.Battery ? L10n.Get("DefaultOnBattery") : L10n.Get("DefaultPluggedIn"))
+                + (PowerService.ScarlettControl ? "" : L10n.Get("ModeSuffix")),
+            Detail = PowerService.Supported ? L10n.Get("OutsideGamesAndForGamesWithoutLimit") : PowerService.UnavailableReason,
             Glyph = source == PowerSource.Battery ? "\uE859" : "\uE83E",
             Enabled = PowerService.Supported,
-            Value = () => PowerService.Describe(PowerService.DefaultWatts(source)) + (PowerService.Source == source ? "  (now)" : ""),
+            Value = () => PowerService.Describe(PowerService.DefaultWatts(source)) + (PowerService.Source == source ? L10n.Get("NowSuffix") : ""),
             Adjust = dir => { PowerService.SetDefaultWatts(source, PowerService.Step(PowerService.DefaultWatts(source), dir)); UpdateHeroMeta(); },
         };
 

@@ -15,6 +15,40 @@ namespace Scarlett.Pages
     public sealed partial class ShellPage
     {
         /// <summary>The map being edited: null = the default map, otherwise a game's own map.</summary>
+        /// <summary>Whether this Ally's controller chip takes trigger actuation points.</summary>
+        private static bool TriggersAdjustable => GameControllerMapping.TriggerRangesAvailable && AllyController.TriggersSupported == true;
+
+        /// <summary>
+        /// Trigger actuation, on Allys whose controller chip takes it: how far each trigger is pulled before it counts as
+        /// fully pressed, for a map (null: the default map). A game's map copies the default the first time it's changed.
+        /// </summary>
+        private static IEnumerable<PadRow> TriggerRows(Game? map)
+        {
+            if (!TriggersAdjustable) yield break;
+            yield return PadRow.Section(L10n.Get("Triggers"));
+            foreach (var left in new[] { true, false }) yield return TriggerRow(map, left);
+            if (map is Game game && GameControllerMapping.TriggersOf(game, inherit: false) != null)
+                yield return new PadRow
+                {
+                    Label = L10n.Get("UseTheDefaultTriggers"), Glyph = "",
+                    PreviewDetail = L10n.Get("UseTheDefaultTriggersDescription"),
+                    Invoke = () => { SettingsStore.Data.GameTriggers.Remove(game.Key); SettingsStore.Save(); },
+                };
+        }
+
+        /// <summary>One trigger's actuation point as a stepper, with the live trigger meter as its preview.</summary>
+        private static PadRow TriggerRow(Game? map, bool left) => new PadRow
+        {
+            Label = L10n.Get(left ? "LeftTriggerActuation" : "RightTriggerActuation"),
+            Glyph = "",
+            PreviewDetail = L10n.Get("HowFarPullBeforeTriggerCounts"),
+            Stepper = true,
+            Value = () => TriggerValue(map, left),
+            Fraction = () => (left ? TriggerPoints(map).Left : TriggerPoints(map).Right) / 100.0,
+            Preview = () => new TriggerMeter(left, () => TriggerPoints(map)),
+            Adjust = step => AdjustTrigger(map, left, step),
+        };
+
         private Game? _mapGame;
         private enum PreviewMode { Auto, BuiltIn, Gamepad }
         private PreviewMode _controllerPreview;
@@ -217,7 +251,7 @@ namespace Scarlett.Pages
             bool hardwareRemaps = GameControllerMapping.HardwareRemappingAvailable;
             bool showBack = MapDevice.Ally != null || hardwareRemaps;
             var buttons = GameControllerMapping.Buttons.Where(binding => showBack || !AllyController.IsBackButton(binding.Id));
-            foreach (var group in buttons.GroupBy(binding => ButtonGroup(binding.Id)))
+            foreach (var group in buttons.GroupBy(binding => LegacyButtonGroup(binding.Id)))
             {
                 yield return PadRow.Section(group.Key);
                 foreach (var binding in group)
@@ -512,7 +546,7 @@ namespace Scarlett.Pages
             _ => GameControllerMapping.Buttons.First(b => b.Id == id).Label,
         };
 
-        private static string ButtonGroup(GamepadInputId id) => id switch
+        private static string LegacyButtonGroup(GamepadInputId id) => id switch
         {
             GamepadInputId.A or GamepadInputId.B or GamepadInputId.X or GamepadInputId.Y => "Face buttons",
             GamepadInputId.LB or GamepadInputId.RB or GamepadInputId.LT or GamepadInputId.RT => "Bumpers and triggers",
@@ -531,10 +565,10 @@ namespace Scarlett.Pages
             return panel;
         }
 
-        private void PushMappingPage(PadPanel panel, string title, string detail)
+        private void PushMappingPage(PadPanel panel, string title, string? detail, bool wide = false)
         {
             if (_menuOpen) Push(panel, GameMenuOverlay);
-            else PushSettingsPage(panel, title, detail);
+            else PushSettingsPage(panel, title, detail, wide);
         }
     }
 }
