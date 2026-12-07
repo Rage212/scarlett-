@@ -28,6 +28,14 @@
     <value>Ⓐ  恢复</value>
     <comment>ShellPreview.cs</comment>
   </data>
+  <data name="ASwitchDidNotFinish" xml:space="preserve">
+    <value>上次切换没有完成</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ASwitchDidNotFinishDescription" xml:space="preserve">
+    <value>Armoury Crate 已关闭，但 Scarlett 没有设置为控制性能。切换没有完成时就可能出现这种情况。在您做出选择之前，没有任何程序管理功耗，控制中心按钮也不会有反应。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
   <data name="ATogglePageSettingsHome" xml:space="preserve">
     <value>A  切换页面   ·   设置 → 主页</value>
     <comment>OnboardingPage.xaml.cs</comment>
@@ -262,7 +270,7 @@
     <comment>ShellPage.GameMenu.cs</comment>
   </data>
   <data name="ChooseA" xml:space="preserve">
-    <value>选择一张</value>
+    <value>选择一张{0}</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="ChooseHowToConnectYourEpicAccount" xml:space="preserve">
@@ -318,11 +326,11 @@
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="Close0" xml:space="preserve">
-    <value>关闭 {0}？</value>
+    <value>关闭 {0} 吗？</value>
     <comment>Keep the numbered placeholders when translating.  ShellPage.GameMenu.cs</comment>
   </data>
   <data name="Close0ClosesRightAwayAnything" xml:space="preserve">
-    <value>关闭 {0}？它会立即关闭；上次保存之后的进度都会丢失。</value>
+    <value>关闭 {0} 吗？它会立即关闭；上次保存之后的进度都会丢失。</value>
     <comment>Keep the numbered placeholders when translating.  ShellPage.HomeQuickResume.cs</comment>
   </data>
   <data name="CloseGame" xml:space="preserve">
@@ -550,7 +558,7 @@
     <comment>ShellPage.OverlaySettings.cs</comment>
   </data>
   <data name="FrameGenerationAFMFDescription" xml:space="preserve">
-    <value>AMD Fluid Motion Frames 会在 DirectX 11 和 12 游戏中插入生成的帧，让画面运动更加流畅。它会略微增加输入延迟。</value>
+    <value>AMD 帧生成技术 会在 DirectX 11 和 12 游戏中插入生成的帧，让画面运动更加流畅。它会略微增加输入延迟。</value>
     <comment>ShellPage.OverlaySettings.cs</comment>
   </data>
   <data name="Friends" xml:space="preserve">
@@ -578,11 +586,11 @@
     <comment>ShellPage.GameMenu.cs</comment>
   </data>
   <data name="GameLogos" xml:space="preserve">
-    <value>游戏标志</value>
+    <value>游戏 Logo</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="GameLogosDescription" xml:space="preserve">
-    <value>在主页上用游戏标志作为标题。关闭后以纯文本显示游戏名称。</value>
+    <value>在主页上用游戏 Logo 作为标题。关闭后以纯文本显示游戏名称。</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="GameName" xml:space="preserve">
@@ -641,6 +649,75 @@
     <value>已隐藏</value>
     <comment>ShellPage.Library.cs</comment>
   </data>
+  <data name="HoldActionGameBar" xml:space="preserve">
+    <value>Game Bar</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldActionKeyboard" xml:space="preserve">
+    <value>屏幕键盘</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldActionNothing" xml:space="preserve">
+    <value>无操作</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldActionRecord" xml:space="preserve">
+    <value>录制刚刚发生的内容</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldActionScreenshot" xml:space="preserve">
+    <value>截图</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldActionTaskManager" xml:space="preserve">
+    <value>任务管理器</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldActionTaskView" xml:space="preserve">
+    <value>任务视图</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldArmouryCrate" xml:space="preserve">
+    <value>长按 Armoury Crate 按钮</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldArmouryCrateDescription" xml:space="preserve">
+    <value>长按 Armoury Crate 按钮一秒时执行的操作。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldCommandCenter" xml:space="preserve">
+    <value>长按控制中心按钮</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldCommandCenterDescription" xml:space="preserve">
+    <value>长按控制中心按钮一秒时执行的操作。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldLibrary" xml:space="preserve">
+    <value>长按游戏库按钮</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="HoldLibraryDescription" xml:space="preserve">
+    <value>长按游戏库按钮一秒时执行的操作。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="UpdatesAndAbout" xml:space="preserve">
+    <value>更新和关于</value>
+  </data>
+  <data name="HoldShortcuts" xml:space="preserve">
+    <value>按键快捷方式</value>
+  </data>
+  <data name="DownloadMode" xml:space="preserve">
+    <value>下载模式</value>
+  </data>
+  <data name="UpdateHoldTitle" xml:space="preserve">
+    <value>按键快捷方式</value>
+    <comment>FeatureSteps.cs. As the section in Settings → In game</comment>
+  </data>
+  <data name="UpdateHoldLater" xml:space="preserve">
+    <value>左 / 右  更改   ·   长按操作和单按操作可稍后在 设置 → 游戏内 → 按键快捷方式 中更改。</value>
+    <comment>FeatureSteps.cs</comment>
+  </data>
   <data name="Home" xml:space="preserve">
     <value>主页</value>
     <comment>ShellPage.Friends.cs</comment>
@@ -666,7 +743,7 @@
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="HowFarPullBeforeTriggerCounts" xml:space="preserve">
-    <value>扳机扣到什么程度才算完全按下。选择「即时」后，只要轻触扳机，就会被视为完全按下。</value>
+    <value>需要把扳机按下多深</value>
     <comment>ShellPage.ControllerMaps.cs</comment>
   </data>
   <data name="HowGamesOnHomeLookCan" xml:space="preserve">
@@ -809,6 +886,14 @@
     <value>Scarlett 会改用 Armoury Crate 的模式，而不再使用自身的功率设置。</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
+  <data name="LetScarlettControlPerformance" xml:space="preserve">
+    <value>让 Scarlett 控制性能</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="LetScarlettControlPerformanceDescription" xml:space="preserve">
+    <value>推荐。完成这次切换，并保留您为每款游戏设置的功率。Armoury Crate 已经关闭，因此 Windows 不会再次询问。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
   <data name="Library" xml:space="preserve">
     <value>游戏库</value>
     <comment>ShellPage.Library.cs</comment>
@@ -858,7 +943,7 @@
     <comment>Keep the numbered placeholders when translating.  ShellPage.Panels.cs</comment>
   </data>
   <data name="Logo" xml:space="preserve">
-    <value>标志</value>
+    <value>Logo</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="Look" xml:space="preserve">
@@ -930,7 +1015,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="NewVersionsBringFixesFeaturesCan" xml:space="preserve">
-    <value>新版本会带来修复和新功能。您可以稍后在 设置 → 更新 中更改。</value>
+    <value>新版本会带来修复和新功能。您可以稍后在 设置 → 更新和关于 中更改。</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="Next" xml:space="preserve">
@@ -984,6 +1069,10 @@
   <data name="NothingHidden" xml:space="preserve">
     <value>没有隐藏的内容。</value>
     <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="NothingIsControllingPerformance" xml:space="preserve">
+    <value>没有程序在控制性能</value>
+    <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="NothingToAddHere" xml:space="preserve">
     <value>没有可添加的内容</value>
@@ -1048,6 +1137,14 @@
   <data name="OpenTheReleaseNotesOnGitHub" xml:space="preserve">
     <value>在 GitHub 上打开发行说明。</value>
     <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="WindowsAndAsusDriverUpdates" xml:space="preserve">
+    <value>Windows 和 ASUS 驱动更新</value>
+    <comment>ShellPage.SettingsRows.cs</comment>
+  </data>
+  <data name="WindowsAndAsusDriverUpdatesDescription" xml:space="preserve">
+    <value>在 Scarlett 中检查并安装 Windows 更新以及 ASUS 驱动和固件。在此之前，请使用 Windows 更新和 Armoury Crate 或 MyASUS。</value>
+    <comment>ShellPage.SettingsRows.cs</comment>
   </data>
   <data name="OpenXboxApp" xml:space="preserve">
     <value>打开 Xbox 应用</value>
@@ -1158,7 +1255,7 @@
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="PickCoverTileBannerOrLogo" xml:space="preserve">
-    <value>选择封面、磁贴、横幅或标志</value>
+    <value>选择封面、磁贴、横幅或 Logo</value>
     <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="PickingUpWhereYouLeftOff" xml:space="preserve">
@@ -1221,72 +1318,6 @@
     <value>快速恢复</value>
     <comment>ShellPage.ResumeTransition.cs</comment>
   </data>
-  <data name="ConsoleModeSignIn" xml:space="preserve">
-    <value>主机模式 – 登录</value>
-  </data>
-  <data name="ConsoleModeDetail" xml:space="preserve">
-    <value>控制唤醒登录并打开独立的 Windows 自动登录设置。</value>
-  </data>
-  <data name="ConsoleSkipLock" xml:space="preserve">
-    <value>跳过锁屏</value>
-  </data>
-  <data name="ConsoleSkipLockDetail" xml:space="preserve">
-    <value>更改当前电源计划在电池供电和接通电源时的唤醒登录设置。Windows 仍可能要求登录。</value>
-  </data>
-  <data name="ConsoleWakeManaged" xml:space="preserve">
-    <value>恢复原设置</value>
-  </data>
-  <data name="ConsoleWindowsSignIn" xml:space="preserve">
-    <value>Windows 登录选项</value>
-  </data>
-  <data name="ConsoleWindowsSignInDetail" xml:space="preserve">
-    <value>如果电源计划设置未生效，请使用 Windows 的唤醒登录选项。</value>
-  </data>
-  <data name="ConsoleWakeWarning" xml:space="preserve">
-    <value>跳过唤醒登录后，拿到设备的任何人都可能访问打开的应用和数据。</value>
-  </data>
-  <data name="ConsoleEnable" xml:space="preserve">
-    <value>启用</value>
-  </data>
-  <data name="ConsoleOpenWindows" xml:space="preserve">
-    <value>打开 Windows 设置</value>
-  </data>
-  <data name="ConsoleStartupSignIn" xml:space="preserve">
-    <value>启动时自动登录</value>
-  </data>
-  <data name="ConsoleStartupDetail" xml:space="preserve">
-    <value>使用 Microsoft Sysinternals Autologon 启用或关闭。Scarlett 不会接收你的凭据。</value>
-  </data>
-  <data name="ConsoleStartupDisable" xml:space="preserve">
-    <value>在 Microsoft Autologon 中选择 Disable，以恢复正常的启动登录。</value>
-  </data>
-  <data name="ConsoleStartupWarning" xml:space="preserve">
-    <value>任何启动此设备的人都可能访问你的帐户。本地管理员可恢复 Windows 保存的密码。若要继续，请打开 Microsoft Autologon 并选择 Enable。</value>
-  </data>
-  <data name="ConsoleOpenAutologon" xml:space="preserve">
-    <value>打开 Microsoft Autologon</value>
-  </data>
-  <data name="ConsoleUnknown" xml:space="preserve">
-    <value>未知</value>
-  </data>
-  <data name="ConsoleWakeApplied" xml:space="preserve">
-    <value>电源计划已更新。请测试唤醒。如果仍要求登录，请检查 Windows 登录选项。</value>
-  </data>
-  <data name="ConsoleWakeRestored" xml:space="preserve">
-    <value>已恢复原唤醒登录设置。</value>
-  </data>
-  <data name="ConsoleWakeRestoreFailed" xml:space="preserve">
-    <value>原设置已保存。选择跳过锁屏可重试恢复。</value>
-  </data>
-  <data name="ConsoleWakeUnavailable" xml:space="preserve">
-    <value>Windows 未接受更改。请检查 Windows 登录选项。</value>
-  </data>
-  <data name="EnhancedSleep" xml:space="preserve">
-    <value>增强睡眠</value>
-  </data>
-  <data name="EnhancedSleepDescription" xml:space="preserve">
-    <value>屏幕关闭时挂起受支持的游戏，并在唤醒和解锁设备后返回游戏。</value>
-  </data>
   <data name="QuickResume" xml:space="preserve">
     <value>快速恢复</value>
     <comment>ShellPreview.cs</comment>
@@ -1304,7 +1335,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="ReDownloadAllArtworkDescription" xml:space="preserve">
-    <value>清除已缓存的封面、横幅和标志，然后重新下载。</value>
+    <value>清除已缓存的封面、横幅和 Logo，然后重新下载。</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="RecentlyPlayed" xml:space="preserve">
@@ -1733,7 +1764,7 @@
   </data>
   <data name="Starting" xml:space="preserve">
     <value>正在启动…</value>
-    <comment>ShellPage.GamePage.cs</comment>
+    <comment>ShellPage.GamePage.cs, LaunchMonitor.cs</comment>
   </data>
   <data name="Status" xml:space="preserve">
     <value>状态</value>
@@ -1764,11 +1795,11 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="SteamGridDBAPIKeyDescription" xml:space="preserve">
-    <value>可选。在商店提供的图像之外，添加社区封面、横幅和标志。</value>
+    <value>可选。在商店提供的图像之外，添加社区封面、横幅和 Logo。</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="SteamGridDBAddsCommunityMadeCoversBanners" xml:space="preserve">
-    <value>SteamGridDB 会为您的游戏库添加社区制作的封面、横幅和标志。</value>
+    <value>SteamGridDB 会为您的游戏库添加社区制作的封面、横幅和 Logo。</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="SteamStyleWideTilesGrowWhenSelected" xml:space="preserve">
@@ -1859,6 +1890,10 @@
     <value>Scarlett 导览：了解各项功能的位置和各个按键的作用。</value>
     <comment>ShellPage.Settings.cs</comment>
   </data>
+  <data name="DiscordLater" xml:space="preserve">
+    <value>以后可以在 设置 → 更新和关于 中找到。</value>
+    <comment>FeatureSteps.cs</comment>
+  </data>
   <data name="TapTheBoxToBringUpTheTouchKeyboard" xml:space="preserve">
     <value>点按输入框以调出触摸键盘</value>
     <comment>ShellPage.Panels.cs</comment>
@@ -1942,6 +1977,14 @@
   <data name="Triggers" xml:space="preserve">
     <value>扳机</value>
     <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="TurnArmouryCrateBackOn" xml:space="preserve">
+    <value>重新开启 Armoury Crate</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="TurnArmouryCrateBackOnDescription" xml:space="preserve">
+    <value>由 Armoury Crate 重新控制性能。Windows 会询问是否允许 Windows PowerShell 进行更改：请选择“是”。</value>
+    <comment>ShellPage.Panels.cs</comment>
   </data>
   <data name="TurnArmouryCrateOffAgain" xml:space="preserve">
     <value>再次关闭 Armoury Crate</value>
@@ -2112,7 +2155,7 @@
     <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="WindowsMayAskAdministratorApprovalChange" xml:space="preserve">
-    <value>Windows 可能会请求管理员批准。可稍后在 设置 → 性能 中更改。</value>
+    <value>如果 Windows 询问是否允许 Windows PowerShell 对您的设备进行更改，请选择“是”。可稍后在 设置 → 性能 中更改。</value>
     <comment>OnboardingPage.xaml.cs</comment>
   </data>
   <data name="WindowsOnlyLetsChangeHomeScreen" xml:space="preserve">
@@ -2222,7 +2265,7 @@
     <value>实验性支持</value>
   </data>
   <data name="ExperimentalDeviceDescription" xml:space="preserve">
-    <value>在 Scarlett 中使用标准手柄控制。设备自带的软件仍负责电源和额外按键。</value>
+    <value>在 Scarlett 中使用标准控制器控制。设备自带的软件仍负责电源和额外按键。</value>
   </data>
   <data name="SteamLaunchOptionsUnavailable" xml:space="preserve">
     <value>Scarlett 找不到 Steam，无法使用已保存的选项启动此游戏。</value>
@@ -2230,29 +2273,3550 @@
   </data>
   <data name="Language" xml:space="preserve">
     <value>语言</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="LanguageDescription" xml:space="preserve">
     <value>Scarlett 菜单使用的语言。新的翻译加入后会显示在这里。</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="WindowsDefaultLanguage" xml:space="preserve">
     <value>Windows 默认</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="WindowsDefaultLanguageDescription" xml:space="preserve">
     <value>使用 Windows 首选语言中 Scarlett 支持的第一种语言。</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="RestartToChangeLanguage" xml:space="preserve">
     <value>重新启动 Scarlett 以使用新语言。</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="RestartNow" xml:space="preserve">
     <value>立即重新启动</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="Later" xml:space="preserve">
     <value>稍后</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="LanguageChangesOnNextStart" xml:space="preserve">
     <value>Scarlett 将在下次启动时切换语言。</value>
+    <comment>ShellPage.Settings.cs</comment>
   </data>
   <data name="LanguageNotChanged" xml:space="preserve">
     <value>无法更改语言。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="SETUP0OF1DeviceTitle" xml:space="preserve">
+    <value>这是哪台设备？</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SETUP0OF1DeviceDetectedTitle" xml:space="preserve">
+    <value>您拥有哪台设备？</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SETUP0OF1DeviceDescription" xml:space="preserve">
+    <value>选择您的游玩方式。Scarlett 支持掌机模式，也可以连接控制器在电视上玩。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SETUP0OF1DeviceDetectedDescription" xml:space="preserve">
+    <value>Windows 检测到 {0}。请选择要使用的配置文件。</value>
+    <comment>OnboardingPage.xaml.cs — {0} is the detected device name</comment>
+  </data>
+  <data name="TourWelcomeTitle" xml:space="preserve">
+    <value>欢迎使用 Scarlett</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourWelcomeBody" xml:space="preserve">
+    <value>快速了解一下界面吧。大约一分钟，过程中会实际按到每个按键。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourBrowseTitle" xml:space="preserve">
+    <value>这里是主页</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourBrowseBodyWithGame" xml:space="preserve">
+    <value>最近玩过的游戏会排在这里。左右移动挑选游戏，上方的画面和按钮会跟着变化。最后一块是完整游戏库。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourBrowseBodyNoGame" xml:space="preserve">
+    <value>玩过游戏之后，最近游玩的游戏会排在这里。左右移动浏览，最后一块是完整游戏库。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourOptionsTitle" xml:space="preserve">
+    <value>游戏选项</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourOptionsBodyPower" xml:space="preserve">
+    <value>每个游戏都有自己的选项：电池和插电时的功耗上限、封面、安装目录等等。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourOptionsBodyPlain" xml:space="preserve">
+    <value>每个游戏都有自己的选项，包括封面和安装目录。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourCloseOptionsTitle" xml:space="preserve">
+    <value>这是选项面板</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourCloseOptionsBody" xml:space="preserve">
+    <value>上下移动可以浏览。在 Scarlett 的任何位置，B 都返回上一步。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourSystemTitle" xml:space="preserve">
+    <value>系统面板</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourSystemBody" xml:space="preserve">
+    <value>在任何位置按「视图键」都能打开系统：睡眠、重启和关机、性能，以及 Scarlett 的设置。</value>
+    <comment>ShellPage.Onboarding.cs — View is the Xbox controller’s View button</comment>
+  </data>
+  <data name="TourSystemBodyPlain" xml:space="preserve">
+    <value>在任何位置按「视图键」都能打开系统：睡眠、重启和关机，以及 Scarlett 的设置。</value>
+    <comment>ShellPage.Onboarding.cs — TourSystemBody where Scarlett has no performance rows (no power control on this device, or a living-room PC)</comment>
+  </data>
+  <data name="TourCloseSystemTitle" xml:space="preserve">
+    <value>电源和设置都在这里</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourCloseSystemBody" xml:space="preserve">
+    <value>设置在列表的最下方。上下移动浏览，准备好了就关掉它。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourLibraryTitle" xml:space="preserve">
+    <value>用肩键切换页面</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourLibraryBodyAllPages" xml:space="preserve">
+    <value>LB 和 RB 在主页、游戏库以及顶部的其他页面之间切换。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourLibraryBodyHomeAndLibrary" xml:space="preserve">
+    <value>LB 和 RB 在顶部的主页和游戏库之间切换。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourBackHomeTitle" xml:space="preserve">
+    <value>完整的游戏库</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourBackHomeBody" xml:space="preserve">
+    <value>Steam、Epic、Xbox 和 Game Pass 的游戏都在这里，无论是否安装。左侧列表用来筛选，四处移动看看。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourQuickResumeAutoSuspendBody" xml:space="preserve">
+    <value>切换游戏时，Scarlett 会把正在玩的那个挂起，{0}。选中它就能从上次离开的地方继续。</value>
+    <comment>ShellPage.Onboarding.cs — {0} is where the suspended game is kept, e.g. "in the panel on the right"</comment>
+  </data>
+  <data name="TourQuickResumeManualBody" xml:space="preserve">
+    <value>从游戏内菜单挂起游戏后，它会{0}等待。选中它就能从上次离开的地方继续。</value>
+    <comment>ShellPage.Onboarding.cs — {0} is where the suspended game waits, e.g. "in the panel on the right"</comment>
+  </data>
+  <data name="QuickResumeInThePanelOnTheRight" xml:space="preserve">
+    <value>放在右侧面板里</value>
+    <comment>ShellPage.Onboarding.cs — fits "...and keeps it {0}."</comment>
+  </data>
+  <data name="QuickResumeAtTheStartOfTheRow" xml:space="preserve">
+    <value>放在游戏行的开头</value>
+    <comment>ShellPage.Onboarding.cs — fits "...and keeps it {0}."</comment>
+  </data>
+  <data name="QuickResumeInTheStripAboveTheRow" xml:space="preserve">
+    <value>放在最近游戏上方的条带里</value>
+    <comment>ShellPage.Onboarding.cs — fits "...and keeps it {0}."</comment>
+  </data>
+  <data name="TourGameMenuBody" xml:space="preserve">
+    <value>玩游戏时，按 {0} 键{1}会在游戏上方打开 Scarlett 菜单：恢复、挂起、电源和显示。现在试试看。</value>
+    <comment>ShellPage.Onboarding.cs — {0} is the menu button's name, {1} says where it is on this model and may be empty</comment>
+  </data>
+  <data name="CommandCenterRightOfXboxButton" xml:space="preserve">
+    <value>（Xbox 键右侧的小按键）</value>
+    <comment>ShellPage.Onboarding.cs — fits "the {0} button (the small button ...)"</comment>
+  </data>
+  <data name="CommandCenterLowerLeftOfScreen" xml:space="preserve">
+    <value>（屏幕左侧靠下的小按键）</value>
+    <comment>ShellPage.Onboarding.cs — fits "the {0} button (the lower small button ...)"</comment>
+  </data>
+  <data name="TourGameMenuPreviewTitle" xml:space="preserve">
+    <value>游戏里看到的就是这样</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourGameMenuPreviewBodyPower" xml:space="preserve">
+    <value>从上次的位置继续、挂起以释放设备，或者不离开游戏就调整电源和显示设置。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourGameMenuPreviewBodyPlain" xml:space="preserve">
+    <value>从上次的位置继续、挂起游戏，或者不离开游戏就调整显示设置。</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourDoneTitle" xml:space="preserve">
+    <value>一切就绪</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourDoneBody" xml:space="preserve">
+    <value>就这些。以后可以在 设置 → 更新和关于 里重新观看本引导。玩得开心！</value>
+    <comment>ShellPage.Onboarding.cs</comment>
+  </data>
+  <data name="TourProgress" xml:space="preserve">
+    <value>导览 · 第 {0} 步，共 {1} 步</value>
+    <comment>ShellPage.Onboarding.cs — {0} is the current step, {1} the number of steps</comment>
+  </data>
+  <data name="AreYouSure" xml:space="preserve">
+    <value>您确定吗？</value>
+    <comment>ShellPage.Panels.cs — title of the confirmation asked before a destructive action</comment>
+  </data>
+  <data name="PerformanceMode" xml:space="preserve">
+    <value>性能模式</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="StoreName0" xml:space="preserve">
+    <value>商店名称：{0}</value>
+    <comment>ShellPage.Panels.cs — {0} is the name the store gives the game</comment>
+  </data>
+  <data name="ChooseTheNameScarlettShows" xml:space="preserve">
+    <value>选择 Scarlett 显示的名称</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Hide" xml:space="preserve">
+    <value>隐藏</value>
+    <comment>ShellPage.Panels.cs — hides a game from Home and the Library</comment>
+  </data>
+  <data name="ShowInLibrary" xml:space="preserve">
+    <value>在游戏库中显示</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="BackOnHomeAndInTheLibrary" xml:space="preserve">
+    <value>重新出现在主页和游戏库中</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="HidesItFromHomeAndTheLibrary" xml:space="preserve">
+    <value>从主页和游戏库中隐藏。它会留在 游戏库 → 已隐藏 中。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="DefaultOnBattery" xml:space="preserve">
+    <value>电池下的默认值</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="DefaultPluggedIn" xml:space="preserve">
+    <value>插电时的默认值</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ModeSuffix" xml:space="preserve">
+    <value>（模式）</value>
+    <comment>ShellPage.Panels.cs — follows a power default when Armoury Crate sets a mode instead of watts</comment>
+  </data>
+  <data name="OutsideGamesAndForGamesWithoutLimit" xml:space="preserve">
+    <value>用于游戏之外，以及没有单独设置限制的游戏</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NowSuffix" xml:space="preserve">
+    <value>  （当前）</value>
+    <comment>ShellPage.Panels.cs — follows the power source that is in use right now</comment>
+  </data>
+  <data name="OnBattery" xml:space="preserve">
+    <value>使用电池</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="PluggedIn" xml:space="preserve">
+    <value>已插电</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="AppliesRightNow" xml:space="preserve">
+    <value>当前生效</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Default0" xml:space="preserve">
+    <value>默认（{0}）</value>
+    <comment>ShellPage.Panels.cs — {0} is a watt limit such as "17 W"</comment>
+  </data>
+  <data name="DashPluggedIn" xml:space="preserve">
+    <value>—（已插电）</value>
+    <comment>ShellPage.Panels.cs — shown where there is no battery draw to report</comment>
+  </data>
+  <data name="BatteryPercent" xml:space="preserve">
+    <value>{0}%</value>
+    <comment>ShellPage.Panels.cs — {0} is the charge left</comment>
+  </data>
+  <data name="BatteryCharging" xml:space="preserve">
+    <value>{0}% · 充电中</value>
+    <comment>ShellPage.Panels.cs — {0} is the charge</comment>
+  </data>
+  <data name="QuickSettings" xml:space="preserve">
+    <value>快捷设置</value>
+    <comment>ShellPage.Panels.cs, ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="RunningGames" xml:space="preserve">
+    <value>运行中的游戏</value>
+    <comment>ShellPage.Panels.cs, ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="RefreshingArtworkFor0" xml:space="preserve">
+    <value>正在刷新 {0} 的图像</value>
+    <comment>ShellPage.Panels.cs — {0} is a game name</comment>
+  </data>
+  <data name="LivingRoomPC" xml:space="preserve">
+    <value>客厅 PC</value>
+    <comment>DeviceProfile.cs</comment>
+  </data>
+  <data name="FullScreenOnATVWithController" xml:space="preserve">
+    <value>在电视上全屏游玩，使用控制器</value>
+    <comment>DeviceProfile.cs</comment>
+  </data>
+  <data name="AnotherHandheld" xml:space="preserve">
+    <value>其他掌机</value>
+    <comment>DeviceProfile.cs</comment>
+  </data>
+  <data name="BuiltInScreenAndControls" xml:space="preserve">
+    <value>自带屏幕和控制器</value>
+    <comment>DeviceProfile.cs</comment>
+  </data>
+  <data name="AllyDetailOledZ2Extreme" xml:space="preserve">
+    <value>OLED · AMD Ryzen AI Z2 Extreme</value>
+    <comment>DeviceProfile.cs — the colour and chip of a model, under its name</comment>
+  </data>
+  <data name="AllyDetailBlackZ2Extreme" xml:space="preserve">
+    <value>黑色 · AMD Ryzen AI Z2 Extreme</value>
+    <comment>DeviceProfile.cs — the colour and chip of a model, under its name</comment>
+  </data>
+  <data name="AllyDetailWhiteZ2A" xml:space="preserve">
+    <value>白色 · AMD Ryzen Z2 A</value>
+    <comment>DeviceProfile.cs — the colour and chip of a model, under its name</comment>
+  </data>
+  <data name="AllyDetailBlackZ1Extreme" xml:space="preserve">
+    <value>黑色 · AMD Ryzen Z1 Extreme</value>
+    <comment>DeviceProfile.cs — the colour and chip of a model, under its name</comment>
+  </data>
+  <data name="AllyDetailWhiteZ1Series" xml:space="preserve">
+    <value>白色 · AMD Ryzen Z1 系列</value>
+    <comment>DeviceProfile.cs — the colour and chip of a model, under its name</comment>
+  </data>
+  <data name="RecognizedYourHandheld" xml:space="preserve">
+    <value>我们识别出了您的掌机</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="ThatsMyDevice" xml:space="preserve">
+    <value>这是我的设备</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PickAnotherDevice" xml:space="preserve">
+    <value>选择其他设备</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PlayFromTheCouch" xml:space="preserve">
+    <value>在沙发上玩</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="UseXboxCompatibleControllerOrKeyboard" xml:space="preserve">
+    <value>使用兼容 Xbox 的控制器或键盘来操作。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="MoveAndSelect" xml:space="preserve">
+    <value>移动与选择</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="MoveAndSelectDescription" xml:space="preserve">
+    <value>十字键或左摇杆 · 方向键&#10;A 选择 · Enter 或空格&#10;B 返回 · Esc</value>
+    <comment>OnboardingPage.xaml.cs — one line per row, the input on the left and its keyboard equivalent on the right</comment>
+  </data>
+  <data name="PagesAndOptions" xml:space="preserve">
+    <value>页面与选项</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PagesAndOptionsDescription" xml:space="preserve">
+    <value>LB / RB · Q / E&#10;LT / RT · Page Up / Page Down&#10;X / Y · X / Y&#10;菜单 · M    视图 · V</value>
+    <comment>OnboardingPage.xaml.cs — one line per row, the controller button on the left and its keyboard key on the right</comment>
+  </data>
+  <data name="GetBackToScarlett" xml:space="preserve">
+    <value>回到 Scarlett</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="GetBackToScarlettDescription" xml:space="preserve">
+    <value>同时按住 视图 + 菜单，或按 Ctrl + Shift + M。在已识别的游戏中，这会打开游戏内菜单。Ctrl + Shift + H 直接回到主页。设置 → 游戏内 → 菜单键 可将其切换为 Xbox 键。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="Continue" xml:space="preserve">
+    <value>继续</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="ScarlettWillStartWhenSignInToWindows" xml:space="preserve">
+    <value>登录 Windows 时 Scarlett 会自动启动。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="ChooseWhatManagesPowerOnYour" xml:space="preserve">
+    <value>选择由什么来管理您 {0} 的电源。</value>
+    <comment>OnboardingPage.xaml.cs — {0} is the device name</comment>
+  </data>
+  <data name="PressLegionRToResumeSuspendAdjust" xml:space="preserve">
+    <value>按 Legion R 恢复、挂起或调整设置。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PressCommandCenterToResumeSuspend" xml:space="preserve">
+    <value>按 控制中心按钮 恢复、挂起或调整设置。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PerGameTDP" xml:space="preserve">
+    <value>按游戏设置 TDP</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SetSeparateWattLimitsBatteryPluggedIn" xml:space="preserve">
+    <value>分别为电池供电和接通电源设置功耗上限。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SavePowerWhenYouSuspend" xml:space="preserve">
+    <value>挂起时节省电源</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="LowerPowerLimitWhenGamesSuspended" xml:space="preserve">
+    <value>当游戏已挂起且没有游戏在运行时降低功耗上限。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="KeepScarlettControl" xml:space="preserve">
+    <value>保留 Scarlett 控制</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="EnableScarlettControl" xml:space="preserve">
+    <value>启用 Scarlett 控制</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="UseArmouryCrate" xml:space="preserve">
+    <value>使用 Armoury Crate</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="KeepArmouryCrate" xml:space="preserve">
+    <value>保留 Armoury Crate</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="DeviceControlStayedAsItWas" xml:space="preserve">
+    <value>设备控制未做更改。请重新选择以重试，或保留当前设置。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="CouldntChangeDeviceControlChooseAgain" xml:space="preserve">
+    <value>无法更改设备控制。请重新选择以重试，或保留当前设置。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="Recommended" xml:space="preserve">
+    <value>推荐</value>
+    <comment>OnboardingPage.xaml.cs, OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="InstallUpdatesAutomaticallyDescription2" xml:space="preserve">
+    <value>当您处于主页且没有游戏运行时，Scarlett 会自动更新。Windows 可能会请求您批准。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="TellMeWhenTheresAnUpdate" xml:space="preserve">
+    <value>有更新时通知我</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="TellMeWhenTheresAnUpdateDescription" xml:space="preserve">
+    <value>您会收到消息，设置图标上会出现圆点，然后可在 设置 → 更新和关于 中安装。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="DontTellMe" xml:space="preserve">
+    <value>不要通知我</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="DontTellMeDescription" xml:space="preserve">
+    <value>不发送消息，也不自动安装。您仍可在 设置 → 更新和关于 中检查更新。</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PageName" xml:space="preserve">
+    <value>{0} 页面</value>
+    <comment>OnboardingPage.xaml.cs — {0} is a page name, read out as the name of its toggle</comment>
+  </data>
+  <data name="OpenSteamGridDB" xml:space="preserve">
+    <value>打开 SteamGridDB</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="PasteKey" xml:space="preserve">
+    <value>粘贴密钥</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SaveKeyAndContinue" xml:space="preserve">
+    <value>保存密钥并继续</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="SkipForNow" xml:space="preserve">
+    <value>暂时跳过</value>
+    <comment>OnboardingPage.xaml.cs</comment>
+  </data>
+  <data name="Steam" xml:space="preserve">
+    <value>Steam</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="SignInToEpic" xml:space="preserve">
+    <value>登录 Epic</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicGames" xml:space="preserve">
+    <value>Epic Games</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="XboxAppDetected" xml:space="preserve">
+    <value>已检测到 Xbox 应用</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="XboxAppNotDetected" xml:space="preserve">
+    <value>未检测到 Xbox 应用</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="GoToHome" xml:space="preserve">
+    <value>前往主页</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="SteamSignInCouldntBeVerified" xml:space="preserve">
+    <value>无法验证 Steam 登录。请选择「登录 Steam」重试。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="BackToAccounts" xml:space="preserve">
+    <value>返回账户</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicLauncherSignedInDescription" xml:space="preserve">
+    <value>最省事。您已在此设备上登录 Epic Games 启动器，无需输入任何内容。Scarlett 会接管该登录，启动器随后会退出登录。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicLauncherNotSignedInDescription" xml:space="preserve">
+    <value>最省事。请先在此设备上登录 Epic Games 启动器，然后回到这里选择此项。Scarlett 会接管该登录，启动器随后会退出登录。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicLauncherSignInFound" xml:space="preserve">
+    <value>已在此设备上找到 Epic Games 启动器登录信息。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicLauncherSignInNotFoundUseWebsite" xml:space="preserve">
+    <value>未找到 Epic Games 启动器的登录信息。请先登录启动器，或在 Epic 官网上登录。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicDidntAcceptTheSignIn" xml:space="preserve">
+    <value>Epic 未接受此次登录。请重试，或改用 Epic Games 启动器。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="UseABrowserInstead" xml:space="preserve">
+    <value>改用浏览器</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="EpicCouldntAcceptTheCode" xml:space="preserve">
+    <value>Epic 未接受此代码。请打开 Epic 登录获取新代码。</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>
+  <data name="OpenEpicSignInInBrowser" xml:space="preserve">
+    <value>在浏览器中打开 Epic 登录</value>
+    <comment>OnboardingPage.Accounts.cs</comment>
+  </data>  <data name="PreviewInGameMenu" xml:space="preserve">
+    <value>预览菜单</value>
+  </data>
+  <data name="SetupPageLivingRoomButton.Content" xml:space="preserve">
+    <value>用作客厅 PC</value>
+  </data>
+  <data name="PowerUnavailableNoLenovoInterface" xml:space="preserve">
+    <value>不可用：此设备缺少联想的电源接口。更新 BIOS 和联想驱动通常能恢复。</value>
+    <comment>ShellPage.Settings.cs, ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ExperimentalLegionDescription" xml:space="preserve">
+    <value>Scarlett 可以在该机型上管理功耗，并使用 Legion L 和 Legion R 按键。这是新功能，尚未在所有 Legion Go 上验证，因此除非您选择 Scarlett 控制，Legion Space 仍会接管。</value>
+  </data>
+  <data name="ExperimentalPowerControlNote" xml:space="preserve">
+    <value>Scarlett 控制在该机型上是新功能。如果出现异常，请在设置中切回 Armoury Crate。</value>
+  </data>
+  <data name="LivingRoomGameMenuShortcut" xml:space="preserve">
+    <value>玩游戏时按 {0} 可打开 Scarlett 的游戏内菜单。</value>
+    <comment>{0} is the menu button: "View + Menu" or "the Xbox button"</comment>
+  </data>
+  <data name="InterfaceSize" xml:space="preserve">
+    <value>界面大小</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="InterfaceSizeDescription" xml:space="preserve">
+    <value>Scarlett 绘制界面的放大比例，叠加在 Windows 显示缩放之上。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="InterfaceSizeLivingRoomDescription" xml:space="preserve">
+    <value>Scarlett 绘制界面的放大比例。100% 时不论屏幕形状、分辨率或 Windows 缩放如何，都按掌机上的观感铺满显示。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="MenuButton" xml:space="preserve">
+    <value>菜单键</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="MenuButtonViewAndMenu" xml:space="preserve">
+    <value>视图 + 菜单</value>
+    <comment>ShellPage.Settings.cs, ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="MenuButtonXbox" xml:space="preserve">
+    <value>Xbox 键</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="MenuButtonDescription" xml:space="preserve">
+    <value>打开 Scarlett 游戏内菜单并返回主页的方式：同时按 视图 和 菜单，或按 Xbox 键。Scarlett 运行时，该按键上的 Windows 快捷功能会被关闭：视图 + 菜单 作为应用内的 Guide 键，Xbox 键 则对应 Game Bar。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="StartScarlettAtSignIn" xml:space="preserve">
+    <value>登录时启动 Scarlett</value>
+  </data>
+  <data name="StartScarlettAtSignInDescription" xml:space="preserve">
+    <value>登录 Windows 时自动打开全屏启动器。</value>
+  </data>
+  <data name="EnableScarlettInStartupApps" xml:space="preserve">
+    <value>要在登录时启动 Scarlett，请在 Windows 设置 → 应用 → 启动 中启用它。</value>
+  </data>
+  <data name="ConfirmDisplayMode" xml:space="preserve">
+    <value>保留此显示模式？15 秒后会自动还原。</value>
+  </data>
+  <data name="KeepDisplayMode" xml:space="preserve">
+    <value>保留显示模式</value>
+  </data>
+  <data name="RevertDisplayMode" xml:space="preserve">
+    <value>还原到上一个模式</value>
+  </data>
+  <data name="PerformanceControlLivingRoom" xml:space="preserve">
+    <value>客厅 PC 的电源交由 Windows 管理。可将控制权交回 Armoury Crate。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="LivingRoomPowerManagedByWindows" xml:space="preserve">
+    <value>客厅 PC 上由 Windows 管理电源。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Game" xml:space="preserve">
+    <value>游戏</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Display" xml:space="preserve">
+    <value>显示</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Windows" xml:space="preserve">
+    <value>Windows</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Silent" xml:space="preserve">
+    <value>静音</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Turbo" xml:space="preserve">
+    <value>增强</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Manual" xml:space="preserve">
+    <value>手动</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Minimal" xml:space="preserve">
+    <value>极简</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Compact" xml:space="preserve">
+    <value>紧凑</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Full" xml:space="preserve">
+    <value>完整</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="OverlayRow" xml:space="preserve">
+    <value>单行</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TopLeft" xml:space="preserve">
+    <value>左上</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Top" xml:space="preserve">
+    <value>顶部</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TopRight" xml:space="preserve">
+    <value>右上</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="BottomLeft" xml:space="preserve">
+    <value>左下</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="BottomRight" xml:space="preserve">
+    <value>右下</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Small" xml:space="preserve">
+    <value>小</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Medium" xml:space="preserve">
+    <value>中</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Large" xml:space="preserve">
+    <value>大</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Suspend" xml:space="preserve">
+    <value>挂起</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="More" xml:space="preserve">
+    <value>更多</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Screenshot" xml:space="preserve">
+    <value>截图</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CommandCenterWidget" xml:space="preserve">
+    <value>控制中心小组件</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="ForceClose" xml:space="preserve">
+    <value>强制关闭</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="ShowGame" xml:space="preserve">
+    <value>显示游戏</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="KeepWaiting" xml:space="preserve">
+    <value>继续等待</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="StillClosing" xml:space="preserve">
+    <value>仍在关闭…</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Closing0" xml:space="preserve">
+    <value>正在关闭 {0}…</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="WaitingForTheGameToSaveAndExit" xml:space="preserve">
+    <value>正在等待游戏保存并退出。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TheGameHasntExitedYetItMayBeSaving" xml:space="preserve">
+    <value>游戏还没有退出。它可能正在保存，或者在等您到它自己的菜单里确认（显示游戏）。强制关闭会立刻结束它；未保存的进度会丢失。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CantSuspend0" xml:space="preserve">
+    <value>无法挂起：{0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CantSuspend0Details1" xml:space="preserve">
+    <value>无法挂起 {0}：{1}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="0Suspended" xml:space="preserve">
+    <value>已挂起 {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="0Suspended1GBOfMemoryFreed" xml:space="preserve">
+    <value>已挂起 {0} · 释放 {1} GB 内存</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CouldntBring0Back" xml:space="preserve">
+    <value>无法恢复 {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="0Closed" xml:space="preserve">
+    <value>已关闭 {0}</value>
+    <comment>ShellPage.GameMenu.cs, LaunchMonitor.cs</comment>
+  </data>
+  <data name="0WasClosed" xml:space="preserve">
+    <value>已关闭 {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Suspended0Ago" xml:space="preserve">
+    <value>已挂起 {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Suspends0" xml:space="preserve">
+    <value>挂起 {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="DurationHoursMinutes" xml:space="preserve">
+    <value>{0} 小时 {1:00} 分</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0} 分钟</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="PlayingFor0" xml:space="preserve">
+    <value>已游玩 {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="PowerMode" xml:space="preserve">
+    <value>性能模式</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="GameProfile" xml:space="preserve">
+    <value>游戏配置</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="OperatingMode" xml:space="preserve">
+    <value>运行模式</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="ManualPowerLimit" xml:space="preserve">
+    <value>手动功耗上限</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="On0KeepsItsOwnSettingsOffUsesYourDefaults" xml:space="preserve">
+    <value>开：{0} 使用独立设置。关：使用默认设置。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="WindowsSilent13WPerformance17WTurbo25WManual" xml:space="preserve">
+    <value>Windows · 静音 13 W · 性能 17 W · 增强 25 W · 手动</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="7To35WChangingItSwitchesToManual" xml:space="preserve">
+    <value>7–35 W（调整后切换到手动）</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="PowerPluggedIn" xml:space="preserve">
+    <value>电源 · 已插电</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="PowerOnBattery" xml:space="preserve">
+    <value>电源 · 使用电池</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="SavedFor0PluggedIn" xml:space="preserve">
+    <value>已为 {0} 保存，已插电</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="SavedFor0OnBattery" xml:space="preserve">
+    <value>已为 {0} 保存，使用电池</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="DefaultWhilePluggedIn" xml:space="preserve">
+    <value>默认，已插电</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="DefaultWhileOnBattery" xml:space="preserve">
+    <value>默认，使用电池</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="PerformanceOverlay" xml:space="preserve">
+    <value>性能浮层</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="OverlayPosition" xml:space="preserve">
+    <value>浮层位置</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FrameCounterSetUpSignOutAndBackIn" xml:space="preserve">
+    <value>帧率计数器已设置：注销并重新登录后即可开启。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TheFrameCounterNeedsAOneTimeSetup" xml:space="preserve">
+    <value>帧率计数器需要先做一次设置：Command Center 小组件 → 性能浮层。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FrameRateLimit" xml:space="preserve">
+    <value>帧率上限</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FanMode" xml:space="preserve">
+    <value>风扇模式</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CpuBoost" xml:space="preserve">
+    <value>CPU 加速</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CpuBoostDescription" xml:space="preserve">
+    <value>让处理器超过基础频率运行。关闭后更凉爽、更安静，也更省电。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="CpuBoostNotChanged" xml:space="preserve">
+    <value>Windows 未接受 CPU 加速的更改。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FanModeDescription" xml:space="preserve">
+    <value>自动：风扇跟随功耗上限。静音、性能或增强：无论功耗上限多少，风扇都保持该模式。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FanModeAutomatic" xml:space="preserve">
+    <value>自动</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FrameRateLimitDescription" xml:space="preserve">
+    <value>在 AMD 显卡驱动中设置，对所有游戏生效。上限越低越省电、越凉爽。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Fsr41Upscaling" xml:space="preserve">
+    <value>FSR 4.1 超分辨率</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="FluidMotionFrames" xml:space="preserve">
+    <value>帧生成技术</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="RadeonSuperResolution" xml:space="preserve">
+    <value>Radeon Super Resolution</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="LosslessScaleThisGame" xml:space="preserve">
+    <value>缩放此游戏</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessScaleThisGameDescription0" xml:space="preserve">
+    <value>如果 Lossless Scaling 未运行，会先启动它，然后返回游戏并按下它的快捷键（{0}）。再次选择即可停止。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessShortcutUnsupported0" xml:space="preserve">
+    <value>Scarlett 无法按下 Lossless Scaling 的快捷键（{0}）。请在 Lossless Scaling 中将它设为字母、数字或 F 键。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessScaleWhen0Starts" xml:space="preserve">
+    <value>{0} 启动时缩放</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessScaleWhenStartsDescription" xml:space="preserve">
+    <value>游戏在前台停留几秒后按下快捷键。如果 Lossless Scaling 的配置文件已经会自动缩放此游戏，请保持关闭。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessOpen" xml:space="preserve">
+    <value>打开 Lossless Scaling</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessOpenMenuDescription" xml:space="preserve">
+    <value>在游戏上方打开它自己的窗口：用触摸或鼠标在那里选择帧生成、缩放和配置文件。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessOpenDescription" xml:space="preserve">
+    <value>在它自己的窗口中选择帧生成、缩放和各游戏的配置文件。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessAndAfmf" xml:space="preserve">
+    <value>AMD 帧生成技术 也已开启。两者同时生成帧通常效果更差：请关闭其中一个。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessAskedToScale" xml:space="preserve">
+    <value>已请求缩放</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessAskedToStop" xml:space="preserve">
+    <value>已请求停止</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessDidNotStart" xml:space="preserve">
+    <value>未能启动</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessGameNotInFront" xml:space="preserve">
+    <value>游戏不在前台</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessCantPressShortcut" xml:space="preserve">
+    <value>无法按下其快捷键</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessLooksScaled" xml:space="preserve">
+    <value>似乎已在缩放</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessStatus" xml:space="preserve">
+    <value>本设备</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessStatusDescription" xml:space="preserve">
+    <value>这是一款单独的应用，在 Steam 上出售；Scarlett 不包含它。安装后，游戏内菜单的“性能”页可以启动它并请它缩放游戏。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessNotFound" xml:space="preserve">
+    <value>未找到</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessShortcut" xml:space="preserve">
+    <value>缩放快捷键</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessShortcutFromSettings" xml:space="preserve">
+    <value>读取自 Lossless Scaling 的设置。Scarlett 会按下相同的按键；请在 Lossless Scaling 中更改。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessShortcutDefault" xml:space="preserve">
+    <value>Lossless Scaling 的默认快捷键。无法读取它的设置，因此 Scarlett 会按下这个。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessFrameGeneration" xml:space="preserve">
+    <value>帧生成</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessFrameGenerationDescription" xml:space="preserve">
+    <value>‹ › 选择关闭、2×、3× 或 4×，按 A 应用。更改时 Lossless Scaling 会重新启动，需要几秒钟；它自己的帧率计数器会被关闭。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessCouldNotClose" xml:space="preserve">
+    <value>无法关闭它</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessSettingsUnchanged" xml:space="preserve">
+    <value>设置未更改</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessFrameGenerationSettingsDescription" xml:space="preserve">
+    <value>在游戏内菜单或命令中心中按游戏选择：Scarlett 会关闭 Lossless Scaling，更改其设置文件中的帧生成，然后重新启动它。它还会关闭 Lossless Scaling 自己的帧率计数器，因为 Scarlett 的叠加层会显示游戏的帧率和屏幕上的帧率。</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessFrameGenReady" xml:space="preserve">
+    <value>可用</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="LosslessFrameGenUnavailable" xml:space="preserve">
+    <value>未找到设置文件</value>
+    <comment>ShellPage.LosslessScaling.cs</comment>
+  </data>
+  <data name="OverlayOnScreen" xml:space="preserve">
+    <value>屏幕上</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="Screen" xml:space="preserve">
+    <value>屏幕</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Resolution" xml:space="preserve">
+    <value>分辨率</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="NativeSuffix" xml:space="preserve">
+    <value>  （原生）</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="LowerResolutionsRunFasterAndUseLessPower" xml:space="preserve">
+    <value>更低的分辨率运行更快、更省电</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="RefreshRate" xml:space="preserve">
+    <value>刷新率</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Brightness" xml:space="preserve">
+    <value>亮度</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="ControllerMapping" xml:space="preserve">
+    <value>控制器映射</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="ThisGame" xml:space="preserve">
+    <value>本游戏</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Custom" xml:space="preserve">
+    <value>自定义</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Default" xml:space="preserve">
+    <value>默认</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="DefaultGameMap" xml:space="preserve">
+    <value>默认游戏映射</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="AssignKeyboardKeysToControllerButtons" xml:space="preserve">
+    <value>把键盘按键分配给控制器按键。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Triggers0" xml:space="preserve">
+    <value>扳机 · {0}</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="LeftTriggerActuation" xml:space="preserve">
+    <value>左扳机触发点</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="RightTriggerActuation" xml:space="preserve">
+    <value>右扳机触发点</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TriggersSticksAndVibration" xml:space="preserve">
+    <value>调整扳机、摇杆和振动</value>
+    <comment>Controller panel — entry below the picture, where the controller takes all three</comment>
+  </data>
+  <data name="SticksAndVibration" xml:space="preserve">
+    <value>调整摇杆和振动</value>
+    <comment>Controller panel — entry below the picture, without trigger actuation</comment>
+  </data>
+  <data name="StickDeadZones" xml:space="preserve">
+    <value>摇杆死区</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="Sticks" xml:space="preserve">
+    <value>摇杆</value>
+    <comment>ShellPage.ControllerFeel.cs — heading above the Stick dead zones entry</comment>
+  </data>
+  <data name="StickDeadZonesDescription" xml:space="preserve">
+    <value>每个摇杆移动多远后游戏才会检测到，以及推到哪里算推到底</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="StickDeadZonesSummary" xml:space="preserve">
+    <value>左摇杆 {0} · 右摇杆 {1}</value>
+    <comment>ShellPage.ControllerFeel.cs — the entry's value: each stick's inner / outer dead zone</comment>
+  </data>
+  <data name="StickDeadZonesPageHint" xml:space="preserve">
+    <value>方向键：选择和调整 · 摇杆：测试</value>
+    <comment>ShellPage.ControllerFeel.cs — fixed line under the stick pictures on the dead zones page</comment>
+  </data>
+  <data name="LeftStickDeadZone" xml:space="preserve">
+    <value>左摇杆死区</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="LeftStickOuterDeadZone" xml:space="preserve">
+    <value>左摇杆外死区</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="RightStickDeadZone" xml:space="preserve">
+    <value>右摇杆死区</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="RightStickOuterDeadZone" xml:space="preserve">
+    <value>右摇杆外死区</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="HowFarMoveBeforeGamesSeeIt" xml:space="preserve">
+    <value>摇杆移动多远后游戏才会检测到</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="HowFarPushBeforeFullTilt" xml:space="preserve">
+    <value>把摇杆推到多远时游戏会视为推到底</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="NoDeadZone" xml:space="preserve">
+    <value>无</value>
+    <comment>ShellPage.ControllerFeel.cs — an inner dead zone of 0</comment>
+  </data>
+  <data name="StickDotShowsWhatGamesSee" xml:space="preserve">
+    <value>圆点是游戏检测到的摇杆位置。在内圈里游戏检测不到移动；到达外圈即为推到底。摇杆到达每个圈时手柄会轻震一下。</value>
+    <comment>ShellPage.ControllerFeel.cs — under the hint on the dead zones page</comment>
+  </data>
+  <data name="UseTheDefaultDeadZones" xml:space="preserve">
+    <value>使用默认死区</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="UseTheDefaultDeadZonesDescription" xml:space="preserve">
+    <value>此游戏将恢复为默认映射的摇杆死区。</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="Vibration" xml:space="preserve">
+    <value>振动</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="VibrationStrength" xml:space="preserve">
+    <value>振动强度</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="VibrationStrengthDescription" xml:space="preserve">
+    <value>控制器振动的强度。每次更改都会以新的强度短暂振动一下。</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="VibrationSummary" xml:space="preserve">
+    <value>振动 {0}</value>
+    <comment>Controller panel — vibration strength under the entry, e.g. Vibration 60%</comment>
+  </data>
+  <data name="UseTheDefaultVibration" xml:space="preserve">
+    <value>使用默认振动</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="UseTheDefaultVibrationDescription" xml:space="preserve">
+    <value>此游戏将恢复为默认映射的振动强度。</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="FeelSetByAppInControl" xml:space="preserve">
+    <value>控制此设备的应用运行时，由它设置此项。</value>
+    <comment>ShellPage.ControllerFeel.cs</comment>
+  </data>
+  <data name="HowFarYouPullBeforeItCountsAsFully" xml:space="preserve">
+    <value>扳机扣到什么程度才算完全按下。扣动扳机，看看标线停在哪里；返回游戏后，这项设置就会生效。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="GyroAiming" xml:space="preserve">
+    <value>陀螺仪瞄准</value>
+    <comment>Controller panel — Gyro aiming's page title: device motion moves the view in games (the entry and the switch use GyroAimingExperimental)</comment>
+  </data>
+  <data name="GyroAimingExperimental" xml:space="preserve">
+    <value>陀螺仪瞄准（实验性）</value>
+    <comment>Controller panel — Gyro aiming's entry beside Adjust triggers and its switch, marked as experimental like ExperimentalDeviceName</comment>
+  </data>
+  <data name="GyroAimingDescription" xml:space="preserve">
+    <value>移动设备即可瞄准。Scarlett 会将动作转换为鼠标移动，因此适用于可同时使用鼠标和控制器的游戏。瞄准时，部分游戏会切换按键提示。</value>
+    <comment>Controller panel — Gyro aiming page description</comment>
+  </data>
+  <data name="GyroAimingSwitchDetail" xml:space="preserve">
+    <value>适用于可同时使用鼠标和控制器的游戏。在部分掌机上（包括 ROG Ally），扳机键和右摇杆相关选项仅部分可用。</value>
+    <comment>Controller panel — Gyro aiming switch</comment>
+  </data>
+  <data name="GyroWhen" xml:space="preserve">
+    <value>何时启用</value>
+    <comment>Controller panel — Gyro aiming: always, or only while a button is held</comment>
+  </data>
+  <data name="GyroWhenDetail" xml:space="preserve">
+    <value>只在按住按键时转动视角，其余时间视角保持不动。在大多数射击游戏中，LT 是瞄准键。在部分掌机上（包括 ROG Ally），按住一个扳机键时扣下另一个扳机键会使陀螺仪停止。</value>
+    <comment>Controller panel — Gyro aiming, When</comment>
+  </data>
+  <data name="GyroAlways" xml:space="preserve">
+    <value>游戏中始终启用</value>
+    <comment>Controller panel — Gyro aiming, When: motion always moves the view while the game is in front</comment>
+  </data>
+  <data name="GyroWithStick" xml:space="preserve">
+    <value>右摇杆移动时</value>
+    <comment>Controller panel — Gyro aiming: what gyro does while the right stick is also turning the view</comment>
+  </data>
+  <data name="GyroWithStickDetail" xml:space="preserve">
+    <value>许多游戏会随每次操作在控制器和鼠标操作方式之间切换，同时使用两者会导致视角跳动。选择暂停后，由摇杆接管视角，松开摇杆片刻后陀螺仪恢复。在部分掌机上（包括 ROG Ally），暂停不起作用，陀螺仪和摇杆会同时转动视角。</value>
+    <comment>Controller panel — Gyro aiming, While the right stick moves</comment>
+  </data>
+  <data name="GyroStickPause" xml:space="preserve">
+    <value>暂停陀螺仪</value>
+    <comment>Controller panel — Gyro aiming, While the right stick moves: gyro stops until the stick is let go</comment>
+  </data>
+  <data name="GyroStickBoth" xml:space="preserve">
+    <value>同时使用</value>
+    <comment>Controller panel — Gyro aiming, While the right stick moves: stick and gyro move the view together</comment>
+  </data>
+  <data name="GyroWhileHolding0" xml:space="preserve">
+    <value>按住 {0} 时</value>
+    <comment>Controller panel — Gyro aiming, When, {0} = LT, RT, LB or RB</comment>
+  </data>
+  <data name="GyroSensitivity" xml:space="preserve">
+    <value>灵敏度</value>
+    <comment>Controller panel — Gyro aiming</comment>
+  </data>
+  <data name="GyroSensitivityDetail" xml:space="preserve">
+    <value>移动设备时视角转动的幅度。</value>
+    <comment>Controller panel — Gyro aiming, Sensitivity</comment>
+  </data>
+  <data name="GyroVerticalSpeed" xml:space="preserve">
+    <value>垂直速度</value>
+    <comment>Controller panel — Gyro aiming: up and down, compared with left and right</comment>
+  </data>
+  <data name="GyroVerticalSpeedDetail" xml:space="preserve">
+    <value>上下转动相对于左右转动的速度。</value>
+    <comment>Controller panel — Gyro aiming, Vertical speed</comment>
+  </data>
+  <data name="GyroPercent0" xml:space="preserve">
+    <value>{0}%</value>
+    <comment>Controller panel — Gyro aiming, a sensitivity or speed, e.g. 125%</comment>
+  </data>
+  <data name="GyroTurnWith" xml:space="preserve">
+    <value>左右转动方式</value>
+    <comment>Controller panel — Gyro aiming: which motion of the device turns the view</comment>
+  </data>
+  <data name="GyroTurnYaw" xml:space="preserve">
+    <value>转动设备</value>
+    <comment>Controller panel — Gyro aiming, Turn left and right by: yaw</comment>
+  </data>
+  <data name="GyroTurnRoll" xml:space="preserve">
+    <value>像方向盘一样倾斜</value>
+    <comment>Controller panel — Gyro aiming, Turn left and right by: roll, like a steering wheel</comment>
+  </data>
+  <data name="GyroTurnDetail" xml:space="preserve">
+    <value>选择适合你握持设备方式的动作。</value>
+    <comment>Controller panel — Gyro aiming, Turn left and right by</comment>
+  </data>
+  <data name="GyroInvertHorizontal" xml:space="preserve">
+    <value>反转左右</value>
+    <comment>Controller panel — Gyro aiming</comment>
+  </data>
+  <data name="GyroInvertVertical" xml:space="preserve">
+    <value>反转上下</value>
+    <comment>Controller panel — Gyro aiming</comment>
+  </data>
+  <data name="GyroUseDefault" xml:space="preserve">
+    <value>使用默认陀螺仪设置</value>
+    <comment>Controller panel — Gyro aiming, a game with its own settings</comment>
+  </data>
+  <data name="GyroUseDefaultDescription" xml:space="preserve">
+    <value>此游戏将恢复为默认陀螺仪设置。</value>
+    <comment>Controller panel — Gyro aiming, Use the default gyro settings</comment>
+  </data>
+  <data name="GyroFollowsDefault" xml:space="preserve">
+    <value>跟随默认设置。</value>
+    <comment>Controller panel — Gyro aiming switch, a game without its own settings</comment>
+  </data>
+  <data name="GyroOffWhile0HasController" xml:space="preserve">
+    <value>{0} 接管控制器时关闭。</value>
+    <comment>Controller panel — Gyro aiming switch, {0} = an app such as Armoury Crate or Handheld Companion</comment>
+  </data>
+  <data name="InUse" xml:space="preserve">
+    <value>已启用</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="AudioDisplayAndConnections" xml:space="preserve">
+    <value>音频、显示和连接</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Sound" xml:space="preserve">
+    <value>声音</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Volume" xml:space="preserve">
+    <value>音量</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Mute" xml:space="preserve">
+    <value>静音</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="Battery" xml:space="preserve">
+    <value>电池</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="ChargeLimit" xml:space="preserve">
+    <value>充电上限</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="60Percent80Percent100PercentLowerIsKinder" xml:space="preserve">
+    <value>60% · 80% · 100% — 插电游玩时，上限越低越保护电池</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TaskManager" xml:space="preserve">
+    <value>任务管理器</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TheGameStaysPausedWhileThePcSleeps" xml:space="preserve">
+    <value>PC 睡眠期间游戏保持暂停</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="PowerCard" xml:space="preserve">
+    <value>电源</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="TheGameClosesRightAwayAnythingSince" xml:space="preserve">
+    <value>游戏会立刻关闭。上次保存之后的进度都会丢失，最好先在游戏里保存。</value>
+    <comment>ShellPage.GameMenu.cs</comment>
+  </data>
+  <data name="JustNow" xml:space="preserve">
+    <value>刚刚</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="0MinutesAgo" xml:space="preserve">
+    <value>{0} 分钟前</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="AnHourAgo" xml:space="preserve">
+    <value>1 小时前</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="0HoursAgo" xml:space="preserve">
+    <value>{0} 小时前</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="Yesterday" xml:space="preserve">
+    <value>昨天</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="0DaysAgo" xml:space="preserve">
+    <value>{0} 天前</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="LastWeek" xml:space="preserve">
+    <value>上周</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="0WeeksAgo" xml:space="preserve">
+    <value>{0} 周前</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="0MonthsAgo" xml:space="preserve">
+    <value>{0} 个月前</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="0IsPlayingOn1" xml:space="preserve">
+    <value>{0} 正在 {1} 上玩游戏</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="0PlayedRecentlyOn1" xml:space="preserve">
+    <value>{0} 最近在 {1} 上玩过</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LessThanAMinute" xml:space="preserve">
+    <value>不到 1 分钟</value>
+    <comment>Services/Library/PlayStats.cs</comment>
+  </data>
+  <data name="PlaytimeMinutes" xml:space="preserve">
+    <value>{0} 分钟</value>
+    <comment>Services/Library/PlayStats.cs</comment>
+  </data>
+  <data name="PlaytimeHours" xml:space="preserve">
+    <value>{0} 小时</value>
+    <comment>Services/Library/PlayStats.cs</comment>
+  </data>
+  <data name="PlaytimeHoursMinutes" xml:space="preserve">
+    <value>{0} 小时 {1} 分</value>
+    <comment>Services/Library/PlayStats.cs</comment>
+  </data>
+  <data name="AchievementsSummary" xml:space="preserve">
+    <value>已解锁 {0}/{1}</value>
+    <comment>ShellPage.Panels.cs, ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="AchievementsCount" xml:space="preserve">
+    <value>{0}/{1}</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="LatestAchievement" xml:space="preserve">
+    <value>最新：{0} · {1}</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="Never" xml:space="preserve">
+    <value>从未</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NoneRecorded" xml:space="preserve">
+    <value>暂无记录</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="TheXboxButton" xml:space="preserve">
+    <value>Xbox 键</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ChangeValue" xml:space="preserve">
+    <value>修改数值</value>
+    <comment>Controls/SettingsView.cs</comment>
+  </data>
+  <data name="Move" xml:space="preserve">
+    <value>移动</value>
+    <comment>Controls/SettingsView.cs</comment>
+  </data>
+  <data name="SwitchCategory" xml:space="preserve">
+    <value>切换分类</value>
+    <comment>Controls/SettingsView.cs</comment>
+  </data>
+  <data name="EditValue" xml:space="preserve">
+    <value>编辑数值</value>
+    <comment>Controls/SettingsView.cs</comment>
+  </data>
+  <data name="BackToCategories" xml:space="preserve">
+    <value>返回分类</value>
+    <comment>Controls/SettingsView.cs</comment>
+  </data>
+  <data name="Temperatures" xml:space="preserve">
+    <value>温度</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="ApuPower" xml:space="preserve">
+    <value>APU 功耗</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="TotalDraw" xml:space="preserve">
+    <value>总功耗</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="Fan" xml:space="preserve">
+    <value>风扇</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="Nothing" xml:space="preserve">
+    <value>无</value>
+    <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="0Items" xml:space="preserve">
+    <value>{0} 项</value>
+    <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="AddsTemperaturesNextToCpuAndGpu" xml:space="preserve">
+    <value>在 CPU 和 GPU 旁显示温度。</value>
+    <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="WhatThe0OverlayShowsInThisOrder" xml:space="preserve">
+    <value>「{0}」浮层显示的内容，按此顺序。</value>
+    <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="NotAvailable" xml:space="preserve">
+    <value>不可用</value>
+    <comment>ShellPage.OverlaySettings.cs</comment>
+  </data>
+  <data name="InstallerUnavailable" xml:space="preserve">
+    <value>安装包不可用</value>
+    <comment>Services/UpdateCheck.cs</comment>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>已是最新</value>
+    <comment>Services/UpdateCheck.cs</comment>
+  </data>
+  <data name="CouldntCheck" xml:space="preserve">
+    <value>无法检查</value>
+    <comment>Services/UpdateCheck.cs</comment>
+  </data>
+  <data name="NotCheckedYet" xml:space="preserve">
+    <value>尚未检查</value>
+    <comment>Services/UpdateCheck.cs</comment>
+  </data>
+  <data name="0Available" xml:space="preserve">
+    <value>可更新到 {0}</value>
+    <comment>Services/UpdateCheck.cs</comment>
+  </data>
+  <data name="StoreSetup" xml:space="preserve">
+    <value>商店设置</value>
+    <comment>ShellPage.Settings.cs, ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="StoreSetupDescription" xml:space="preserve">
+    <value>登录商店客户端，或检查 Xbox 组件。</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="RepairScarlett" xml:space="preserve">
+    <value>修复 Scarlett</value>
+    <comment>ShellPage.Settings.cs</comment>
+  </data>
+  <data name="RecentLog" xml:space="preserve">
+    <value>最近日志</value>
+    <comment>ShellPage.Settings.cs, ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NotSet" xml:space="preserve">
+    <value>未设置</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="SetWithCheck" xml:space="preserve">
+    <value>已设置 ✓</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="CheckingYourFriends" xml:space="preserve">
+    <value>正在检查好友…</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="NoFriendsToShowYet" xml:space="preserve">
+    <value>还没有好友可显示。</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LinkSteamEpicOrXboxInSettings" xml:space="preserve">
+    <value>在「设置 → 账户」中关联 Steam、Epic 或 Xbox，就能在这里看到好友。</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="Fps" xml:space="preserve">
+    <value>FPS</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="Cpu" xml:space="preserve">
+    <value>CPU</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="Gpu" xml:space="preserve">
+    <value>GPU</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="Ram" xml:space="preserve">
+    <value>内存</value>
+    <comment>Services/OverlayService.cs</comment>
+  </data>
+  <data name="StandardGamepadLayoutChooseAHandheld" xml:space="preserve">
+    <value>标准手柄布局。请在「设置 → 设备」中选择一款掌机型号。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="AutoShowsAGamepadWhenOneIsConnected" xml:space="preserve">
+    <value>连接手柄后自动显示手柄。选择「内置」可一直显示您的 {0}。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="StandardGamepad" xml:space="preserve">
+    <value>标准手柄</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="BuiltIn" xml:space="preserve">
+    <value>内置</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="PreviewAuto" xml:space="preserve">
+    <value>自动</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="PreviewGamepad" xml:space="preserve">
+    <value>手柄</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="DefaultSuffixMid" xml:space="preserve">
+    <value>  ·  默认</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="AssignThisButtonInYourDeviceControllerSoftware" xml:space="preserve">
+    <value>请在设备的控制器软件中分配此按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="OnTheBackOfTheGripItCanSend" xml:space="preserve">
+    <value>位于握把背面。它可以发送手柄按键或键盘按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="ChooseWhatThisButtonSendsInGames" xml:space="preserve">
+    <value>选择此按键在游戏中发送的内容。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="ChooseAKeyboardKeyToSendWhenYouPress" xml:space="preserve">
+    <value>选择按下此按键时要发送的键盘按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="InEveryGame" xml:space="preserve">
+    <value>在所有游戏中</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="InGame0" xml:space="preserve">
+    <value>在 {0} 中</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="WhatTheGameSeesWhenYouPressIt" xml:space="preserve">
+    <value>按下时游戏会看到什么。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="SendAnotherControllerButtonInstead" xml:space="preserve">
+    <value>改为发送其他手柄按键，或不发送。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="TheTriggersCantBeChangedOnTheAlly" xml:space="preserve">
+    <value>Ally 的控制器上无法更改扳机。键盘按键仍然可用。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="ItselfSuffix" xml:space="preserve">
+    <value>（本身）</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="TheControllerTypesThisKeyItself" xml:space="preserve">
+    <value>控制器会自行输入此按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="TypedWhileTheButtonIsHeldBoth" xml:space="preserve">
+    <value>按住按键时输入。如果它还发送其他手柄按键，两个按键都会输入该键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="TypedWhileTheButtonIsHeld" xml:space="preserve">
+    <value>按住按键时输入。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="None" xml:space="preserve">
+    <value>无</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="ABackButtonAnyControllerButtonOrAKey" xml:space="preserve">
+    <value>背面按键：可发送任意手柄按键或键盘按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="WhatThisButtonSendsInGames" xml:space="preserve">
+    <value>此按键在游戏中发送的内容。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="0Sends" xml:space="preserve">
+    <value>{0} 发送</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="UseDefault0" xml:space="preserve">
+    <value>使用默认（{0}）</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="NothingOrJustAKeyboardKey" xml:space="preserve">
+    <value>无（或仅键盘按键）</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="TheGameSeesThisButtonInstead" xml:space="preserve">
+    <value>游戏中会改为识别为此按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="ChooseAMap" xml:space="preserve">
+    <value>选择映射</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="PickTheDefaultMapOrAGame" xml:space="preserve">
+    <value>选择默认映射或某个游戏。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="DefaultMap" xml:space="preserve">
+    <value>默认映射</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="UsedByEveryGameWithoutItsOwnMap" xml:space="preserve">
+    <value>用于所有没有单独映射的游戏。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="0Set" xml:space="preserve">
+    <value>已设置 {0} 项</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="0Changed" xml:space="preserve">
+    <value>改动 {0} 处</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="MoreKeys" xml:space="preserve">
+    <value>更多按键</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="OnlyFor0YGoesBackToTheDefaultMap" xml:space="preserve">
+    <value>仅对 {0} 生效。按 Y 返回默认映射的按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="ForEveryGameWithoutItsOwnMap" xml:space="preserve">
+    <value>用于所有没有单独映射的游戏。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="FaceButtons" xml:space="preserve">
+    <value>面键</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="BumpersAndTriggers" xml:space="preserve">
+    <value>肩键和扳机</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="StickClicks" xml:space="preserve">
+    <value>摇杆按下</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="BackButtons" xml:space="preserve">
+    <value>背面按键</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="DPad" xml:space="preserve">
+    <value>方向键</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="0Button" xml:space="preserve">
+    <value>{0} 键</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="Key0" xml:space="preserve">
+    <value>按键 {0}</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="0DotNChanged" xml:space="preserve">
+    <value>{0}  ·  改动 {1} 处</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="KeyboardKeysSentAlongsideControllerButtons" xml:space="preserve">
+    <value>与手柄按键同时发送的键盘按键。</value>
+    <comment>ShellPage.ControllerMaps.cs</comment>
+  </data>
+  <data name="Instant" xml:space="preserve">
+    <value>即时</value>
+    <comment>ScarlettSettingsData.cs</comment>
+  </data>
+  <data name="FullPress" xml:space="preserve">
+    <value>全按</value>
+    <comment>ScarlettSettingsData.cs</comment>
+  </data>
+  <data name="LeftStickClick" xml:space="preserve">
+    <value>左摇杆按下</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="RightStickClick" xml:space="preserve">
+    <value>右摇杆按下</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="StickLighting" xml:space="preserve">
+    <value>摇杆灯效</value>
+    <comment>Settings → System — section and switch for the light rings around the Ally's sticks</comment>
+  </data>
+  <data name="StickLightingDescription" xml:space="preserve">
+    <value>摇杆周围的灯环。</value>
+    <comment>Settings → System — under the Stick lighting switch</comment>
+  </data>
+  <data name="StickLightingNotSetYet" xml:space="preserve">
+    <value>在您更改这里的设置之前保持原样</value>
+    <comment>Settings → System — note under Stick lighting before Scarlett has ever set the lights</comment>
+  </data>
+  <data name="StickLightingNeedsControl0" xml:space="preserve">
+    <value>由 {0} 设置。需要 Scarlett 性能控制</value>
+    <comment>Settings → System — why the lighting rows can't be changed; {0} is the app in control, e.g. Armoury Crate</comment>
+  </data>
+  <data name="StickLightingAppRunning0" xml:space="preserve">
+    <value>由在 Scarlett 旁运行的 {0} 设置</value>
+    <comment>Settings → System — why the lighting rows can't be changed; {0} is a control app, e.g. G-Helper</comment>
+  </data>
+  <data name="StickLightingBrightness" xml:space="preserve">
+    <value>亮度</value>
+    <comment>Settings → System — stick lighting brightness</comment>
+  </data>
+  <data name="StickLightingLow" xml:space="preserve">
+    <value>低</value>
+    <comment>Settings → System — stick lighting brightness level</comment>
+  </data>
+  <data name="StickLightingMedium" xml:space="preserve">
+    <value>中</value>
+    <comment>Settings → System — stick lighting brightness level</comment>
+  </data>
+  <data name="StickLightingHigh" xml:space="preserve">
+    <value>高</value>
+    <comment>Settings → System — stick lighting brightness level</comment>
+  </data>
+  <data name="StickLightingColour" xml:space="preserve">
+    <value>颜色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickLightingColourNotUsed" xml:space="preserve">
+    <value>色彩循环和彩虹会自行选择颜色</value>
+    <comment>Settings → System — note under Colour while an effect that ignores it is chosen</comment>
+  </data>
+  <data name="StickLightingBrightnessByController" xml:space="preserve">
+    <value>色彩循环和彩虹由控制器自行调暗，部分 Ally 可能不支持</value>
+    <comment>Settings → System — note under stick lighting Brightness while Colour cycle or Rainbow is chosen</comment>
+  </data>
+  <data name="StickLightingDynamicLighting" xml:space="preserve">
+    <value>Windows 动态照明</value>
+    <comment>Settings → System → Stick lighting — row on Allys whose stick lights Windows Dynamic Lighting runs; opens Windows' Dynamic Lighting settings</comment>
+  </data>
+  <data name="StickLightingDynamicLightingDescription" xml:space="preserve">
+    <value>Windows 一次只把这些灯交给一个应用。Scarlett 在屏幕上时由它控制；若想在游戏中保持 Scarlett 的灯光，请在“后台灯光控制”中把 Scarlett 移到第一位。</value>
+    <comment>Settings → System → Stick lighting — under Windows Dynamic Lighting. 'Background light control' is the section name in Windows Settings → Personalization → Dynamic Lighting</comment>
+  </data>
+  <data name="StickLampsNotAsked" xml:space="preserve">
+    <value>尚未使用</value>
+    <comment>Settings → System → Stick lighting — value of the Windows Dynamic Lighting row before Scarlett has asked Windows for the lights</comment>
+  </data>
+  <data name="StickLampsOtherDuringGames" xml:space="preserve">
+    <value>游戏中为其他应用</value>
+    <comment>Settings → System → Stick lighting — value of the Windows Dynamic Lighting row: Windows gave the lights to another app while Scarlett was in the background</comment>
+  </data>
+  <data name="StickLampsOtherApp" xml:space="preserve">
+    <value>其他应用</value>
+    <comment>Settings → System → Stick lighting — value of the Windows Dynamic Lighting row: Windows gives the lights to another app even with Scarlett on screen</comment>
+  </data>
+  <data name="StickLampsOtherDuringGamesNote" xml:space="preserve">
+    <value>上次游戏时 Windows 把灯交给了其他应用。选择此项打开动态照明，并在“后台灯光控制”中把 Scarlett 移到第一位</value>
+    <comment>Settings → System → Stick lighting — note under the Windows Dynamic Lighting row</comment>
+  </data>
+  <data name="StickLampsOtherAppNote" xml:space="preserve">
+    <value>Windows 没有把灯交给 Scarlett，因此 Scarlett 直接发送到控制器；这只在控制器的动态照明关闭时有效</value>
+    <comment>Settings → System → Stick lighting — note under the Windows Dynamic Lighting row when Windows doesn't give Scarlett the lights even in front</comment>
+  </data>
+  <data name="StickLightingWay" xml:space="preserve">
+    <value>设置灯光方式</value>
+    <comment>Settings → System → Stick lighting — picker on Allys whose stick lights are a Windows Dynamic Lighting device: how Scarlett sets them</comment>
+  </data>
+  <data name="StickLightingWayDescription" xml:space="preserve">
+    <value>除非关闭了 Windows 动态照明，否则这些灯由它控制。</value>
+    <comment>Settings → System → Stick lighting — under Set the lights</comment>
+  </data>
+  <data name="StickLightingWayController" xml:space="preserve">
+    <value>在控制器上</value>
+    <comment>Settings → System → Stick lighting — Set the lights option (the default): Scarlett sends the lights to the controller directly</comment>
+  </data>
+  <data name="StickLightingWayWindows" xml:space="preserve">
+    <value>通过 Windows 动态照明</value>
+    <comment>Settings → System → Stick lighting — Set the lights option: Scarlett sets the lights through Windows Dynamic Lighting</comment>
+  </data>
+  <data name="StickLightingWayControllerNote" xml:space="preserve">
+    <value>Scarlett 会关闭 Windows 动态照明，并直接设置控制器的灯光。游戏中灯光保持不变</value>
+    <comment>Settings → System → Stick lighting — note under Set the lights while On the controller is chosen</comment>
+  </data>
+  <data name="StickLightingWayWindowsNote" xml:space="preserve">
+    <value>Windows 一次只把灯交给一个应用，游戏可能会接管它们。动态照明保持开启</value>
+    <comment>Settings → System → Stick lighting — note under Set the lights while Through Windows Dynamic Lighting is chosen</comment>
+  </data>
+  <data name="StickLightingSwitchDescription" xml:space="preserve">
+    <value>Scarlett 在控制器上设置灯光时会关闭动态照明（包括此控制器和其他使用它的设备），停止设置时再重新打开。选择以打开动态照明设置。</value>
+    <comment>Settings → System → Stick lighting — under the Windows Dynamic Lighting row while the lights are set on the controller</comment>
+  </data>
+  <data name="StickLightingSwitchOffForController" xml:space="preserve">
+    <value>已为控制器关闭</value>
+    <comment>Settings → System → Stick lighting — value of the Windows Dynamic Lighting row: Dynamic Lighting is off for the Ally's controller only</comment>
+  </data>
+  <data name="StickLightingSwitchUnknown" xml:space="preserve">
+    <value>未找到</value>
+    <comment>Settings → System → Stick lighting — value of the Windows Dynamic Lighting row when Windows' Dynamic Lighting settings weren't found</comment>
+  </data>
+  <data name="StickLightingSwitchNotSetYet" xml:space="preserve">
+    <value>首次设置灯光时，Scarlett 会关闭它</value>
+    <comment>Settings → System → Stick lighting — note under the Windows Dynamic Lighting row before the lights were ever set</comment>
+  </data>
+  <data name="StickLightingSwitchTurnedOff" xml:space="preserve">
+    <value>Scarlett 已关闭它，并会在停止设置灯光时重新打开</value>
+    <comment>Settings → System → Stick lighting — note under the Windows Dynamic Lighting row after Scarlett turned it off</comment>
+  </data>
+  <data name="StickLightingSwitchStillOn" xml:space="preserve">
+    <value>Scarlett 无法关闭它，因此游戏中灯光可能会变化。选择以在 Windows 中关闭它</value>
+    <comment>Settings → System → Stick lighting — note under the Windows Dynamic Lighting row when it is still on although Scarlett sets the lights on the controller</comment>
+  </data>
+  <data name="StickLightingEffect" xml:space="preserve">
+    <value>效果</value>
+    <comment>Settings → System — stick lighting effect</comment>
+  </data>
+  <data name="StickEffectStatic" xml:space="preserve">
+    <value>静态</value>
+    <comment>Settings → System — stick lighting effect: one steady colour</comment>
+  </data>
+  <data name="StickEffectBreathing" xml:space="preserve">
+    <value>呼吸</value>
+    <comment>Settings → System — stick lighting effect: the colour fades in and out</comment>
+  </data>
+  <data name="StickEffectColourCycle" xml:space="preserve">
+    <value>色彩循环</value>
+    <comment>Settings → System — stick lighting effect: both rings change colour together</comment>
+  </data>
+  <data name="StickEffectRainbow" xml:space="preserve">
+    <value>彩虹</value>
+    <comment>Settings → System — stick lighting effect: colours run round the rings</comment>
+  </data>
+  <data name="StickColourRed" xml:space="preserve">
+    <value>红色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourOrange" xml:space="preserve">
+    <value>橙色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourYellow" xml:space="preserve">
+    <value>黄色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourGreen" xml:space="preserve">
+    <value>绿色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourCyan" xml:space="preserve">
+    <value>青色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourBlue" xml:space="preserve">
+    <value>蓝色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourPurple" xml:space="preserve">
+    <value>紫色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourPink" xml:space="preserve">
+    <value>粉色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="StickColourWhite" xml:space="preserve">
+    <value>白色</value>
+    <comment>Settings → System — stick lighting colour</comment>
+  </data>
+  <data name="DPadUp" xml:space="preserve">
+    <value>方向键上</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="DPadDown" xml:space="preserve">
+    <value>方向键下</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="DPadLeft" xml:space="preserve">
+    <value>方向键左</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="DPadRight" xml:space="preserve">
+    <value>方向键右</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="LeftBackButton" xml:space="preserve">
+    <value>M2</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="RightBackButton" xml:space="preserve">
+    <value>M1</value>
+    <comment>GameControllerMapping.cs</comment>
+  </data>
+  <data name="ApproveAdminPromptTurnArmouryBackOn" xml:space="preserve">
+    <value>在管理员提示中批准，以重新启用 Armoury Crate…</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ScarlettNowControlsPerformance" xml:space="preserve">
+    <value>Scarlett 现在控制性能</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ArmouryCrateControlsPerformanceAgain" xml:space="preserve">
+    <value>Armoury Crate 重新控制性能</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ArmouryCrateIsOffAgainScarlettControlsPerformance" xml:space="preserve">
+    <value>Armoury Crate 已再次关闭。Scarlett 控制性能</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NotChangedAdminPromptDeclined" xml:space="preserve">
+    <value>未更改（管理员提示被拒绝或未成功）</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="EasiestTakesOverTheLaunchersSignIn" xml:space="preserve">
+    <value>最省事：接管本机上启动器的登录，无需输入。启动器会退出登录。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="EasiestSignInToTheLauncherFirst" xml:space="preserve">
+    <value>最省事：先在本机上登录 Epic Games 启动器，再选择此项。启动器会退出登录。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NoEpicGamesLauncherSignInFound" xml:space="preserve">
+    <value>未找到 Epic Games 启动器的登录信息。请先登录启动器，或改用 Epic 网站。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="UseTheEpicLauncherSignInOrTheWebsite" xml:space="preserve">
+    <value>使用 Epic Games 启动器的登录，或在 Epic 网站上登录。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="EpicCouldnTAcceptThatCode" xml:space="preserve">
+    <value>Epic 无法接受该验证码。请打开 Epic 登录获取新的验证码。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="SignInInYourBrowserThenPasteTheCodeHere" xml:space="preserve">
+    <value>在浏览器中登录，然后把一次性授权码粘贴到这里。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ChooseAProgram" xml:space="preserve">
+    <value>选择一个程序</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="AlreadyInYourLibrary" xml:space="preserve">
+    <value>已在游戏库中</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="SteamShortcutStartsWithSteamInput" xml:space="preserve">
+    <value>Steam 快捷方式 · 通过 Steam 启动，沿用您的 Steam 输入配置</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="AddApp" xml:space="preserve">
+    <value>添加应用</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="AddGame" xml:space="preserve">
+    <value>添加游戏</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Added0To1" xml:space="preserve">
+    <value>已将 {0} 添加到{1}</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Apps" xml:space="preserve">
+    <value>应用</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Games" xml:space="preserve">
+    <value>游戏</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="AddAnAppBrowse" xml:space="preserve">
+    <value>添加应用 · 浏览</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="AddAGameBrowse" xml:space="preserve">
+    <value>添加游戏 · 浏览</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="ThisDevice" xml:space="preserve">
+    <value>此设备</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Browse" xml:space="preserve">
+    <value>浏览</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="UpdateAvailableInstallsOnHome" xml:space="preserve">
+    <value>Scarlett {0} 已可用 · 下次停在主页且没有游戏运行时自动安装</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="UpdateAvailableInSettings" xml:space="preserve">
+    <value>Scarlett {0} 已可用 · 设置 → 更新和关于</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="ScarlettIsUpToDate" xml:space="preserve">
+    <value>Scarlett 已是最新版本</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="NoVerifiedInstallerForThisDevice" xml:space="preserve">
+    <value>GitHub 上还没有适用于此设备的已验证安装程序</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="CouldntCheckGitHubForUpdates" xml:space="preserve">
+    <value>无法从 GitHub 检查更新</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="BesideTheGameArt" xml:space="preserve">
+    <value>在游戏图像旁</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="AtTheStartOfTheRowBeforeJumpBackIn" xml:space="preserve">
+    <value>在这一行开头，继续游玩之前</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="AboveJumpBackIn" xml:space="preserve">
+    <value>在继续游玩上方</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="HomePreviewWithASuspendedGame0" xml:space="preserve">
+    <value>主页预览，挂起的游戏{0}</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="InGameMenuPreviewShowingResumeSuspend" xml:space="preserve">
+    <value>游戏内菜单预览，显示恢复、挂起和当前性能模式</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="GameRowWithASuspendedGameAtTheFront" xml:space="preserve">
+    <value>游戏行，挂起的游戏排在最前</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="GameRowWithRecentGames" xml:space="preserve">
+    <value>游戏行，显示最近玩过的游戏</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="CommunityArtworkPreview" xml:space="preserve">
+    <value>社区图像预览，包含竖版封面、宽幅横幅和标题字</value>
+    <comment>ShellPreview.cs</comment>
+  </data>
+  <data name="CouldnTReadTheLatestLog" xml:space="preserve">
+    <value>无法读取最近的日志。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="LatestEntriesFirst" xml:space="preserve">
+    <value>最新的条目在最前</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CopyRecentLog" xml:space="preserve">
+    <value>复制最近的日志</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="LogCopied" xml:space="preserve">
+    <value>日志已复制</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NoLogEntriesYet" xml:space="preserve">
+    <value>还没有日志条目</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CheckingForARepairInstaller" xml:space="preserve">
+    <value>正在检查修复版安装程序…</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NoVerifiedRepairInstaller" xml:space="preserve">
+    <value>此版本和架构没有已验证的修复版安装程序。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CouldnTCheckForARepairInstaller" xml:space="preserve">
+    <value>无法检查修复版安装程序。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Press0OrCtrlShiftHToGetBackToScarlett" xml:space="preserve">
+    <value>按 {0} 或 Ctrl + Shift + H 回到 Scarlett。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="SignInToTheSteamClient" xml:space="preserve">
+    <value>登录 Steam 客户端。有手机登录时优先用手机登录。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="LinkAnAccountToSeeAndInstallYourGames" xml:space="preserve">
+    <value>关联账户即可查看并安装您的游戏。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="SignInToTheXboxAppForGameInstalls" xml:space="preserve">
+    <value>登录 Xbox 应用即可安装游戏。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="OpenTheMicrosoftStoreEntryForInstallation" xml:space="preserve">
+    <value>打开 Microsoft Store 中的条目以安装或更新。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Missing" xml:space="preserve">
+    <value>缺失</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="InstallOrSignInToGOGGalaxy" xml:space="preserve">
+    <value>安装或登录 GOG Galaxy 以管理 GOG 下载。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="RefreshLibrary" xml:space="preserve">
+    <value>刷新游戏库</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="LibraryRefreshed" xml:space="preserve">
+    <value>游戏库已刷新</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="AddedByYou" xml:space="preserve">
+    <value>手动添加</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="AllApps" xml:space="preserve">
+    <value>所有应用</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="Downloads" xml:space="preserve">
+    <value>下载</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="Manage" xml:space="preserve">
+    <value>管理</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="NotInstalled" xml:space="preserve">
+    <value>未安装</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="AllStores" xml:space="preserve">
+    <value>所有商店</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="OneGame" xml:space="preserve">
+    <value>{0} 个游戏</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="GameCount" xml:space="preserve">
+    <value>{0} 个游戏</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="OneApp" xml:space="preserve">
+    <value>{0} 个应用</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="AppCount" xml:space="preserve">
+    <value>{0} 个应用</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="OneHidden" xml:space="preserve">
+    <value>{0} 个已隐藏</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="HiddenCount" xml:space="preserve">
+    <value>{0} 个已隐藏</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="ShowInLibraryHint" xml:space="preserve">
+    <value>  ·  ≡ 选项 → 在游戏库中显示</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="NoMatchesFor0" xml:space="preserve">
+    <value>没有与「{0}」匹配的结果</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="RecommendedForYou" xml:space="preserve">
+    <value>为您推荐</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="BecauseYouPlayed0" xml:space="preserve">
+    <value>因为您玩过 {0}</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="CouldntLoadTheGamePassCatalog" xml:space="preserve">
+    <value>无法加载 Game Pass 目录</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="LeavingSoon" xml:space="preserve">
+    <value>即将下架</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="OneResult" xml:space="preserve">
+    <value>{0} 个结果</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="ResultCount" xml:space="preserve">
+    <value>{0} 个结果</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="LoadingGamePass" xml:space="preserve">
+    <value>正在加载 Game Pass…</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="SwitchGamesOrCloseOneThatIsStuck" xml:space="preserve">
+    <value>切换游戏，或关闭卡住的游戏。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NoLibraryGamesAreRunning" xml:space="preserve">
+    <value>游戏库里没有运行中的游戏</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="RunningGame" xml:space="preserve">
+    <value>运行中的游戏</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="AskGameToClose" xml:space="preserve">
+    <value>请求游戏关闭</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="SentACloseRequest" xml:space="preserve">
+    <value>已发送关闭请求</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ForceCloseGame" xml:space="preserve">
+    <value>强制关闭游戏</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Close0ImmediatelyUnsavedProgressLost" xml:space="preserve">
+    <value>立即关闭 {0}？未保存的进度将会丢失。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="DownloadTheLatestVerifiedScarlettInstall" xml:space="preserve">
+    <value>下载最新的已验证 Scarlett 安装程序来修复此安装？安装程序会在替换文件前询问您。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="DownloadRepairInstaller" xml:space="preserve">
+    <value>下载修复安装程序</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="GamingServices" xml:space="preserve">
+    <value>Gaming Services</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="GOGGalaxy" xml:space="preserve">
+    <value>GOG Galaxy</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="OpenOnYourPhone" xml:space="preserve">
+    <value>在手机上打开</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="RefreshOwnedGames" xml:space="preserve">
+    <value>刷新已拥有的游戏</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="UseThisAfterCompletingCheckout" xml:space="preserve">
+    <value>结账完成后使用此项。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="OpenOnThisPC" xml:space="preserve">
+    <value>在本机打开</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="PressCtrlShiftHOr0ToReturn" xml:space="preserve">
+    <value>按 Ctrl + Shift + H 或 {0} 返回。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Checkout" xml:space="preserve">
+    <value>结账</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CouldnTCreateAPhoneLink" xml:space="preserve">
+    <value>无法创建手机链接。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="AudioOutput" xml:space="preserve">
+    <value>音频输出</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="SwitchBetweenTheTvSpeakersAndHeadphones" xml:space="preserve">
+    <value>在电视、扬声器和耳机之间切换。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="LauncherDisplay" xml:space="preserve">
+    <value>启动器显示</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ChooseWhichDisplayScarlettOpensOn" xml:space="preserve">
+    <value>选择 Scarlett 在哪个显示器上打开。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="PairAControllerOrHeadset" xml:space="preserve">
+    <value>配对控制器或耳机。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CheckThatWindowsSeesYourGamepads" xml:space="preserve">
+    <value>确认 Windows 能识别您的手柄。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WiFi" xml:space="preserve">
+    <value>Wi-Fi</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Bluetooth" xml:space="preserve">
+    <value>蓝牙</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Controllers" xml:space="preserve">
+    <value>控制器</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Offline" xml:space="preserve">
+    <value>离线</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Connected" xml:space="preserve">
+    <value>已连接</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>不可用</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Selected" xml:space="preserve">
+    <value>已选择</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WindowsMainDisplay" xml:space="preserve">
+    <value>Windows 主显示器</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Display0" xml:space="preserve">
+    <value>显示器 {0}</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="MainDisplay" xml:space="preserve">
+    <value> · 主显示器</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CurrentOutput" xml:space="preserve">
+    <value>当前输出</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CouldnTSwitchAudioTrySoundSettings" xml:space="preserve">
+    <value>无法切换音频设备。请尝试 Windows 声音设置。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WindowsSoundSettings" xml:space="preserve">
+    <value>Windows 声音设置</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WindowsHasNoWiFiAdapter" xml:space="preserve">
+    <value>Windows 没有 Wi-Fi 适配器</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="AllowWiFiScanningInLocationSettings" xml:space="preserve">
+    <value>在位置设置中允许 Wi-Fi 扫描</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Signal0Of5" xml:space="preserve">
+    <value>信号 {0}/5</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NoNetworksFound" xml:space="preserve">
+    <value>未找到网络</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CouldnTScanForNetworks" xml:space="preserve">
+    <value>无法扫描网络</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ScanAgain" xml:space="preserve">
+    <value>重新扫描</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WindowsNetworkSettings" xml:space="preserve">
+    <value>Windows 网络设置</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NetworkPassword" xml:space="preserve">
+    <value>网络密码</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WiFiPassword" xml:space="preserve">
+    <value>Wi-Fi 密码</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="EnterPassword" xml:space="preserve">
+    <value>输入密码</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ConnectingTo0" xml:space="preserve">
+    <value>正在连接 {0}…</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ConnectedTo0" xml:space="preserve">
+    <value>已连接到 {0}</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="CouldnTConnectCheckPasswordOrWindowsSettings" xml:space="preserve">
+    <value>无法连接。请检查密码，或使用 Windows 网络设置。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WiFiConnectionFailed" xml:space="preserve">
+    <value>Wi-Fi 连接失败。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="PutYourControllerOrHeadsetInPairingMode" xml:space="preserve">
+    <value>让控制器或耳机进入配对模式。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="WindowsBluetoothSettings" xml:space="preserve">
+    <value>Windows 蓝牙设置</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Paired" xml:space="preserve">
+    <value>已配对</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="0IsPaired" xml:space="preserve">
+    <value>{0} 已配对</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="PairingEnded0TryScanningAgain" xml:space="preserve">
+    <value>配对结束（{0}）。请重新扫描。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="BluetoothPairingFailed" xml:space="preserve">
+    <value>蓝牙配对失败。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NoDevicesInPairingMode" xml:space="preserve">
+    <value>没有处于配对模式的设备</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="BluetoothScanningUnavailable" xml:space="preserve">
+    <value>无法使用蓝牙扫描</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="TurnYourControllerOnToReconnectUseBluetooth" xml:space="preserve">
+    <value>打开控制器以重新连接。使用蓝牙配对新的控制器。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="NoCompatibleControllerConnected" xml:space="preserve">
+    <value>没有连接兼容的控制器</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Refresh" xml:space="preserve">
+    <value>刷新</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="PairViaBluetooth" xml:space="preserve">
+    <value>通过蓝牙配对</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Checking" xml:space="preserve">
+    <value>正在检查…</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Connect" xml:space="preserve">
+    <value>连接</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="Press0OrCtrlShiftHToReturn" xml:space="preserve">
+    <value>按 {0} 或 Ctrl + Shift + H 返回。</value>
+    <comment>ShellPage.LivingRoom.cs</comment>
+  </data>
+  <data name="ResumeDownload" xml:space="preserve">
+    <value>继续下载</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="PauseDownload" xml:space="preserve">
+    <value>暂停下载</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="HiddenAchievement" xml:space="preserve">
+    <value>隐藏成就</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="RevealedWhenYouUnlockIt" xml:space="preserve">
+    <value>解锁后显示</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Hid0FindItUnderLibraryHidden" xml:space="preserve">
+    <value>已隐藏 {0}。可在「游戏库 → 已隐藏」中找到。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="0IsBackInYourLibrary" xml:space="preserve">
+    <value>{0} 已回到游戏库</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NameUnchanged" xml:space="preserve">
+    <value>名称未更改</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="RenamedTo0" xml:space="preserve">
+    <value>已重命名为 {0}</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="BackTo0" xml:space="preserve">
+    <value>已改回 {0}</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Applying0" xml:space="preserve">
+    <value>正在应用 {0}…</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Lowest" xml:space="preserve">
+    <value> · 最低价</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="InYourLibrary" xml:space="preserve">
+    <value>在游戏库中</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="InstallingFrom0YouCanLeaveThisPage" xml:space="preserve">
+    <value>正在从 {0} 安装 · 您可以离开此页面，下载会继续</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="SuspendedWithQuickResumePicksUpWhereYouLeft" xml:space="preserve">
+    <value>已通过快速恢复挂起 · 会从您上次离开的地方继续</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="InstalledNotPlayedYet" xml:space="preserve">
+    <value>已安装 · 尚未游玩</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0Played" xml:space="preserve">
+    <value>  ·  已玩 {0}</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="IncludedWithYourGamePassMembership" xml:space="preserve">
+    <value>包含在您的 Game Pass 会员中</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="LowestPrice0On1" xml:space="preserve">
+    <value>最低价 {0}，来自 {1}</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="Was0" xml:space="preserve">
+    <value> · 原价 {0}</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="AvailableOn0" xml:space="preserve">
+    <value>可在 {0} 获取</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="NotAvailableOnYourStores" xml:space="preserve">
+    <value>您的商店中没有</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>安装</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="InstallWithGamePass" xml:space="preserve">
+    <value>使用 Game Pass 安装</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="GetForFree" xml:space="preserve">
+    <value>免费获取</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="Buy" xml:space="preserve">
+    <value>购买</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0Options" xml:space="preserve">
+    <value>  ·  {0} 个选项</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="PausedStatus" xml:space="preserve">
+    <value>已暂停 · </value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="InstallingStatus" xml:space="preserve">
+    <value>正在安装 · </value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="DownloadingStatus" xml:space="preserve">
+    <value>正在下载 · </value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="BuyFrom" xml:space="preserve">
+    <value>购买渠道</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="PlayOrInstallFrom" xml:space="preserve">
+    <value>游玩或安装渠道</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0IsOpenAndMayNeedYouPressY" xml:space="preserve">
+    <value>{0} 已打开，可能需要您处理  ·  按 Y 显示</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0RelayedByScarlett" xml:space="preserve">
+    <value>{0} · 由 Scarlett 转发</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0NeedsYou" xml:space="preserve">
+    <value>{0} 需要您处理</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0OpenedAWindow" xml:space="preserve">
+    <value>{0} 打开了一个窗口</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="ItMayBeAnErrorSignInOrAQuestion" xml:space="preserve">
+    <value>它可能是错误提示、登录请求或一个问题。Scarlett 无法从这里读取它：显示它才能看到内容。</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="ShowIt" xml:space="preserve">
+    <value>显示它</value>
+    <comment>ShellPage.GamePage.cs</comment>
+  </data>
+  <data name="0GB" xml:space="preserve">
+    <value> · {0} GB</value>
+    <comment>ShellPage.HomeQuickResume.cs</comment>
+  </data>
+  <data name="CouldnTFind0SWindow" xml:space="preserve">
+    <value>找不到 {0} 的窗口</value>
+    <comment>ShellPage.HomeQuickResume.cs</comment>
+  </data>
+  <data name="PlayingNow" xml:space="preserve">
+    <value>正在游玩</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="PlayingNowUpper" xml:space="preserve">
+    <value>正在游玩</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LastPlayedUpper" xml:space="preserve">
+    <value>上次游玩</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="NotInYourLibrary" xml:space="preserve">
+    <value>不在您的游戏库中</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="YouOwnIt" xml:space="preserve">
+    <value>您已拥有</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="Online" xml:space="preserve">
+    <value>在线</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="OnYourPhoneOrAnotherDeviceGoTo0" xml:space="preserve">
+    <value>在手机或其他设备上访问 {0}，然后输入此代码：</value>
+    <comment>ShellPage.XboxSignIn.cs</comment>
+  </data>
+  <data name="SignedInToXboxAs0" xml:space="preserve">
+    <value>已以 {0} 身份登录 Xbox</value>
+    <comment>ShellPage.XboxSignIn.cs</comment>
+  </data>
+  <data name="SignedInToXbox" xml:space="preserve">
+    <value>已登录 Xbox</value>
+    <comment>ShellPage.XboxSignIn.cs</comment>
+  </data>
+  <data name="NothingFoundFor0" xml:space="preserve">
+    <value>没有找到与「{0}」相关的内容</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="0ResultsFor1" xml:space="preserve">
+    <value>「{1}」的 {0} 个结果</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="ClearSearch" xml:space="preserve">
+    <value>清除搜索</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="PowerColon" xml:space="preserve">
+    <value>  ·  功耗：</value>
+    <comment>ShellPage.xaml.cs</comment>
+  </data>
+  <data name="SearchLibrary" xml:space="preserve">
+    <value>搜索游戏库</value>
+    <comment>ShellPage.xaml</comment>
+  </data>
+  <data name="SearchPCGamePass" xml:space="preserve">
+    <value>搜索 PC Game Pass</value>
+    <comment>ShellPage.xaml</comment>
+  </data>
+  <data name="GamePassPageHeader.Text" xml:space="preserve">
+    <value>PC Game Pass</value>
+    <comment>ShellPage.xaml</comment>
+  </data>
+  <data name="Queued" xml:space="preserve">
+    <value>排队中</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="StartsWhenYourGameCloses" xml:space="preserve">
+    <value>游戏关闭后开始</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="StartingEllipsis" xml:space="preserve">
+    <value>正在开始…</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="PerSecond" xml:space="preserve">
+    <value> · {0}/s</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="OfTotals" xml:space="preserve">
+    <value> · {0} / {1}</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="InstallingEllipsis" xml:space="preserve">
+    <value>正在安装…</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="PausedProgress" xml:space="preserve">
+    <value>已暂停 · {0}</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="Failed" xml:space="preserve">
+    <value>失败</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="Canceled" xml:space="preserve">
+    <value>已取消</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="0IsReadyToPlay" xml:space="preserve">
+    <value>{0} 已可游玩</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="InstalledAndAddedToYourLibrary" xml:space="preserve">
+    <value>已安装并添加到您的游戏库。</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="0CouldnTBeInstalled" xml:space="preserve">
+    <value>无法安装 {0}</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="SomethingWentWrong" xml:space="preserve">
+    <value>出现了问题。</value>
+    <comment>DownloadManager.cs</comment>
+  </data>
+  <data name="YouTurnedQuickResumeOffForThisGame" xml:space="preserve">
+    <value>您为这个游戏关闭了快速恢复</value>
+    <comment>QuickResume.cs</comment>
+  </data>
+  <data name="ItUsesAntiCheatFrozenGameAsTampering" xml:space="preserve">
+    <value>它使用了反作弊，可能把冻结的游戏当作篡改</value>
+    <comment>QuickResume.cs</comment>
+  </data>
+  <data name="TheGameIsNotRunning" xml:space="preserve">
+    <value>游戏没有运行</value>
+    <comment>QuickResume.cs</comment>
+  </data>
+  <data name="WindowsDidnTAllowScarlettToFreeze" xml:space="preserve">
+    <value>Windows 不允许 Scarlett 冻结这个游戏</value>
+    <comment>QuickResume.cs</comment>
+  </data>
+  <data name="WindowsDidNotStartScarlettSetup" xml:space="preserve">
+    <value>Windows 未能启动 Scarlett 安装程序。</value>
+    <comment>UpdateCheck.cs</comment>
+  </data>
+  <data name="ScarlettSetupIsLargerThanExpected" xml:space="preserve">
+    <value>Scarlett 安装程序的大小超出预期。</value>
+    <comment>UpdateCheck.cs</comment>
+  </data>
+  <data name="SetupDownloadCouldNotBeVerified" xml:space="preserve">
+    <value>无法验证 Scarlett 安装程序的下载。</value>
+    <comment>UpdateCheck.cs</comment>
+  </data>
+  <data name="ContactingTheMicrosoftStore" xml:space="preserve">
+    <value>正在连接 Microsoft Store…</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="ThisBundleHasNothingWindowsCanInstall" xml:space="preserve">
+    <value>此捆绑包中没有 Windows 可安装的内容</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="StoreWonTInstallThisBundlesGames" xml:space="preserve">
+    <value>Microsoft Store 无法在此帐户或设备上安装此捆绑包中的游戏</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="StoreWonTInstallThisGame" xml:space="preserve">
+    <value>Microsoft Store 无法在此帐户或设备上安装此游戏</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="TheStoreDidnTStartTheInstall" xml:space="preserve">
+    <value>商店未启动安装</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="GettingTheLicense" xml:space="preserve">
+    <value>正在获取许可证…</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="Starting0" xml:space="preserve">
+    <value>正在启动 {0}…</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="AWindowsComponentItNeeds0CouldnTDownload" xml:space="preserve">
+    <value>它需要的 Windows 组件（{0}）无法下载。{1}</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="MicrosoftDownloadServiceNotAnswering" xml:space="preserve">
+    <value>Microsoft 的下载服务暂时没有响应（0x{0}）。请稍后重试。</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="CouldnTReachTheMicrosoftStore" xml:space="preserve">
+    <value>无法连接 Microsoft Store。请检查网络连接（0x{0}）。</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="StoreErrorPlain" xml:space="preserve">
+    <value>商店错误</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="StoreError0x0" xml:space="preserve">
+    <value>商店错误 0x{0}</value>
+    <comment>XboxInstaller.cs</comment>
+  </data>
+  <data name="SteamIsnTInstalled" xml:space="preserve">
+    <value>未安装 Steam</value>
+    <comment>SteamInstaller.cs</comment>
+  </data>
+  <data name="StartingSteamInTheBackground" xml:space="preserve">
+    <value>正在后台启动 Steam…</value>
+    <comment>SteamInstaller.cs</comment>
+  </data>
+  <data name="SteamRemovedTheInstall" xml:space="preserve">
+    <value>Steam 移除了安装（您拥有这款游戏吗？）</value>
+    <comment>SteamInstaller.cs</comment>
+  </data>
+  <data name="WaitingForSteam" xml:space="preserve">
+    <value>正在等待 Steam…</value>
+    <comment>SteamInstaller.cs</comment>
+  </data>
+  <data name="NoSteamLibraryFound" xml:space="preserve">
+    <value>未找到 Steam 库</value>
+    <comment>SteamInstaller.cs</comment>
+  </data>
+  <data name="ThisEntryCanOnlyBeRemovedFromTheLibrary" xml:space="preserve">
+    <value>此条目只能从游戏库中移除</value>
+    <comment>Uninstaller.cs</comment>
+  </data>
+  <data name="CloseTheSteamGameYouRePlayingFirst" xml:space="preserve">
+    <value>请先关闭正在游玩的 Steam 游戏</value>
+    <comment>Uninstaller.cs</comment>
+  </data>
+  <data name="SteamSRecordOfThisGameIsMissing" xml:space="preserve">
+    <value>Steam 中这款游戏的记录已缺失</value>
+    <comment>Uninstaller.cs</comment>
+  </data>
+  <data name="SignInToEpicGamesInSettingsFirst" xml:space="preserve">
+    <value>请先在设置中登录 Epic Games</value>
+    <comment>Uninstaller.cs</comment>
+  </data>
+  <data name="TheGameSPackageWasnTFound" xml:space="preserve">
+    <value>未找到该游戏的安装包</value>
+    <comment>Uninstaller.cs</comment>
+  </data>
+  <data name="GOGSUninstallerWasnTFound" xml:space="preserve">
+    <value>未找到 GOG 的卸载程序</value>
+    <comment>Uninstaller.cs</comment>
+  </data>
+  <data name="EpicLibraryCouldNotBeLoaded" xml:space="preserve">
+    <value>无法加载 Epic 游戏库。</value>
+    <comment>Legendary.cs</comment>
+  </data>
+  <data name="PreparingTheEpicDownloader" xml:space="preserve">
+    <value>正在准备 Epic 下载器…</value>
+    <comment>Legendary.cs</comment>
+  </data>
+  <data name="SignInToEpicGamesInScarlettSettings" xml:space="preserve">
+    <value>请先在 Scarlett 设置中登录 Epic Games</value>
+    <comment>Legendary.cs</comment>
+  </data>
+  <data name="LegendaryExitedWith0" xml:space="preserve">
+    <value>Legendary 退出，代码 {0}</value>
+    <comment>Legendary.cs</comment>
+  </data>
+  <data name="Load" xml:space="preserve">
+    <value>负载</value>
+    <comment>OverlayService.cs</comment>
+  </data>
+  <data name="Temp" xml:space="preserve">
+    <value>温度</value>
+    <comment>OverlayService.cs</comment>
+  </data>
+  <data name="App" xml:space="preserve">
+    <value>应用</value>
+    <comment>Game.cs / ShellPreview.cs</comment>
+  </data>
+  <data name="0DotSuspended" xml:space="preserve">
+    <value>{0} · 已挂起</value>
+    <comment>ShellPreview.cs / OverlayService.cs</comment>
+  </data>
+  <data name="BatteryLevel" xml:space="preserve">
+    <value>电量</value>
+    <comment>ShellPreview.cs / OverlayService.cs</comment>
+  </data>
+  <data name="ShelfTopSellers" xml:space="preserve">
+    <value>热销榜</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfDeals" xml:space="preserve">
+    <value>优惠</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfFreeGames" xml:space="preserve">
+    <value>免费游戏</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfOnSale" xml:space="preserve">
+    <value>打折中</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfNewReleases" xml:space="preserve">
+    <value>新品</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfFreeThisWeek" xml:space="preserve">
+    <value>本周免费</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfFreeNext" xml:space="preserve">
+    <value>下周免费</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfMostPopular" xml:space="preserve">
+    <value>最热门</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ShelfRecentlyAdded" xml:space="preserve">
+    <value>最近添加</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreActionAdventure" xml:space="preserve">
+    <value>动作与冒险</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreShooter" xml:space="preserve">
+    <value>射击</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreRolePlaying" xml:space="preserve">
+    <value>角色扮演</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreStrategy" xml:space="preserve">
+    <value>策略</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreRacingFlying" xml:space="preserve">
+    <value>竞速与飞行</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreSports" xml:space="preserve">
+    <value>体育</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreFighting" xml:space="preserve">
+    <value>格斗</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenrePuzzleTrivia" xml:space="preserve">
+    <value>益智与问答</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenrePlatformer" xml:space="preserve">
+    <value>平台跳跃</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreSimulation" xml:space="preserve">
+    <value>模拟</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreFamilyKids" xml:space="preserve">
+    <value>家庭与儿童</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreMusic" xml:space="preserve">
+    <value>音乐</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreCardBoard" xml:space="preserve">
+    <value>卡牌与棋牌</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreEducational" xml:space="preserve">
+    <value>教育</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreTools" xml:space="preserve">
+    <value>工具</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="GenreOther" xml:space="preserve">
+    <value>其他</value>
+    <comment>UnifiedStore.cs</comment>
+  </data>
+  <data name="ResultsFor0" xml:space="preserve">
+    <value>“{0}”的结果</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="CouldnTLoadTheStoreCheckConnection" xml:space="preserve">
+    <value>无法加载商店。请检查网络连接。</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="Loading" xml:space="preserve">
+    <value>正在加载…</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="Owned" xml:space="preserve">
+    <value>已拥有</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="WasPrice" xml:space="preserve">
+    <value>  （原价 {0}）</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="PriceFree" xml:space="preserve">
+    <value>免费</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="PriceFreeNow" xml:space="preserve">
+    <value>现在免费</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="PriceFreeSoon" xml:space="preserve">
+    <value>即将免费</value>
+    <comment>ShellPage.Store.cs</comment>
+  </data>
+  <data name="Playing0" xml:space="preserve">
+    <value>正在玩 {0}</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LastPlayed0" xml:space="preserve">
+    <value>上次玩 {0}</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LastPlayed0On1" xml:space="preserve">
+    <value>上次玩 {0}，{1}</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LastOnline0" xml:space="preserve">
+    <value>上次在线 {0}</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="All0" xml:space="preserve">
+    <value>全部 {0}</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="LookingForArtwork" xml:space="preserve">
+    <value>正在查找图片…</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Filter" xml:space="preserve">
+    <value>筛选</value>
+    <comment>ShellPage.Friends.cs</comment>
+  </data>
+  <data name="OneDownload" xml:space="preserve">
+    <value>{0} 个下载</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="DownloadCount" xml:space="preserve">
+    <value>{0} 个下载</value>
+    <comment>ShellPage.Library.cs</comment>
+  </data>
+  <data name="NoArtworkFoundTryAnotherName" xml:space="preserve">
+    <value>没有找到图片，换个游戏名再搜一次。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="NoArtworkFoundTryAnotherNameOrAddAKey" xml:space="preserve">
+    <value>没有找到图片，换个游戏名再搜一次；在设置里填入 SteamGridDB API key 可以获得更多结果。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="Ready" xml:space="preserve">
+    <value>已就绪</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>更新失败</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="0CouldnTUpdate1" xml:space="preserve">
+    <value>{0} 更新失败。{1}</value>
+    <comment>LaunchMonitor.cs — {1} is the store’s own error message</comment>
+  </data>
+  <data name="0ClosedBeforeItFinishedStarting" xml:space="preserve">
+    <value>{0} 还没启动完就关闭了</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="Updating0" xml:space="preserve">
+    <value>正在更新 {0}…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="Loading0" xml:space="preserve">
+    <value>正在载入 {0}…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="WaitingFor0" xml:space="preserve">
+    <value>正在等待 {0}…</value>
+    <comment>LaunchMonitor.cs — {0} is a launcher’s name, e.g. "Rockstar Games Launcher"</comment>
+  </data>
+  <data name="StartingSteam" xml:space="preserve">
+    <value>正在启动 Steam…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="SteamIsGettingTheGameReady" xml:space="preserve">
+    <value>Steam 正在准备游戏…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="StartingTheGame" xml:space="preserve">
+    <value>正在启动游戏…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="SigningInToEpicGames" xml:space="preserve">
+    <value>正在登录 Epic Games…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="EpicGamesIsGettingTheGameReady" xml:space="preserve">
+    <value>Epic Games 正在准备游戏…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="XboxIsGetting0Ready" xml:space="preserve">
+    <value>Xbox 正在准备 {0}…</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="XboxIsGettingTheGameReadyPressYToSeeItsScreen" xml:space="preserve">
+    <value>Xbox 正在准备游戏  ·  按 Y 查看它的画面</value>
+    <comment>LaunchMonitor.cs</comment>
+  </data>
+  <data name="0IsWorkingPressYToSeeIt" xml:space="preserve">
+    <value>{0} 正在处理  ·  按 Y 查看</value>
+    <comment>LaunchMonitor.cs — {0} is a launcher’s name</comment>
+  </data>
+  <data name="GoingToSleep" xml:space="preserve">
+    <value>正在进入睡眠</value>
+  </data>
+  <data name="EnteringDownloadMode" xml:space="preserve">
+    <value>正在进入下载模式</value>
+  </data>
+  <data name="DownloadModeHeading" xml:space="preserve">
+    <value>下载模式</value>
+  </data>
+  <data name="DownloadModeScreenOffIn" xml:space="preserve">
+    <value>屏幕将在 {0} 秒后关闭</value>
+  </data>
+  <data name="DownloadModeExplain" xml:space="preserve">
+    <value>屏幕关闭后下载仍会继续，全部完成后设备将进入睡眠。</value>
+  </data>
+  <data name="DownloadModeSleepNowHint" xml:space="preserve">
+    <value>再按一次，暂停下载并立即睡眠</value>
+  </data>
+  <data name="DownloadModeCancelWithB" xml:space="preserve">
+    <value>取消</value>
+  </data>
+  <data name="DownloadsPaused" xml:space="preserve">
+    <value>下载已暂停</value>
+  </data>
+  <data name="DownloadModeUpNext" xml:space="preserve">
+    <value>接下来</value>
+  </data>
+  <data name="DownloadModeMore" xml:space="preserve">
+    <value>还有 {0} 个</value>
+  </data>
+  <data name="EnhancedSleep" xml:space="preserve">
+    <value>增强睡眠</value>
+  </data>
+  <data name="HibernateExperimental" xml:space="preserve">
+    <value>休眠（实验性）</value>
+  </data>
+  <data name="HibernateDescription" xml:space="preserve">
+    <value>允许设备在进入睡眠时休眠：内存中的所有内容会保存到硬盘，并完全断电。已挂起的游戏在你回来时仍可继续，但从休眠启动需要稍长一点的时间。</value>
+  </data>
+  <data name="HibernateUnavailable" xml:space="preserve">
+    <value>此设备的 Windows 已关闭休眠功能</value>
+  </data>
+  <data name="HibernateStandard" xml:space="preserve">
+    <value>标准休眠</value>
+  </data>
+  <data name="HibernateAdaptive" xml:space="preserve">
+    <value>自适应休眠</value>
+  </data>
+  <data name="HibernateAdaptiveNow0" xml:space="preserve">
+    <value>当前：使用电池时待机 {0} 分钟后休眠</value>
+  </data>
+  <data name="HibernateOffWhat" xml:space="preserve">
+    <value>睡眠保持在现代待机：设备可立即唤醒，但睡眠期间电池会持续耗电。Scarlett 仍会记录设备何时睡眠以及睡眠多久（仅保存在此设备上），这样你以后选择自适应休眠时，它已经了解你的习惯。</value>
+  </data>
+  <data name="HibernateStandardWhat" xml:space="preserve">
+    <value>始终尽快休眠（先在现代待机中停留约一分钟，然后断电）。睡眠期间几乎不耗电。</value>
+  </data>
+  <data name="HibernateAdaptiveWhat" xml:space="preserve">
+    <value>根据设备何时睡眠以及睡眠多久，预测你是否可能很快回来。如果可能很快回来，设备会在现代待机中停留更久；如果不太可能很快回来，则在五分钟后休眠。每次睡眠在休眠前最多消耗所设定的电量预算，该预算按此设备待机的耗电速度估算。</value>
+  </data>
+  <data name="HibernateBudget" xml:space="preserve">
+    <value>待机电量预算</value>
+  </data>
+  <data name="HibernateBudgetDescription" xml:space="preserve">
+    <value>自适应休眠：设备每次睡眠时，待机在休眠前最多可消耗多少电量。Scarlett 会根据此设备待机的耗电速度把它换算成待机时间，因此预算越大，可立即唤醒的时间越长，每次睡眠消耗的电量也越多。设备睡眠时 Scarlett 无法查看电量，所以待机时间是在每次睡眠前算好的。</value>
+  </data>
+  <data name="UsedWith0" xml:space="preserve">
+    <value>选择{0}时使用</value>
+  </data>
+  <data name="EnhancedSleepDescription" xml:space="preserve">
+    <value>按电源键时先暂停你的游戏再进入睡眠，并在关闭屏幕的情况下继续下载。Scarlett 运行期间会更改 Windows 的电源按钮设置，关闭时会恢复原样。</value>
+  </data>
+  <data name="SleepAnimation" xml:space="preserve">
+    <value>睡眠动画</value>
+  </data>
+  <data name="SleepAnimationDescription" xml:space="preserve">
+    <value>按下电源键进入睡眠或下载模式时播放的动画。需开启增强睡眠。</value>
+  </data>
+  <data name="SleepAnimationLightsOut" xml:space="preserve">
+    <value>熄灯</value>
+  </data>
+  <data name="SleepAnimationBreathe" xml:space="preserve">
+    <value>呼吸</value>
+  </data>
+  <data name="SleepAnimationSundown" xml:space="preserve">
+    <value>日落</value>
+  </data>
+  <data name="SleepAnimationButton" xml:space="preserve">
+    <value>从电源键扩散</value>
+  </data>
+  <data name="SleepAnimationMoon" xml:space="preserve">
+    <value>月亮</value>
+  </data>
+  <data name="UpdateSleepDownloads" xml:space="preserve">
+    <value>下载可以继续</value>
+    <comment>FeatureSteps.cs</comment>
+  </data>
+  <data name="UpdateSleepDownloadsDescription" xml:space="preserve">
+    <value>有下载正在进行时，会先显示几秒下载队列，然后关闭屏幕，以低功耗继续下载直到完成，随后设备进入睡眠。可在 {0} 的「下载模式」中将其限制为仅在充电时进行，或将其关闭。</value>
+    <comment>FeatureSteps.cs. {0} = where the Sleep settings are in Settings, e.g. "Settings → Quick Resume"</comment>
+  </data>
+  <data name="UpdateSleepLater" xml:space="preserve">
+    <value>您可以稍后在 {0} → 增强睡眠 中更改。</value>
+    <comment>FeatureSteps.cs. {0} = where the Sleep settings are in Settings, e.g. "Settings → Quick Resume"</comment>
+  </data>
+  <data name="SettingsLayout" xml:space="preserve">
+    <value>设置布局</value>
+    <comment>ShellPage.SettingsRows.cs — Settings → System: row choosing how Settings shows its categories</comment>
+  </data>
+  <data name="SettingsLayoutDescription" xml:space="preserve">
+    <value>设置如何显示其类别：设置旁的侧边栏，或一页磁贴。</value>
+    <comment>ShellPage.SettingsRows.cs — description of Settings layout</comment>
+  </data>
+  <data name="Sidebar" xml:space="preserve">
+    <value>侧边栏</value>
+    <comment>ShellPage.SettingsRows.cs, FeatureSteps.cs — Settings layout option (categories in a column on the left)</comment>
+  </data>
+  <data name="Tiles" xml:space="preserve">
+    <value>磁贴</value>
+    <comment>ShellPage.SettingsRows.cs, FeatureSteps.cs — Settings layout option (a grid of category tiles)</comment>
+  </data>
+  <data name="SettingsLayoutSidebarDescription" xml:space="preserve">
+    <value>类别排成一列显示在左侧，设置显示在旁边。</value>
+    <comment>FeatureSteps.cs — under "Sidebar" on the Settings layout page of first-run setup and the update screen</comment>
+  </data>
+  <data name="SettingsLayoutTilesDescription" xml:space="preserve">
+    <value>每个类别都是同一页上的一个磁贴。打开磁贴即可查看其设置。</value>
+    <comment>FeatureSteps.cs — under "Tiles" on the Settings layout page of first-run setup and the update screen</comment>
+  </data>
+  <data name="UpdateSettingsLayoutTitle" xml:space="preserve">
+    <value>以磁贴显示设置</value>
+    <comment>FeatureSteps.cs — title of the Settings layout page after an update</comment>
+  </data>
+  <data name="UpdateSettingsLayoutBody" xml:space="preserve">
+    <value>设置现在可以用一页磁贴代替侧边栏来显示其类别。请选择您喜欢的方式。</value>
+    <comment>FeatureSteps.cs — the Settings layout page after an update</comment>
+  </data>
+  <data name="SetupSettingsLayoutTitle" xml:space="preserve">
+    <value>设置应如何显示？</value>
+    <comment>FeatureSteps.cs — first-run setup's version of UpdateSettingsLayoutTitle</comment>
+  </data>
+  <data name="SetupSettingsLayoutBody" xml:space="preserve">
+    <value>设置可以在设置旁的侧边栏中显示其类别，也可以显示为一页磁贴。</value>
+    <comment>FeatureSteps.cs — first-run setup's version of UpdateSettingsLayoutBody</comment>
+  </data>
+  <data name="SettingsLayoutLater" xml:space="preserve">
+    <value>您可以稍后在 {0} 中更改。</value>
+    <comment>FeatureSteps.cs. {0} = where the row is, "Settings → System → Settings layout"</comment>
+  </data>
+  <data name="UpdateSleepAnimationLater" xml:space="preserve">
+    <value>您可以稍后在 {0} → 睡眠动画 中更改。</value>
+    <comment>FeatureSteps.cs. {0} = where the Sleep settings are in Settings, e.g. "Settings → Quick Resume"</comment>
+  </data>
+  <data name="UpdateHibernateLater" xml:space="preserve">
+    <value>您可以稍后在 {0} → 休眠（实验性） 中更改。</value>
+    <comment>FeatureSteps.cs. {0} = where the Sleep settings are in Settings, e.g. "Settings → Quick Resume"</comment>
+  </data>
+  <data name="PowerButtonFeaturesOff" xml:space="preserve">
+    <value>Scarlett 的电源键功能已关闭。电源键已恢复为 Windows 的正常睡眠。</value>
+  </data>
+  <data name="DownloadFailedDiskSpace" xml:space="preserve">
+    <value>磁盘空间不足，无法安装 {0}</value>
+  </data>
+  <data name="CloseAppToSwitchDeviceControl" xml:space="preserve">
+    <value>请先关闭 {0}，然后再切换。Scarlett 无法自行将其关闭。</value>
+    <comment>ShellPage.Panels.cs. {0} = a device control app Scarlett can't switch off (Handheld Companion)</comment>
+  </data>
+  <data name="DeviceControlAppDescription" xml:space="preserve">
+    <value>由 {0} 管理功耗和控制器。Scarlett 不再干预，并关闭其他控制软件。</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control option. {0} = Armoury Crate, G-Helper…</comment>
+  </data>
+  <data name="DeviceControlScarlettDescription" xml:space="preserve">
+    <value>由 Scarlett 分别设置每款游戏在电池供电和接通电源时的功率，并关闭其他控制软件。</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control option</comment>
+  </data>
+  <data name="DeviceControlInControlNow" xml:space="preserve">
+    <value>当前正在控制</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control option that has the device now</comment>
+  </data>
+  <data name="GHelperMouseMode" xml:space="preserve">
+    <value>G-Helper 会将控制器切换为鼠标</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="GHelperMouseModeDescription" xml:space="preserve">
+    <value>G-Helper 的控制器模式为“自动”：在游戏之外，它会将内置控制器切换为鼠标模式，因此按键在 Scarlett 中会失效。请在 G-Helper 中将模式设为“手柄”，或让 Scarlett 控制性能。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="GHelperLetScarlettControlDescription" xml:space="preserve">
+    <value>关闭 G-Helper，控制器将保持手柄模式，并可为每款游戏设置功率。Windows 会询问是否允许 Windows PowerShell 进行更改：请选择“是”。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="GHelperKeep" xml:space="preserve">
+    <value>继续使用 G-Helper</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="GHelperKeepDescription" xml:space="preserve">
+    <value>不再显示此提示。</value>
+    <comment>ShellPage.Panels.cs</comment>
+  </data>
+  <data name="SwitchingTo0" xml:space="preserve">
+    <value>正在切换到 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control progress window. {0} = Scarlett, Armoury Crate, G-Helper…</comment>
+  </data>
+  <data name="App0ControlsPerformance" xml:space="preserve">
+    <value>{0} 现在控制性能</value>
+    <comment>ShellPage.Panels.cs. Device control progress window. Result line. {0} = Armoury Crate, G-Helper…</comment>
+  </data>
+  <data name="SwitchStepApprove" xml:space="preserve">
+    <value>在 Windows 提示中批准</value>
+    <comment>ShellPage.Panels.cs. Device control progress window</comment>
+  </data>
+  <data name="SwitchStepApproveHelp" xml:space="preserve">
+    <value>Windows 会询问是否允许 Windows PowerShell 对您的设备进行更改：请选择“是”。Scarlett 通过它完成切换。</value>
+    <comment>ShellPage.Panels.cs. Device control progress window</comment>
+  </data>
+  <data name="SwitchStepTurnOff0" xml:space="preserve">
+    <value>正在关闭 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control progress window. {0} = Armoury Crate, Legion Space</comment>
+  </data>
+  <data name="SwitchStepTurnOn0" xml:space="preserve">
+    <value>正在重新开启 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control progress window. {0} = Armoury Crate, Legion Space</comment>
+  </data>
+  <data name="SwitchStepClose0" xml:space="preserve">
+    <value>正在退出 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control progress window. {0} = G-Helper</comment>
+  </data>
+  <data name="SwitchStepStart0" xml:space="preserve">
+    <value>正在启动 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control progress window. {0} = G-Helper</comment>
+  </data>
+  <data name="SwitchStepSlowHelp" xml:space="preserve">
+    <value>这一步比平时用时更长。Scarlett 仍在处理中。</value>
+    <comment>ShellPage.Panels.cs. Device control progress window</comment>
+  </data>
+  <data name="SwitchStepWidget" xml:space="preserve">
+    <value>正在更新 Game Bar 小组件</value>
+    <comment>ShellPage.Panels.cs. Device control progress window</comment>
+  </data>
+  <data name="SwitchStepControls" xml:space="preserve">
+    <value>正在将控制器恢复为手柄模式</value>
+    <comment>ShellPage.Panels.cs. Device control progress window</comment>
+  </data>
+  <data name="SwitchStepFinish" xml:space="preserve">
+    <value>正在保存并应用</value>
+    <comment>ShellPage.Panels.cs. Device control progress window</comment>
+  </data>
+  <data name="ControlAlsoRunning0" xml:space="preserve">
+    <value>同时运行：{0}。</value>
+    <comment>ShellPage.SettingsRows.cs, Performance control. {0} = G-Helper, or a list such as "G-Helper and Armoury Crate"</comment>
+  </data>
+  <data name="ControlBothActOn0" xml:space="preserve">
+    <value>两者都会控制{0}。</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0} = a list of ControlResource* texts</comment>
+  </data>
+  <data name="ControlTwoActOn012" xml:space="preserve">
+    <value>{0}和{1}都会控制{2}。</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0}, {1} = app names; {2} = a list of ControlResource* texts</comment>
+  </data>
+  <data name="ControlAllActOn01" xml:space="preserve">
+    <value>{0}都会控制{1}。</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0} = a list of three or more app names; {1} = a list of ControlResource* texts</comment>
+  </data>
+  <data name="ControlResourcePower" xml:space="preserve">
+    <value>功耗限制</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. Used inside ControlBothActOn0 and the like</comment>
+  </data>
+  <data name="ControlResourceController" xml:space="preserve">
+    <value>控制器（模式和按键映射）</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. Used inside ControlBothActOn0 and the like</comment>
+  </data>
+  <data name="ControlResourceButtons" xml:space="preserve">
+    <value>硬件按键</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. Used inside ControlBothActOn0 and the like</comment>
+  </data>
+  <data name="ListAnd01" xml:space="preserve">
+    <value>{0}和{1}</value>
+    <comment>Joins the last item of a list: "G-Helper and Armoury Crate"</comment>
+  </data>
+  <data name="ListMore01" xml:space="preserve">
+    <value>{0}、{1}</value>
+    <comment>Joins the other items of a list: "A, B" (then ListAnd01 adds " and C")</comment>
+  </data>
+  <data name="ControlAppsBackOn0" xml:space="preserve">
+    <value>{0} 又重新运行了</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. Prompt title. {0} = a list of two or more app names</comment>
+  </data>
+  <data name="ControlRunningBesideScarlett0" xml:space="preserve">
+    <value>与 Scarlett 同时运行：{0}</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0} = a list of app names</comment>
+  </data>
+  <data name="DeviceControlOnlyOne" xml:space="preserve">
+    <value>同一时间只应由一个应用控制功耗和内置控制器</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running</comment>
+  </data>
+  <data name="TurnAppsOffAgain0" xml:space="preserve">
+    <value>再次关闭 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0} = a list of app names</comment>
+  </data>
+  <data name="CloseAppByHand0" xml:space="preserve">
+    <value>请手动关闭 {0}</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0} = an app Scarlett can't switch off (Handheld Companion)</comment>
+  </data>
+  <data name="CloseAppByHandDescription0" xml:space="preserve">
+    <value>Scarlett 无法自行关闭或开启 {0}。</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. {0} = Handheld Companion</comment>
+  </data>
+  <data name="AppsAreOffAgain0" xml:space="preserve">
+    <value>{0} 已再次关闭。Scarlett 控制性能</value>
+    <comment>ShellPage.Panels.cs. Device control: other control apps running. Progress window result. {0} = a list of two or more app names</comment>
+  </data>
+  <data name="KeepAppRunning0" xml:space="preserve">
+    <value>保持 {0} 运行</value>
+    <comment>ShellPage.Panels.cs. Device control: keeping an app running. Prompt row and Settings switch. {0} = G-Helper, Handheld Companion…</comment>
+  </data>
+  <data name="KeepAppRunningPromptDescription0" xml:space="preserve">
+    <value>Scarlett 仍会设置功耗，并在回到前台时将控制器恢复为手柄模式。{0} 在此期间仍可更改这些设置。Scarlett 将不再询问。</value>
+    <comment>ShellPage.Panels.cs. Device control: keeping an app running</comment>
+  </data>
+  <data name="AppStaysOnBesideScarlett0" xml:space="preserve">
+    <value>{0} 将与 Scarlett 同时运行</value>
+    <comment>ShellPage.Panels.cs. Device control: keeping an app running. Toast</comment>
+  </data>
+  <data name="KeepAppRunningDescription0" xml:space="preserve">
+    <value>切换控制时不再关闭 {0}，Scarlett 也不再询问。功耗仍由当前控制的一方设置，Scarlett 回到前台时会将控制器恢复为手柄模式。</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control. {0} = G-Helper</comment>
+  </data>
+  <data name="KeepAppRunningUnscriptedDescription0" xml:space="preserve">
+    <value>Scarlett 不再询问 {0}，它也不再阻止切换控制。Scarlett 无法自行关闭或开启 {0}。</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control. {0} = Handheld Companion</comment>
+  </data>
+  <data name="AppKept0" xml:space="preserve">
+    <value>{0}（保留）</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control. An app in the Also running list that the user keeps running</comment>
+  </data>
+  <data name="GHelperControllerAdvice" xml:space="preserve">
+    <value>请在 G-Helper 中将控制器模式按钮设为“Gamepad”，或设为“Skip”让它不再改动控制器。设为“Auto”时，它会在游戏之外将控制器切换为鼠标。</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control. Gamepad, Skip and Auto are G-Helper's own labels, which G-Helper shows in English</comment>
+  </data>
+  <data name="ChooseAgainToTurnOff0" xml:space="preserve">
+    <value>再次选择它即可关闭 {0}。</value>
+    <comment>ShellPage.SettingsRows.cs. Performance control. Preview of the option in control. {0} = a list of app names</comment>
+  </data>
+<data name="ConsoleModeSignIn" xml:space="preserve">
+    <value>主机模式 – 登录</value>
+  </data>
+<data name="ConsoleModeDetail" xml:space="preserve">
+    <value>控制唤醒登录并打开独立的 Windows 自动登录设置。</value>
+  </data>
+<data name="ConsoleSkipLock" xml:space="preserve">
+    <value>跳过锁屏</value>
+  </data>
+<data name="ConsoleSkipLockDetail" xml:space="preserve">
+    <value>更改当前电源计划在电池供电和接通电源时的唤醒登录设置。Windows 仍可能要求登录。</value>
+  </data>
+<data name="ConsoleWakeManaged" xml:space="preserve">
+    <value>恢复原设置</value>
+  </data>
+<data name="ConsoleWindowsSignIn" xml:space="preserve">
+    <value>Windows 登录选项</value>
+  </data>
+<data name="ConsoleWindowsSignInDetail" xml:space="preserve">
+    <value>如果电源计划设置未生效，请使用 Windows 的唤醒登录选项。</value>
+  </data>
+<data name="ConsoleWakeWarning" xml:space="preserve">
+    <value>跳过唤醒登录后，拿到设备的任何人都可能访问打开的应用和数据。</value>
+  </data>
+<data name="ConsoleEnable" xml:space="preserve">
+    <value>启用</value>
+  </data>
+<data name="ConsoleOpenWindows" xml:space="preserve">
+    <value>打开 Windows 设置</value>
+  </data>
+<data name="ConsoleStartupSignIn" xml:space="preserve">
+    <value>启动时自动登录</value>
+  </data>
+<data name="ConsoleStartupDetail" xml:space="preserve">
+    <value>使用 Microsoft Sysinternals Autologon 启用或关闭。Scarlett 不会接收你的凭据。</value>
+  </data>
+<data name="ConsoleStartupDisable" xml:space="preserve">
+    <value>在 Microsoft Autologon 中选择 Disable，以恢复正常的启动登录。</value>
+  </data>
+<data name="ConsoleStartupWarning" xml:space="preserve">
+    <value>任何启动此设备的人都可能访问你的帐户。本地管理员可恢复 Windows 保存的密码。若要继续，请打开 Microsoft Autologon 并选择 Enable。</value>
+  </data>
+<data name="ConsoleOpenAutologon" xml:space="preserve">
+    <value>打开 Microsoft Autologon</value>
+  </data>
+<data name="ConsoleUnknown" xml:space="preserve">
+    <value>未知</value>
+  </data>
+<data name="ConsoleWakeApplied" xml:space="preserve">
+    <value>电源计划已更新。请测试唤醒。如果仍要求登录，请检查 Windows 登录选项。</value>
+  </data>
+<data name="ConsoleWakeRestored" xml:space="preserve">
+    <value>已恢复原唤醒登录设置。</value>
+  </data>
+<data name="ConsoleWakeRestoreFailed" xml:space="preserve">
+    <value>原设置已保存。选择跳过锁屏可重试恢复。</value>
+  </data>
+<data name="ConsoleWakeUnavailable" xml:space="preserve">
+    <value>Windows 未接受更改。请检查 Windows 登录选项。</value>
   </data>
 </root>

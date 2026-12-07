@@ -16,10 +16,21 @@
     <PublisherDisplayName>Scarlett</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <!-- Windows keeps a packaged app's registry writes in a private copy. The Game Bar key is written for real, so
-         a living-room PC can turn off the Windows controller shortcut that clashes with Scarlett's menu button. -->
+         a living-room PC can turn off the Windows controller shortcut that clashes with Scarlett's menu button. The
+         Lighting key is written for real so Scarlett can turn Windows Dynamic Lighting off for the Ally's controller
+         while it sets the stick lights directly (DynamicLightingSwitch). -->
+    <!-- Windows also keeps new files a packaged app creates under AppData in a private copy. Lossless Scaling's folder
+         is written for real: Scarlett changes frame generation in its Settings.xml (in place) and keeps a backup of
+         the file beside it, both of which Lossless Scaling and the player must see (LosslessScaling.WriteFrameGen). -->
+    <virtualization:FileSystemWriteVirtualization>
+      <virtualization:ExcludedDirectories>
+        <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\Lossless Scaling</virtualization:ExcludedDirectory>
+      </virtualization:ExcludedDirectories>
+    </virtualization:FileSystemWriteVirtualization>
     <virtualization:RegistryWriteVirtualization>
       <virtualization:ExcludedKeys>
         <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\GameBar</virtualization:ExcludedKey>
+        <virtualization:ExcludedKey>HKEY_CURRENT_USER\Software\Microsoft\Lighting</virtualization:ExcludedKey>
       </virtualization:ExcludedKeys>
     </virtualization:RegistryWriteVirtualization>
   </Properties>
@@ -54,6 +65,11 @@
           <uap3:AppExtension Name="windows.gamingApp" Id="App" PublicFolder="Public"
             DisplayName="Scarlett Fork" Description="Scarlett home screen for Xbox mode." />
         </uap3:Extension>
+        <!-- Offered as a lighting app under Settings → Personalization → Dynamic Lighting → Background light control,
+             so Scarlett can keep the stick lights of an Ally whose controller Windows drives while a game is in front. -->
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="com.microsoft.windows.lighting" Id="Lighting" PublicFolder="Public" DisplayName="Scarlett Fork" />
+        </uap3:Extension>
         <!-- scarlett-fork:// opens Scarlett where it is (no switch to Xbox mode). -->
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="scarlett-fork" />
@@ -78,7 +94,7 @@
     <rescap:Capability Name="packageQuery" />
     <!-- Uninstalls Xbox / Microsoft Store games. -->
     <rescap:Capability Name="packageManagement" />
-    <!-- Lets the Game Bar key above be written outside the app's private registry copy. -->
+    <!-- Lets the registry keys and the Lossless Scaling folder above be written outside the app's private copies. -->
     <rescap:Capability Name="unvirtualizedResources" />
     <!-- Allowed to be the Xbox mode home app. -->
     <uap4:CustomCapability Name="Microsoft.appCategory.gamingHome_8wekyb3d8bbwe" />
