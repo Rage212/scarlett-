@@ -38,6 +38,10 @@ namespace Scarlett.Controls
         /// <summary>Inside Settings: button hints for this page instead of the defaults.</summary>
         public (string Glyph, string Label)[]? SettingsHints { get; set; }
         public event Action? Closed;
+        public Action<bool>? FocusChanged { get; set; }
+        public event Action? FocusRequested;
+        public void RequestFocus() => FocusRequested?.Invoke();
+        public void HideHead() => _head.Visibility = Visibility.Collapsed;
 
         private readonly bool _retro;
         private static Color RetroColor(uint rgb) => ColorHelper.FromArgb(255, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
