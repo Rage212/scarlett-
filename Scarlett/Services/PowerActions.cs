@@ -20,9 +20,9 @@ namespace Scarlett.Services
         /// </summary>
         public static void Sleep()
         {
-            if (Sleep.SleepEngineMode.Upstream)
+            if (Scarlett.Services.Sleep.SleepEngineMode.Upstream)
             {
-                if (!Sleep.SleepCoordinator.Request()) LegacySleep();
+                if (!Scarlett.Services.Sleep.SleepCoordinator.Request()) LegacySleep();
             }
             else EnhancedSleepService.RequestSleep();
         }

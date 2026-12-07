@@ -60,3 +60,7 @@ Preserve fork package identities, signer, verified experimental updater, Classic
 ## Integration validation
 
 The integration-only workflow runs unit tests, app compilation and widget compilation as separate jobs. It has contents-read permission only and does not sign or publish packages. Failures must be resolved before promotion to a release branch.
+
+## Experimental checkpoint release
+
+The owner authorized publication of an experimental 0.2.10 installer after the existing signed packaging, unit test and installer upgrade smoke gates pass. The integration branch may publish that version, without moving the working Blades branch. Hardware testing and full upstream feature parity remain outstanding. The new sleep engine is opt-in and restart-bound; the original remains default.

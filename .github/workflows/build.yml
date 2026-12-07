@@ -4,7 +4,7 @@ name: Build
 
 on:
   push:
-    branches: [main, enhanced-sleep-experimental, feature/blades-layout]
+    branches: [main, enhanced-sleep-experimental, feature/blades-layout, integration/upstream-0.2.0]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -29,7 +29,7 @@ jobs:
     # windows-2022 still ships Visual Studio's UWP workload, which the widget (.NET Native) needs.
     runs-on: windows-2022
     env:
-      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || inputs.publish_experimental || (github.event_name == 'push' && (github.ref == 'refs/heads/enhanced-sleep-experimental' || github.ref == 'refs/heads/feature/blades-layout')) }}
+      PACKAGE_EXPERIMENT: ${{ inputs.enhanced_sleep_installer || inputs.publish_experimental || (github.event_name == 'push' && (github.ref == 'refs/heads/enhanced-sleep-experimental' || (github.ref == 'refs/heads/feature/blades-layout' || github.ref == 'refs/heads/integration/upstream-0.2.0'))) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +61,7 @@ jobs:
         env:
           PFX: ${{ secrets.FORK_SIGNING_PFX_BASE64 }}
           PFX_PASSWORD: ${{ secrets.FORK_SIGNING_PFX_PASSWORD }}
-          PUBLISH_EXPERIMENTAL: ${{ inputs.publish_experimental || (github.event_name == 'push' && github.ref == 'refs/heads/feature/blades-layout' && github.repository == 'Rage212/scarlett-') }}
+          PUBLISH_EXPERIMENTAL: ${{ inputs.publish_experimental || (github.event_name == 'push' && (github.ref == 'refs/heads/feature/blades-layout' || github.ref == 'refs/heads/integration/upstream-0.2.0') && github.repository == 'Rage212/scarlett-') }}
         run: |
           if (-not $env:PFX) {
             if ($env:PUBLISH_EXPERIMENTAL -eq 'true') {
@@ -137,7 +137,7 @@ jobs:
   smoke-experimental:
     needs: build
     if: >-
-      (github.ref == 'refs/heads/enhanced-sleep-experimental' || github.ref == 'refs/heads/feature/blades-layout') && github.repository == 'Rage212/scarlett-' &&
+      (github.ref == 'refs/heads/enhanced-sleep-experimental' || (github.ref == 'refs/heads/feature/blades-layout' || github.ref == 'refs/heads/integration/upstream-0.2.0')) && github.repository == 'Rage212/scarlett-' &&
       (github.event_name == 'push' || inputs.enhanced_sleep_installer || inputs.publish_experimental)
     runs-on: windows-2025
     permissions:
@@ -161,9 +161,9 @@ jobs:
     needs: smoke-experimental
     if: >-
       github.repository == 'Rage212/scarlett-' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/feature/blades-layout') ||
+      ((github.event_name == 'push' && (github.ref == 'refs/heads/feature/blades-layout' || github.ref == 'refs/heads/integration/upstream-0.2.0')) ||
       (github.event_name == 'workflow_dispatch' && inputs.publish_experimental &&
-      (github.ref == 'refs/heads/enhanced-sleep-experimental' || github.ref == 'refs/heads/feature/blades-layout')))
+      (github.ref == 'refs/heads/enhanced-sleep-experimental' || (github.ref == 'refs/heads/feature/blades-layout' || github.ref == 'refs/heads/integration/upstream-0.2.0'))))
     runs-on: windows-2022
     permissions:
       contents: write
