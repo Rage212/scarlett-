@@ -1767,7 +1767,8 @@ namespace Scarlett.Pages
                     Row(body, "Sleep", _ => "", () =>
                     {
                         var (game, paused) = CloseMenuForSleep();
-                        EnhancedSleepService.RequestSleep(game, paused);
+                        if (Services.Sleep.SleepEngineMode.Upstream) PowerActions.Sleep();
+                        else EnhancedSleepService.RequestSleep(game, paused);
                     }, null, SettingsStore.Data.EnhancedSleep ? L10n.Get("EnhancedSleepDescription") : null);
                     Row(body, "Restart", _ => "", () => { MenuGoHome(); Confirm(PanelSide.Full, "Restart Windows?", "Restart", PowerActions.Restart); }, null);
                     Row(body, "Shut down", _ => "", () => { MenuGoHome(); Confirm(PanelSide.Full, "Shut down Windows?", "Shut down", PowerActions.ShutDown); }, null);

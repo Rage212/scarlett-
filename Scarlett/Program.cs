@@ -19,6 +19,7 @@ namespace Scarlett
         [STAThread]
         public static int Main(string[] args)
         {
+            if (Services.Sleep.PowerButtonDaemon.IsDaemonLaunch(args)) return Services.Sleep.PowerButtonDaemon.Run(args);
             WinRT.ComWrappersSupport.InitializeComWrappers();
             var activation = AppInstance.GetCurrent().GetActivatedEventArgs();
             var request = Request.From(activation);

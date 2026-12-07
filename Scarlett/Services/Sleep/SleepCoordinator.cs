@@ -231,7 +231,7 @@ namespace Scarlett.Services.Sleep
                 // Without the screen, at least sleep: the press was already taken from the daemon.
                 DebugLogger.Log($"[Sleep] couldn't show the sleep screen: {ex}");
                 Finish();
-                _ = Task.Run(PowerActions.Sleep);
+                _ = Task.Run(PowerActions.LegacySleep);
                 return;
             }
 
@@ -326,7 +326,8 @@ namespace Scarlett.Services.Sleep
             {
                 if (game.IsApp || QuickResume.IsSuspended(game.Key)) continue;
                 bool inFront = game.Key == front?.Key;
-                var error = await Task.Run(() => QuickResume.FreezeForSleep(game, inFront));
+                var error = QuickResume.FreezeForSleep(game, inFront);
+                await Task.Yield();
                 if (error != null) DebugLogger.Log($"[Sleep] {game.Name} not frozen: {error}");
                 else if (inFront) frozenFront = game.Key;
             }

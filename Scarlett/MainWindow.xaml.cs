@@ -83,6 +83,13 @@ namespace Scarlett
             AllyButtons.Pressed += OnAllyButton;
             CommandCenterBridge.MenuRequested += OnWidgetMenuRequested;
             AllyButtons.Start();
+            AllyLighting.Start();
+            if (Services.Sleep.SleepEngineMode.Upstream)
+            {
+                Services.Sleep.SleepCoordinator.Init(DispatcherQueue);
+                Services.Sleep.Hibernation.Init();
+                Services.Sleep.PowerButtonService.Start(DispatcherQueue);
+            }
         }
 
         /// <summary>Show the launcher, optionally on a tab ("home", "library", ...).</summary>
@@ -247,6 +254,12 @@ namespace Scarlett
         {
             if (_shuttingDown) return;
             _shuttingDown = true;
+            if (Services.Sleep.SleepEngineMode.Upstream)
+            {
+                Services.Sleep.SleepCoordinator.ShutDown();
+                Services.Sleep.Hibernation.ShutDown();
+                Services.Sleep.PowerButtonService.Stop("Scarlett is closing");
+            }
             SettingsStore.Changed -= OnSettingsChanged;
             AllyButtons.Pressed -= OnAllyButton;
             CommandCenterBridge.MenuRequested -= OnWidgetMenuRequested;
@@ -330,7 +343,7 @@ namespace Scarlett
 
         private void HandleMenuRequest(bool allowHomeOverlay, bool keyboard = false)
         {
-            if (!SettingsStore.Data.OnboardingCompleted || _shuttingDown) return;
+            if (Services.Sleep.SleepCoordinator.Active || !SettingsStore.Data.OnboardingCompleted || _shuttingDown) return;
             if (!SettingsStore.Data.InGameMenu) return;
             bool atHome = GameSession.IsForeground(_hwnd);
             if (atHome && ShellPageControl.TryOpenTourMenu()) return;

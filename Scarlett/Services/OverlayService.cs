@@ -129,7 +129,8 @@ namespace Scarlett.Services
                     if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w == (IntPtr)0x0012 /*PBT_APMRESUMEAUTOMATIC*/)
                     {
                         QuickResume.OnSystemWake();
-                        EnhancedSleepService.OnPowerBroadcast(waking: true);
+                        AllyLighting.Reapply("wake", 3000);
+                        if (!Sleep.SleepEngineMode.Upstream) EnhancedSleepService.OnPowerBroadcast(waking: true);
                         return (IntPtr)1;
                     }
                     if (msg == 0x0218 /*WM_POWERBROADCAST*/ && w == (IntPtr)0x0004 /*PBT_APMSUSPEND*/)
@@ -153,7 +154,12 @@ namespace Scarlett.Services
                             DebugLogger.Log($"[Power] screen {(setting.Data == 1 ? "on" : "off")}");
                             Downloads.DownloadSleepMode.DisplayChanged(setting.Data == 1);
                             QuickResume.OnDisplay(setting.Data == 1);
-                            EnhancedSleepService.OnDisplay(setting.Data == 1, setting.Data == 0 ? GameSession.ForegroundProcessId : 0);
+                            if (Sleep.SleepEngineMode.Upstream)
+                            {
+                                Sleep.SleepCoordinator.OnDisplay(setting.Data == 1);
+                                if (!Sleep.PanelOff.IgnoringDisplayNotices) Sleep.Hibernation.OnDisplay(setting.Data == 1);
+                            }
+                            else EnhancedSleepService.OnDisplay(setting.Data == 1, setting.Data == 0 ? GameSession.ForegroundProcessId : 0);
                         }
                         return (IntPtr)1;
                     }

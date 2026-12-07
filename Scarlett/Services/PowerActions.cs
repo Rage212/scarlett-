@@ -18,7 +18,14 @@ namespace Scarlett.Services
         /// The Ally uses Modern Standby: turning the display off is what the power button does,
         /// and lets Windows drop into its low-power sleep state.
         /// </summary>
-        public static void Sleep() => EnhancedSleepService.RequestSleep();
+        public static void Sleep()
+        {
+            if (Sleep.SleepEngineMode.Upstream)
+            {
+                if (!Sleep.SleepCoordinator.Request()) LegacySleep();
+            }
+            else EnhancedSleepService.RequestSleep();
+        }
 
         [DllImport("user32.dll", SetLastError = true)]
         private static extern bool SendNotifyMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
