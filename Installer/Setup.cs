@@ -339,7 +339,7 @@ namespace ScarlettSetup
             using (var bytes = new MemoryStream())
             {
                 var entry = zip.GetEntry("Scarlett.cer") ?? throw new SetupException("The installer is missing its signing certificate.");
-                using (var certificate = entry.Open()) certificate.CopyTo(bytes);
+                using (var certificateStream = entry.Open()) certificateStream.CopyTo(bytes);
                 var certificate = new X509Certificate2(bytes.ToArray());
                 try
                 {
