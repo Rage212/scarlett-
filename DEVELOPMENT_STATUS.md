@@ -24,6 +24,8 @@ Profiles also include position, size and background opacity for the existing per
 
 ## Verified Windows preview
 
+[Windows CI for `b338b6d`](https://github.com/Rage212/scarlett-/actions/runs/48318272082) passed the tests and built the signed [Scarlett Studio Setup x64](https://github.com/Rage212/scarlett-/actions/runs/48318272082/artifacts/16294285564). The hosted runner preconfigured preview certificate trust and Developer Mode, ran the setup executable, verified installation of both packages, and opened Scarlett with fresh settings, a saved profile, and corrupt appearance data. The normal Windows approval flow and Xbox Ally X testing remain pending.
+
 [Windows CI](https://github.com/Rage212/scarlett-/actions/runs/48313700152) passed the full test suite and built the app and widget for `cbb2bac`. The hosted runner installed both MSIX packages and Scarlett signalled that its shell opened with fresh settings, a saved custom appearance, and corrupt appearance data. This exercise did not interact with the Appearance Studio controls or perform an upgrade of an existing installed Scarlett. The [x64 preview packages](https://github.com/Rage212/scarlett-/actions/runs/48313700152/artifacts/16291617706) and [hosted desktop captures](https://github.com/Rage212/scarlett-/actions/runs/48313700152/artifacts/16290424646) are available as Actions artifacts. Existing workflow and xUnit deprecation/analyzer warnings remain.
 
 ## Next checkpoint

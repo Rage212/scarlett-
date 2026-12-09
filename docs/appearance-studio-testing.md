@@ -4,7 +4,7 @@ Windows 11 x64 test package based on Scarlett 0.2.2. It uses the separate packag
 
 ## Install with Scarlett Studio Setup
 
-Download **Scarlett Studio Setup x64** from the Windows workflow. Extract the downloaded archive, then double-click `ScarlettStudioSetup-0.2.2-x64.exe`. Choose **Install Scarlett Studio**, review the Windows approval prompt, then choose **Open Scarlett Studio**. Setup installs the framework dependencies, app, and widget. Open **Settings → Appearance Studio → Edit appearance**.
+Download [Scarlett Studio Setup x64](https://github.com/Rage212/scarlett-/actions/runs/48318272082/artifacts/16294285564) from GitHub Actions. Extract the downloaded archive, then double-click `ScarlettStudioSetup-0.2.2-x64.exe`. Choose **Install Scarlett Studio**, then **Install**. Review the Windows approval prompt and choose **Open Scarlett Studio** when setup finishes. Setup installs the framework dependencies, app, and widget. Open **Settings → Appearance Studio → Edit appearance**.
 
 Leave your current Scarlett installed. The installer targets only the Studio package identities. Each test build uses a temporary Studio signing certificate.
 
