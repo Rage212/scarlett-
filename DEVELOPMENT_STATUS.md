@@ -16,7 +16,7 @@ The CI preview has a distinct app and widget identity and an ephemeral preview s
 
 ## Second Studio checkpoint
 
-Home profiles can set tile art, Quick Resume placement, and recent-game count independently of base Home preferences. Focus-ring width and corners apply to Home and the Library grid. New preview installations start with Aurora. Studio also offers static Home and Library wallpaper with fit/fill and bounded intensity, plus portable ZIP bundles with a single validated PNG or JPEG. The [second Windows build](https://github.com/Rage212/scarlett-/actions/runs/48312155886) packaged the app and widget. Its smoke step failed before a verified shell launch. The new smoke script uses the original installer’s developer deployment setup on the disposable runner, restores the runner policy afterward, and annotates failures directly.
+Home profiles can set tile art, Quick Resume placement, and recent-game count independently of base Home preferences. Focus-ring width and corners apply to Home and the Library grid. New preview installations start with Aurora. Studio also offers static Home and Library wallpaper with fit/fill and bounded intensity, plus portable ZIP bundles with a single validated PNG or JPEG. The [second Windows build](https://github.com/Rage212/scarlett-/actions/runs/48312155886) packaged the app and widget. Its smoke step hit a malformed workflow path before running the launch script. The path is corrected on the branch. The new smoke script uses the original installer’s developer deployment setup on the disposable runner, restores the runner policy afterward, and annotates failures directly.
 
 ## Third Studio checkpoint
 
