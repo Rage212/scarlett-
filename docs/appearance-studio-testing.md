@@ -2,7 +2,13 @@
 
 Windows 11 x64 test package based on Scarlett 0.2.2. It uses the separate package names `Rage212.ScarlettStudio` and `Rage212.ScarlettStudioWidget`. It opens in Desktop Mode and uses the `scarlett-studio:` protocol. The preview has no in-app update feed. Close any other Scarlett instance before testing handheld hardware controls.
 
-## Install the preview
+## Install with Scarlett Studio Setup
+
+Download **Scarlett Studio Setup x64** from the Windows workflow. Extract the downloaded archive, then double-click `ScarlettStudioSetup-0.2.2-x64.exe`. Choose **Install Scarlett Studio**, review the Windows approval prompt, then choose **Open Scarlett Studio**. Setup installs the framework dependencies, app, and widget. Open **Settings → Appearance Studio → Edit appearance**.
+
+Leave your current Scarlett installed. The installer targets only the Studio package identities. Each test build uses a temporary Studio signing certificate.
+
+## Manual MSIX installation
 
 1. Obtain the archive from the successful GitHub Actions run and extract it to a folder. Use the certificate from that same archive. A new Actions build may use a different preview certificate.
 2. If you trust this build, import the included public `Scarlett.cer` into **Local Computer → Trusted People**. Windows requires administrator approval for that store.

@@ -64,6 +64,13 @@ jobs:
           path: dist/ScarlettStudioPreview-*-x64.zip
           if-no-files-found: error
 
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'appearance-studio-v0.2.2'
+        with:
+          name: Scarlett Studio Setup x64
+          path: dist/ScarlettStudioSetup-*-x64.exe
+          if-no-files-found: error
+
   studio-smoke:
     if: github.ref_name == 'appearance-studio-v0.2.2'
     needs: build
@@ -74,11 +81,15 @@ jobs:
         with:
           name: Scarlett Studio Preview x64
           path: preview
+      - uses: actions/download-artifact@v4
+        with:
+          name: Scarlett Studio Setup x64
+          path: setup
       - name: Launch packaged Scarlett with fresh, custom and corrupt appearance settings
         shell: powershell
         run: |
           try {
-            .\scripts\test-studio-preview.ps1 -Zip (Get-ChildItem preview -Filter '*.zip').FullName -Screenshots "$env:RUNNER_TEMP\studio-shots"
+            .\scripts\test-studio-preview.ps1 -Zip (Get-ChildItem preview -Filter '*.zip').FullName -Installer (Get-ChildItem setup -Filter '*.exe').FullName -Screenshots "$env:RUNNER_TEMP\studio-shots"
           }
           catch {
             Write-Host "::error::$($_.Exception.Message)"

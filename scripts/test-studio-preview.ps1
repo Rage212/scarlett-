@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Zip, [string]$Screenshots)
+param([Parameter(Mandatory)][string]$Zip, [Parameter(Mandatory)][string]$Installer, [string]$Screenshots)
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This smoke script is for a disposable Windows Actions runner.' }
 $unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
@@ -7,20 +7,31 @@ function Invoke-Smoke {
     $root = Join-Path $env:RUNNER_TEMP 'ScarlettStudioPreview'
     Expand-Archive -LiteralPath $Zip -DestinationPath $root
     Import-Certificate -FilePath (Join-Path $root 'Scarlett.cer') -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-    $dependencies = @(Get-ChildItem (Join-Path $root 'Dependencies') -File -ErrorAction SilentlyContinue |
-        Where-Object Extension -in '.appx','.msix' | ForEach-Object FullName)
-    foreach ($dependency in $dependencies) {
-        try { Add-AppxPackage -Path $dependency }
-        catch { if ($_ -notmatch '0x80073D06') { throw } }
+    $setup = Start-Process -FilePath $Installer -ArgumentList '--update' -PassThru
+    try {
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        do {
+            $setup.Refresh()
+            if ($setup.HasExited) { throw 'Studio installer exited before registering both packages.' }
+            $app = Get-AppxPackage -Name Rage212.ScarlettStudio
+            $widget = Get-AppxPackage -Name Rage212.ScarlettStudioWidget
+            if ($app -and $widget) { break }
+            Start-Sleep -Milliseconds 500
+        } while ($timer.Elapsed.TotalSeconds -lt 120)
+        if (!$app -or !$widget) { throw 'Studio installer did not register both preview packages.' }
+        Write-Host '::notice::Signed Studio Setup installed both preview packages.'
     }
-    foreach ($pattern in 'Scarlett_*.msix','ScarlettWidget_*.msix') {
-        $package = Get-ChildItem $root -Filter $pattern
-        if (@($package).Count -ne 1) { throw "Expected one package matching $pattern." }
-        Add-AppxPackage -Path $package.FullName
+    catch {
+        $log = Join-Path $env:TEMP 'ScarlettStudioPreviewSetup.log'
+        if (Test-Path $log) {
+            Get-Content $log -Tail 10 | ForEach-Object { Write-Host "::warning::$_" }
+        }
+        throw
     }
-    $app = Get-AppxPackage -Name Rage212.ScarlettStudio
-    $widget = Get-AppxPackage -Name Rage212.ScarlettStudioWidget
-    if (!$app -or !$widget) { throw 'Preview packages did not register.' }
+    finally {
+        if (!$setup.HasExited) { $setup.Kill() }
+        $setup.Dispose()
+    }
     $data = Join-Path $env:LOCALAPPDATA "Packages\$($app.PackageFamilyName)\LocalState"
     New-Item $data -ItemType Directory -Force | Out-Null
     $profile = Join-Path $data 'appearance-studio.json'

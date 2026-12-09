@@ -115,3 +115,16 @@ $archive = Join-Path $dist "ScarlettStudioPreview-$short-$arch.zip"
 Remove-Item $archive -Force -ErrorAction SilentlyContinue
 Compress-Archive -Path (Join-Path $out '*') -DestinationPath $archive
 Write-Host "Preview packages: $archive"
+
+$setupOut = Join-Path $work 'setup'
+& dotnet build (Join-Path $root 'Installer\ScarlettSetup.csproj') -c Release -nologo -v:minimal "-p:Payload=$archive" "-p:Version=$short" -o $setupOut
+if ($LASTEXITCODE -ne 0) { throw 'Build failed: Scarlett Studio installer.' }
+$exe = Join-Path $dist "ScarlettStudioSetup-$short-$arch.exe"
+Copy-Item (Join-Path $setupOut 'ScarlettSetup.exe') $exe -Force
+$kitBin = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+$signTool = Get-ChildItem $kitBin -Directory | Sort-Object Name -Descending |
+    ForEach-Object { Join-Path $_.FullName 'x64\signtool.exe' } |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $signTool) { throw 'SignTool was not found in the Windows SDK.' }
+& $signTool sign /fd SHA256 /sha1 $cert.Thumbprint $exe
+if ($LASTEXITCODE -ne 0) { throw 'Signing failed: Scarlett Studio installer.' }

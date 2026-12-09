@@ -12,6 +12,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
 using Microsoft.Win32;
+using Scarlett.Updates;
 
 namespace ScarlettSetup
 {
@@ -34,14 +35,16 @@ namespace ScarlettSetup
     /// </summary>
     public sealed class Setup
     {
-        public const string FamilyName = "Scarlett_yzt3y8c8yzts0";
+        private const string PackageName = "Rage212.ScarlettStudio";
+        private const string WidgetPackageName = "Rage212.ScarlettStudioWidget";
+        private const string PreviewPublisher = "CN=Rage212 Scarlett Studio Preview";
         /// <summary>Scarlett's package needs Windows 11 24H2 build 26100.7019 (its manifest MinVersion) or any later build.</summary>
         public const int MinimumBuild = 26100, MinimumUpdate = 7019;
         private const int HandheldDeviceForm = 46;
         /// <summary>Starts setup's admin helper: trusts the certificate and/or holds Developer Mode on (see <see cref="RunElevatedHelper"/>).</summary>
         internal const string ElevatedArgument = "--elevated";
 
-        public static readonly string LogPath = Path.Combine(Path.GetTempPath(), "ScarlettSetup.log");
+        public static readonly string LogPath = Path.Combine(Path.GetTempPath(), "ScarlettStudioPreviewSetup.log");
 
         public Step Certificate { get; } = new Step("Trust Scarlett’s signing certificate", 15);
         public Step Frameworks { get; } = new Step("Windows App Runtime and other frameworks", 20);
@@ -141,10 +144,10 @@ namespace ScarlettSetup
                     using (StartElevatedHelper())
                     {
                         InstallFrameworks();
-                        WasUpdate = InstalledVersion("Scarlett") != null;
-                        InstallPackage(App, "Scarlett_*.msix");
+                        WasUpdate = InstalledVersion(PackageName) != null;
+                        InstallPackage(App, "Scarlett_*.msix", PackageName);
                     }
-                    InstallPackage(Widget, "ScarlettWidget_*.msix");
+                    InstallPackage(Widget, "ScarlettWidget_*.msix", WidgetPackageName);
                     Progress = 1;
                     Changed?.Invoke();
                 });
@@ -338,7 +341,15 @@ namespace ScarlettSetup
             {
                 var entry = zip.GetEntry("Scarlett.cer") ?? throw new SetupException("The installer is missing its signing certificate.");
                 using (var certificate = entry.Open()) certificate.CopyTo(bytes);
-                return new X509Certificate2(bytes.ToArray());
+                var certificate = new X509Certificate2(bytes.ToArray());
+                try
+                {
+                    if (certificate.Subject != PreviewPublisher)
+                        throw new SetupException("The installer certificate is for a different publisher.");
+                    InstallerTrust.Verify(Assembly.GetExecutingAssembly().Location, certificate, requireTrusted: false);
+                    return certificate;
+                }
+                catch { certificate.Dispose(); throw; }
             }
         }
 
@@ -386,11 +397,13 @@ namespace ScarlettSetup
             Finish(Frameworks, installed == 0 ? "Already installed" : $"Installed {installed}");
         }
 
-        private void InstallPackage(Step step, string pattern)
+        private void InstallPackage(Step step, string pattern, string expectedName)
         {
             string file = Directory.GetFiles(_work, pattern).FirstOrDefault();
             if (file == null) throw new SetupException($"The installer is missing {pattern}. Download it again.");
             var id = ReadIdentity(file);
+            if (id.Name != expectedName || id.Publisher != PreviewPublisher)
+                throw new SetupException("The installer contains an unexpected package.");
             Version before = InstalledVersion(id.Name);
             if (before != null && IsDeveloperBuild(id.Name))
                 throw new SetupException($"A developer build of {step.Title} is installed. Remove it first (Settings › Apps), then run setup again.");
@@ -434,7 +447,7 @@ namespace ScarlettSetup
             Changed?.Invoke();
         }
 
-        private sealed class Identity { public string Name; public Version Version; public string Architecture; }
+        private sealed class Identity { public string Name; public Version Version; public string Architecture; public string Publisher; }
 
         private static Identity ReadIdentity(string package)
         {
@@ -447,6 +460,7 @@ namespace ScarlettSetup
                 return new Identity
                 {
                     Name = identity.GetAttribute("Name"),
+                    Publisher = identity.GetAttribute("Publisher"),
                     Version = Version.Parse(identity.GetAttribute("Version")),
                     Architecture = identity.GetAttribute("ProcessorArchitecture"),
                 };
@@ -524,10 +538,9 @@ namespace ScarlettSetup
         /// Scarlett sets this event once its window is on screen (see Scarlett's App.SignalSetupShown), so setup can stay
         /// in front until then instead of dropping the user back to whatever was behind it.
         /// </summary>
-        private const string ShownEventName = @"Local\Scarlett.Shown";
+        private const string ShownEventName = @"Local\ScarlettStudioPreview.Shown";
 
         [DllImport("user32.dll")] private static extern bool AllowSetForegroundWindow(int processId);
-        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
         private const int AnyProcess = -1; // ASFW_ANY
 
         /// <summary>
@@ -540,15 +553,13 @@ namespace ScarlettSetup
             {
                 shown.Reset();
                 AllowSetForegroundWindow(AnyProcess);
-                OpenAsUser($"shell:AppsFolder\\{FamilyName}!App");
+                OpenAsUser("scarlett-studio://home");
                 Log("waiting for Scarlett's window");
 
                 var started = Stopwatch.StartNew();
                 while (started.Elapsed < timeout)
                 {
                     if (shown.WaitOne(0)) { Log($"Scarlett signalled after {started.ElapsedMilliseconds} ms"); return true; }
-                    // Older builds don't set the event: a visible Scarlett window counts too, after a short grace period.
-                    if (started.Elapsed > TimeSpan.FromSeconds(3) && ScarlettWindowVisible()) { Log($"Scarlett window seen after {started.ElapsedMilliseconds} ms"); return true; }
                     AllowSetForegroundWindow(AnyProcess);
                     await Task.Delay(200);
                 }
@@ -557,20 +568,7 @@ namespace ScarlettSetup
             }
         }
 
-        private static bool ScarlettWindowVisible()
-        {
-            foreach (var p in Process.GetProcessesByName("Scarlett"))
-            {
-                using (p)
-                {
-                    try { if (p.MainWindowHandle != IntPtr.Zero && IsWindowVisible(p.MainWindowHandle)) return true; }
-                    catch { }
-                }
-            }
-            return false;
-        }
 
-        public static void OpenXboxModeSettings() => OpenAsUser("ms-settings:gaming-fullscreen");
     }
 
     public sealed class SetupException : Exception

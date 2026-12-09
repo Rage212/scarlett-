@@ -1,7 +1,7 @@
 <Window x:Class="ScarlettSetup.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Scarlett Setup" Width="1000" Height="620" MinWidth="860" MinHeight="560"
+        Title="Scarlett Studio Preview Setup" Width="1000" Height="620" MinWidth="860" MinHeight="560"
         WindowStartupLocation="CenterScreen" ResizeMode="CanMinimize"
         Background="{StaticResource Ground}" Foreground="{StaticResource Text}"
         FontFamily="{StaticResource UiFont}" UseLayoutRounding="True"
@@ -18,7 +18,7 @@
                 <StackPanel DockPanel.Dock="Top" Orientation="Horizontal">
                     <Image Source="{StaticResource Mark}" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" />
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="Scarlett" FontSize="18" FontWeight="Bold" />
+                        <TextBlock Text="Scarlett Studio Preview" FontSize="18" FontWeight="Bold" />
                         <TextBlock Text="Setup" FontSize="12.5" Foreground="{StaticResource Muted}" />
                     </StackPanel>
                 </StackPanel>
@@ -33,7 +33,7 @@
             <!-- 1. Welcome -->
             <DockPanel x:Name="WelcomePage">
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal">
-                    <Button x:Name="InstallButton" Style="{StaticResource Primary}" Content="Install Scarlett" Click="OnStart" />
+                    <Button x:Name="InstallButton" Style="{StaticResource Primary}" Content="Install Scarlett Studio" Click="OnStart" />
                     <Button Style="{StaticResource Secondary}" Content="License" Margin="12,0,0,0" Click="OnLicense" />
                     <TextBlock Text="Takes about a minute" Foreground="{StaticResource Faint}" FontSize="13" VerticalAlignment="Center" Margin="20,0,0,0" />
                 </StackPanel>
@@ -41,7 +41,7 @@
                     <TextBlock Style="{StaticResource Eyebrow}" Text="WELCOME" />
                     <TextBlock Style="{StaticResource Headline}" FontSize="40" Text="A console home screen for your handheld" />
                     <TextBlock Style="{StaticResource Body}" FontSize="17"
-                               Text="Scarlett replaces the home screen of Xbox mode with one launcher for every game you own, made for a controller from the moment you turn your device on." />
+                               Text="Try the new Appearance Studio inside Scarlett. This preview is installed alongside your existing Scarlett." />
                     <UniformGrid Columns="3" Margin="-7,30,-7,0">
                         <Border Background="{StaticResource Card}" CornerRadius="14" Padding="18" Margin="7">
                             <StackPanel>

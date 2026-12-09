@@ -7,7 +7,6 @@ using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using Microsoft.Win32;
 
 namespace ScarlettSetup
 {
@@ -18,7 +17,6 @@ namespace ScarlettSetup
         private Setup _setup;
         private int _page;
         private bool _running;
-        private bool _homeIsScarlett;
 
         public MainWindow() : this(false) { }
 
@@ -82,20 +80,12 @@ namespace ScarlettSetup
         {
             CheckList.Children.Clear();
             bool windowsOk = Setup.WindowsSupported;
-            bool xbox = Setup.XboxModeAvailable;
-            bool handheld = xbox && Setup.XboxModeHandheldEdition;
-
             CheckList.Children.Add(CheckRow(windowsOk ? StepState.Done : StepState.Failed,
                 $"Windows 11, version 24H2 (build {Setup.MinimumBuild}.{Setup.MinimumUpdate}) or later",
                 windowsOk ? Setup.WindowsVersionText
                 : Setup.WindowsBuild == Setup.MinimumBuild
                     ? $"{Setup.WindowsVersionText}. Install the latest updates in Settings › Windows Update, then run setup again."
                     : $"{Setup.WindowsVersionText}. Update Windows, then run setup again."));
-            CheckList.Children.Add(CheckRow(handheld ? StepState.Done : StepState.Waiting,
-                "Xbox mode, handheld edition",
-                handheld ? "Found"
-                : xbox ? "This PC has the limited edition, which doesn't allow a custom home screen. Scarlett still installs; the README explains how to switch."
-                : "Not found on this PC. Scarlett still installs and works as a launcher from the desktop.", warn: !handheld));
             CheckList.Children.Add(Setup.DeveloperModeOn
                 ? CheckRow(StepState.Done, "Developer Mode", "On")
                 : CheckRow(StepState.Waiting, "Developer Mode, just while installing",
@@ -177,33 +167,15 @@ namespace ScarlettSetup
 
         private void ShowReady()
         {
-            _homeIsScarlett = HomeAppIsScarlett();
-            bool handheld = Setup.XboxModeAvailable && Setup.XboxModeHandheldEdition;
-            ReadyTitle.Text = _setup.WasUpdate ? "Scarlett is up to date" : "You’re all set";
-            if (_homeIsScarlett || !handheld)
-            {
-                ReadyBody.Text = _homeIsScarlett
-                    ? "Scarlett is your Xbox mode home screen. On first launch it asks a few quick questions about your device and how you like to play."
-                    : "Scarlett is installed. Open it from the Start menu.";
-                ReadyPrimary.Content = "Open Scarlett";
-                ReadySecondary.Visibility = Visibility.Collapsed;
-            }
-            else
-            {
-                ReadyBody.Text = "One last step: in Xbox mode settings, set Choose home app to Scarlett. Then press the Xbox button, or restart, to land in Scarlett.";
-                ReadyPrimary.Content = "Choose Scarlett as home app";
-                ReadySecondary.Content = "Open Scarlett";
-                ReadySecondary.Visibility = Visibility.Visible;
-            }
+            ReadyTitle.Text = "Scarlett Studio Preview is ready";
+            ReadyBody.Text = "Open Scarlett, then go to Settings → Appearance Studio → Edit appearance.";
+            ReadyPrimary.Content = "Open Scarlett Studio";
+            ReadySecondary.Visibility = Visibility.Collapsed;
             ShowPage(3);
             ReadyPrimary.Focus();
         }
 
-        private void OnReadyPrimary(object sender, RoutedEventArgs e)
-        {
-            if (ReadySecondary.Visibility == Visibility.Visible) Setup.OpenXboxModeSettings();
-            else OpenScarlett();
-        }
+        private void OnReadyPrimary(object sender, RoutedEventArgs e) => OpenScarlett();
 
         private void OnReadySecondary(object sender, RoutedEventArgs e) => OpenScarlett();
 
@@ -243,16 +215,6 @@ namespace ScarlettSetup
         private void OnClose(object sender, RoutedEventArgs e) => Close();
 
         private void OnLog(object sender, RoutedEventArgs e) => Setup.OpenAsUser(Setup.LogPath);
-
-        private static bool HomeAppIsScarlett()
-        {
-            try
-            {
-                using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\GamingConfiguration"))
-                    return string.Equals(key?.GetValue("GamingHomeApp") as string, Setup.FamilyName + "!App", StringComparison.OrdinalIgnoreCase);
-            }
-            catch { return false; }
-        }
 
         // ── Rows ────────────────────────────────────────────────────────────────
 
