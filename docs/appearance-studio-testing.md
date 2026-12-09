@@ -42,4 +42,10 @@ $package = Get-AppxPackage -Name Rage212.ScarlettStudio
 Join-Path $env:LOCALAPPDATA "Packages\$($package.PackageFamilyName)\LocalState"
 ```
 
+To force the original appearance even before completing the preview's onboarding, create a fresh `appearance-studio.json` in that preview folder containing:
+
+```json
+{"version":1,"active":null,"profiles":[]}
+```
+
 Leave the regular Scarlett installation's files in place. The preview launch trace is in its package's `LocalCache\Local\Scarlett\LaunchTrace.log`.

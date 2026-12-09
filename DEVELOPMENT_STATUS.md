@@ -22,8 +22,12 @@ Home profiles can set tile art, Quick Resume placement, and recent-game count in
 
 Profiles also include position, size and background opacity for the existing performance HUD, plus a master interface sound volume. Command Center receives the resolved accent and focus colours through its existing state link. Settings use shared panel brushes. Wallpaper previews display a thumbnail in the editor. The update settings page identifies the preview package and omits controls that require a release feed.
 
+## Verified Windows preview
+
+[Windows CI](https://github.com/Rage212/scarlett-/actions/runs/48313700152) passed the full test suite and built the app and widget for `cbb2bac`. The hosted runner installed both MSIX packages and Scarlett signalled that its shell opened with fresh settings, a saved custom appearance, and corrupt appearance data. This exercise did not interact with the Appearance Studio controls or perform an upgrade of an existing installed Scarlett. The [x64 preview packages](https://github.com/Rage212/scarlett-/actions/runs/48313700152/artifacts/16291617706) and [hosted desktop captures](https://github.com/Rage212/scarlett-/actions/runs/48313700152/artifacts/16290424646) are available as Actions artifacts. Existing workflow and xUnit deprecation/analyzer warnings remain.
+
 ## Next checkpoint
 
-First verify the packaged CI build and the three startup probes. Then extend module reordering and carry more Studio tokens into Quick Access. Verify widget colour changes and extend the backdrop gradient tokens. Record controller focus and navigation results on the actual handheld.
+Verify the editing controls and input focus in the packaged app on the Ally X. Extend module reordering and carry more Studio tokens into Quick Access. Verify widget colour changes and extend the backdrop gradient tokens. Profile startup and scrolling against the pinned upstream build on the same device.
 
 Still open are broader typography and controller geometry, complete presets including a verified Light theme, Home module reordering, list and detail layout variants, Studio-specific per-title artwork controls, rotating wallpaper and video, audio, multi-asset bundles, overlay layout and HUD controls, screenshots, and physical Xbox Mode and game/sleep checks. No existing-install upgrade or public release is planned until the preview is validated and the user approves the release.
