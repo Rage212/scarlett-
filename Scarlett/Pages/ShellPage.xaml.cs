@@ -157,6 +157,7 @@ namespace Scarlett.Pages
             TabStrip.SizeChanged += (_, _) => PlaceTabLine();
 
             InitLibraryAndStores();
+            ApplyStudioLayout();
             // Pictures of this device for Controller settings, downloaded once in the background.
             DevicePhotos.Prefetch(AllyModel.Current?.BoardPrefix, DeviceProfile.Get(SettingsStore.Data.DeviceProfile).Ally?.BoardPrefix);
             CommandCenterBridge.Start(DispatcherQueue);
@@ -497,6 +498,7 @@ namespace Scarlett.Pages
             }
             HomeBackdrop.Opacity = tab == Tab.Home ? 1 : 0;
             PlainBackdrop.Opacity = tab == Tab.Home ? 0 : 1;
+            RefreshStudioWallpaper();
             UpdateAmbient();
             for (int i = 0; i < _tabLabels.Count; i++)
             {
@@ -617,7 +619,7 @@ namespace Scarlett.Pages
             var focusedKey = _homeIndex < _recent.Count ? _recent[_homeIndex].Key : null;
             var quick = QuickResumeGames();
             var inQuickResume = quick.Select(x => x.Key).ToHashSet();
-            var rest = LibraryService.Recent.Where(x => !inQuickResume.Contains(x.Key)).Take(Math.Clamp(SettingsStore.Data.RecentCount, 3, 30));
+            var rest = LibraryService.Recent.Where(x => !inQuickResume.Contains(x.Key)).Take(Math.Clamp(Appearance.Studio?.RecentCount ?? SettingsStore.Data.RecentCount, 3, 30));
             // Layout "row": Quick Resume games lead the row as their own group. Layout "strip": they're in the strip.
             _qrInRow = RowLayout ? quick.Count : 0;
             _recent = (RowLayout ? quick.Concat(rest) : rest).ToList();
@@ -631,7 +633,7 @@ namespace Scarlett.Pages
         private void BuildRecentRow()
         {
             if (!_homePresenting) { _homeDirty = true; return; }
-            _homeTheme = HomeTheme.FromId(SettingsStore.Data.HomeTileStyle);
+            _homeTheme = HomeTheme.FromId(Appearance.Studio?.HomeTiles ?? SettingsStore.Data.HomeTileStyle);
             foreach (var t in _tiles) RowCanvas.Children.Remove(t.Root);
             _tiles.Clear();
             EmptyText.Visibility = _recent.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

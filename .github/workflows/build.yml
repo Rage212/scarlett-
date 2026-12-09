@@ -52,7 +52,11 @@ jobs:
           $certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=Rage212 Scarlett Studio Preview' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
             -KeyExportPolicy NonExportable -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
             -NotAfter (Get-Date).AddYears(1) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
-          .\scripts\package.ps1 -Platform x64 -PreviewPackages
+          try { .\scripts\package.ps1 -Platform x64 -PreviewPackages }
+          catch {
+            Write-Host "::error::$($_.Exception.Message)"
+            throw
+          }
       - uses: actions/upload-artifact@v4
         if: github.ref_name == 'appearance-studio-v0.2.2'
         with:

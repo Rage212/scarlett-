@@ -34,6 +34,8 @@ namespace Scarlett.Theming
             resources["StudioPlainBrush"] = Palette.Paint(Palette.BackgroundPlain);
             resources["StudioSurfaceBrush"] = Palette.Paint(Palette.Surface);
 
+            resources["StudioPanelBrush"] = Palette.Paint(Palette.Alpha(Palette.Surface, 0xF5));
+
             // Shared brushes that follow the color choices
             resources[AccentBrushKey] = Palette.Paint(Palette.Accent);
             resources[AccentMutedBrushKey] = Palette.Paint(Palette.AccentMuted);
@@ -60,6 +62,7 @@ namespace Scarlett.Theming
             Shared("StudioBackgroundBrush").Color = Palette.Background;
             Shared("StudioPlainBrush").Color = Palette.BackgroundPlain;
             Shared("StudioSurfaceBrush").Color = Palette.Surface;
+            Shared("StudioPanelBrush").Color = Palette.Alpha(Palette.Surface, 0xF5);
             Shared(AccentBrushKey).Color = Palette.Accent;
             Shared(AccentMutedBrushKey).Color = Palette.AccentMuted;
             Shared(AccentDimBrushKey).Color = Palette.AccentDim;

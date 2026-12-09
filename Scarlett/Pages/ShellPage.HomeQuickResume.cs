@@ -57,8 +57,9 @@ namespace Scarlett.Pages
         private bool StripVisible => _qrCards.Count > 0;
 
         // ── Layout "row": Quick Resume games first in the row ──
-        private bool RowLayout => SettingsStore.Data.HomeQuickResume == "row";
-        private bool DockLayout => SettingsStore.Data.HomeQuickResume == "dock";
+        private static string StudioResumePlacement => Appearance.Studio?.ResumePlacement ?? SettingsStore.Data.HomeQuickResume;
+        private bool RowLayout => StudioResumePlacement == "row";
+        private bool DockLayout => StudioResumePlacement == "dock";
         private static double GroupGap => Metrics.HomeRow.GroupGap;
         private int _qrInRow;
         private StackPanel? _qrLabel;

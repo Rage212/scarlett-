@@ -87,6 +87,8 @@
         <Grid x:Name="PlainBackdrop" Background="{StaticResource StudioPlainBrush}" Opacity="0"/>
         <controls:AmbientBackdrop x:Name="AmbientBackdrop" Opacity="0"/>
 
+        <Image x:Name="StudioWallpaper" Visibility="Collapsed" IsHitTestVisible="False" Stretch="UniformToFill"/>
+
         <!-- ── Home ────────────────────────────────────────────────── -->
         <Grid x:Name="HomeView">
             <!-- Quick Resume panel beside the hero (layout "dock", ShellPage.HomeQuickResume.cs) -->

@@ -1,14 +1,6 @@
-# Builds a release of Scarlett: dist\ScarlettSetup-<version>-<arch>.exe, one file that installs everything.
-# Inside it: signed MSIX packages for the app and the Command Center widget, their framework dependencies and the
-# public signing certificate (see Installer\).
-#
-#   powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-Platform x64]
-#
-# Needs Windows with the .NET 9 SDK and Visual Studio (or Build Tools) with the UWP workload.
-# Signing uses a self-signed code-signing certificate "CN=ScarlettDev" (the Publisher in both manifests)
-# from your user certificate store; it is created on first run. Keep it: back it up with
-#   Export-PfxCertificate -Cert Cert:\CurrentUser\My\<thumbprint> -FilePath ScarlettDev.pfx -Password (Read-Host -AsSecureString)
-# and never commit the .pfx. Users trust only the public .cer that ships inside the installer.
+# Builds an isolated Scarlett Studio ZIP containing signed MSIX packages, dependencies and the public preview certificate.
+# Requires Windows with .NET 9 and Visual Studio with UWP tooling.
+# Run: powershell -File scripts\package.ps1 -Platform x64 -PreviewPackages
 param(
     [ValidateSet('x64', 'ARM64')] [string]$Platform = 'x64',
     [switch]$PreviewPackages
@@ -68,8 +60,16 @@ function Invoke-Build([string]$project, [string]$packageDir, [string[]]$extra) {
         '/p:GenerateAppxPackageOnBuild=true', '/p:AppxBundle=Never', '/p:UapAppxPackageBuildMode=SideloadOnly',
         '/p:AppxPackageSigningEnabled=true', "/p:PackageCertificateThumbprint=$($cert.Thumbprint)",
         "/p:AppxPackageDir=$packageDir\") + $extra
-    & $msbuild @msbuildArgs
-    if ($LASTEXITCODE -ne 0) { throw "Build failed: $project" }
+    $log = Join-Path $work ([IO.Path]::GetFileNameWithoutExtension($project) + '.errors.log')
+    & $msbuild @msbuildArgs '/fl' "/flp:logfile=$log;errorsonly"
+    if ($LASTEXITCODE -ne 0) {
+        if (Test-Path $log) {
+            Get-Content $log | Where-Object { $_ -match 'error ' } | Select-Object -First 12 | ForEach-Object {
+                Write-Host ('::error::' + $_)
+            }
+        }
+        throw "Build failed: $project"
+    }
 }
 
 # ── App ─────────────────────────────────────────────────────────────────────
@@ -81,14 +81,26 @@ Write-Host '==> Building the Command Center widget'
 Invoke-Build (Join-Path $root 'ScarlettWidget\ScarlettWidget.csproj') (Join-Path $work 'widget') @()
 
 # ── Collect ─────────────────────────────────────────────────────────────────
-function Find-Package([string]$dir, [string]$pattern) {
-    $found = Get-ChildItem $dir -Recurse -Filter $pattern | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } |
-        Sort-Object LastWriteTime | Select-Object -Last 1
-    if (-not $found) { throw "No package matching $pattern in $dir" }
-    $found
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+function Find-Package([string]$dir, [string]$identity) {
+    $signed = @(Get-ChildItem $dir -Recurse -Filter "*_$arch.msix" |
+        Where-Object { $_.FullName -notmatch '\\Dependencies\\' })
+    foreach ($candidate in $signed) {
+        $archive = [IO.Compression.ZipFile]::OpenRead($candidate.FullName)
+        try {
+            $entry = $archive.GetEntry('AppxManifest.xml')
+            if (-not $entry) { continue }
+            $reader = New-Object System.IO.StreamReader($entry.Open())
+            try { [xml]$candidateManifest = $reader.ReadToEnd() }
+            finally { $reader.Dispose() }
+            if ($candidateManifest.Package.Identity.Name -eq $identity) { return $candidate }
+        }
+        finally { $archive.Dispose() }
+    }
+    throw "No $arch package with identity $identity in $dir."
 }
-Copy-Item (Find-Package (Join-Path $work 'app') "$($manifest.Package.Identity.Name)_*_$arch.msix").FullName (Join-Path $out "Scarlett_${short}_$arch.msix")
-Copy-Item (Find-Package (Join-Path $work 'widget') "$($widgetManifest.Package.Identity.Name)_*_$arch.msix").FullName (Join-Path $out "ScarlettWidget_${short}_$arch.msix")
+Copy-Item (Find-Package (Join-Path $work 'app') $manifest.Package.Identity.Name).FullName (Join-Path $out "Scarlett_${short}_$arch.msix")
+Copy-Item (Find-Package (Join-Path $work 'widget') $widgetManifest.Package.Identity.Name).FullName (Join-Path $out "ScarlettWidget_${short}_$arch.msix")
 
 # Framework packages both need (Windows App Runtime, VC libs, .NET Native): only this architecture.
 Get-ChildItem $work -Recurse -Include *.appx, *.msix |

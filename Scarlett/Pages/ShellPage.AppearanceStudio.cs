@@ -1,11 +1,15 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using System.IO;
 using Scarlett.Controls;
+using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 
@@ -18,6 +22,56 @@ namespace Scarlett.Pages
             new() { Label = "Edit appearance", OpensPage = true, Invoke = OpenAppearanceStudio,
                 Value = () => (StudioStore.Current.Active ?? StudioProfile.Original).Name },
         ];
+
+        private string? _studioWallpaperId;
+
+        private async void RefreshStudioWallpaper()
+        {
+            var profile = Appearance.Studio;
+            string? id = _tab switch
+            {
+                Tab.Home when profile?.WallpaperScope != "library" => profile?.Wallpaper,
+                Tab.Library when profile?.WallpaperScope is "library" or "both" => profile?.Wallpaper,
+                _ => null,
+            };
+            StudioWallpaper.Opacity = (profile?.WallpaperStrength ?? 15) / 100d;
+            StudioWallpaper.Stretch = profile?.WallpaperFit == true ? Stretch.Uniform : Stretch.UniformToFill;
+            if (_studioWallpaperId == id) return;
+            _studioWallpaperId = id;
+            StudioWallpaper.Source = null;
+            StudioWallpaper.Visibility = Visibility.Collapsed;
+            if (id == null) return;
+            try
+            {
+                var image = await StudioAssets.LoadWallpaperAsync(id);
+                if (_studioWallpaperId != id || image == null) return;
+                StudioWallpaper.Source = image;
+                StudioWallpaper.Visibility = Visibility.Visible;
+            }
+            catch (Exception ex) { DebugLogger.Log($"[Appearance Studio] Wallpaper unavailable: {ex.GetType().Name}"); }
+        }
+
+        private (string? Tiles, string? Resume, int? Count) _studioHome;
+
+        private void ApplyStudioLayout()
+        {
+            var profile = Appearance.Studio;
+            RefreshStudioWallpaper();
+            ApplyStudioLibraryLayout(_libSquareCells);
+            LibGrid.SetStudioRing(profile?.RingWidth, profile?.RingRadius);
+            RowRing.BorderThickness = new Thickness(profile?.RingWidth ?? Shape.FocusRingWidthLarge);
+            RowRing.CornerRadius = profile?.RingRadius is int radius ? new CornerRadius(radius) : Shape.CornerXL;
+
+            var home = (profile?.HomeTiles, profile?.ResumePlacement, profile?.RecentCount);
+            if (_studioHome == home) return;
+            _studioHome = home;
+            _homeDirty = true;
+            QrStrip.Tag = null;
+            _qrMembers = null;
+            if (!_homePresenting) return;
+            RefreshQuickResumeUi();
+            if (_homeDirty) RebuildHome();
+        }
 
         private void OpenAppearanceStudio()
         {
@@ -34,19 +88,22 @@ namespace Scarlett.Pages
             {
                 closed = true;
                 Appearance.PreviewStudio(null);
-                ApplyStudioLibraryLayout(_libSquareCells);
+                ApplyStudioLayout();
             };
 
             void Preview()
             {
                 Appearance.PreviewStudio(showOriginal ? saved : draft);
-                ApplyStudioLibraryLayout(_libSquareCells);
+                ApplyStudioLayout();
                 preview.Children.Clear();
                 foreach (var (title, colour) in new[] { ("Background", Palette.Background), ("Surface", Palette.Surface),
                          ("Accent", Palette.Accent), ("Focus", Palette.FocusRing) })
                     preview.Children.Add(new Border
                     {
                         Width = 96, Height = 44, Background = Palette.Paint(colour),
+                        BorderThickness = title == "Focus" ? new Thickness(draft.RingWidth ?? 3) : new Thickness(0),
+                        CornerRadius = title == "Focus" ? new CornerRadius(draft.RingRadius ?? 12) : Shape.CornerMedium,
+                        BorderBrush = Palette.Paint(Palette.Background),
                         Child = new TextBlock { Text = title, HorizontalAlignment = HorizontalAlignment.Center,
                             VerticalAlignment = VerticalAlignment.Center,
                             Foreground = Palette.Paint(StudioProfile.Contrast(0, (uint)(colour.R << 16 | colour.G << 8 | colour.B)) >= 4.5
@@ -161,6 +218,55 @@ namespace Scarlett.Pages
                         }),
                 };
 
+            async void PickWallpaper()
+            {
+                try
+                {
+                    var picker = new FileOpenPicker();
+                    foreach (string extension in new[] { ".png", ".jpg", ".jpeg" }) picker.FileTypeFilter.Add(extension);
+                    WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainHwnd);
+                    if (await picker.PickSingleFileAsync() is not { } file || closed) return;
+                    var bytes = await StudioAssets.ReadSelectedAsync(file, StudioBundle.ImageLimit);
+                    string? id = bytes == null ? null : await StudioAssets.StoreWallpaperAsync(bytes);
+                    if (closed) return;
+                    if (id == null) ShowToast("Choose a PNG or JPEG within the wallpaper size and storage limits.");
+                    else Change(draft with { Wallpaper = id });
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Appearance Studio] Wallpaper import: {ex.GetType().Name}"); ShowToast("Could not use this wallpaper."); }
+            }
+
+            async void TransferBundle(bool importing)
+            {
+                try
+                {
+                    if (importing)
+                    {
+                        var picker = new FileOpenPicker();
+                        picker.FileTypeFilter.Add(".zip");
+                        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainHwnd);
+                        if (await picker.PickSingleFileAsync() is not { } file || closed) return;
+                        var bytes = await StudioAssets.ReadSelectedAsync(file, StudioBundle.ArchiveLimit);
+                        var bundle = bytes == null ? null : StudioBundle.Read(bytes);
+                        if (bundle is not { } value || await StudioAssets.StoreWallpaperAsync(value.Wallpaper) != value.Profile.Wallpaper)
+                        { ShowToast("This theme bundle is invalid or exceeds the wallpaper limits."); return; }
+                        if (!closed) Change(value.Profile);
+                    }
+                    else
+                    {
+                        var profile = draft;
+                        if (profile.Wallpaper is not { } id) { ShowToast("Select a wallpaper first, or export settings as JSON."); return; }
+                        var picker = new FileSavePicker { SuggestedFileName = "scarlett-appearance" };
+                        picker.FileTypeChoices.Add("Scarlett theme bundle", new[] { ".zip" });
+                        WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainHwnd);
+                        if (await picker.PickSaveFileAsync() is not { } file || closed) return;
+                        var bytes = await Task.Run(() => StudioAssets.ReadManaged(id));
+                        if (bytes == null) { ShowToast("The wallpaper file is missing or invalid."); return; }
+                        await FileIO.WriteBytesAsync(file, StudioBundle.Write(profile, bytes));
+                    }
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Appearance Studio] Bundle: {ex.GetType().Name}"); ShowToast("Could not transfer the theme bundle."); }
+            }
+
             async void Import()
             {
                 try
@@ -188,7 +294,7 @@ namespace Scarlett.Pages
                     picker.FileTypeChoices.Add("Appearance profile", new[] { ".json" });
                     WinRT.Interop.InitializeWithWindow.Initialize(picker, App.MainHwnd);
                     if (await picker.PickSaveFileAsync() is { } file && !closed)
-                        await FileIO.WriteTextAsync(file, StudioJson.Export(profile));
+                        await FileIO.WriteTextAsync(file, StudioJson.Export(profile with { Wallpaper = null }));
                 }
                 catch (Exception ex) { DebugLogger.Log($"[Appearance Studio] Export: {ex.Message}"); ShowToast("Could not export the appearance profile."); }
             }
@@ -242,6 +348,52 @@ namespace Scarlett.Pages
                     Detail = "Adjusts theme transition timings. Windows' animation preference takes priority." },
                     draft.MotionPercent != saved.MotionPercent);
 
+                string?[] tileChoices = [null, .. HomeTheme.All.Select(theme => theme.Id)];
+                string?[] positions = [null, .. QuickResumePositions];
+                AddOption(new PadRow { Label = "Home game artwork layout",
+                    Options = ["Use Home setting", .. HomeTheme.All.Select(theme => theme.Title)],
+                    Selected = () => Array.IndexOf(tileChoices, draft.HomeTiles),
+                    Choose = i => Change(draft with { HomeTiles = tileChoices[i] }),
+                    PreviewOption = i => HomePreview(draft.ResumePlacement ?? SettingsStore.Data.HomeQuickResume,
+                        HomeTheme.FromId(tileChoices[i] ?? SettingsStore.Data.HomeTileStyle)) },
+                    draft.HomeTiles != saved.HomeTiles);
+                AddOption(new PadRow { Label = "Quick Resume placement", Options = ["Use Home setting", .. QuickResumePositionLabels()],
+                    Selected = () => Array.IndexOf(positions, draft.ResumePlacement),
+                    Choose = i => Change(draft with { ResumePlacement = positions[i] }),
+                    PreviewOption = i => HomePreview(positions[i] ?? SettingsStore.Data.HomeQuickResume,
+                        HomeTheme.FromId(draft.HomeTiles ?? SettingsStore.Data.HomeTileStyle)) },
+                    draft.ResumePlacement != saved.ResumePlacement);
+                AddOption(new PadRow { Label = "Recent games shown", Stepper = true,
+                    Value = () => draft.RecentCount?.ToString() ?? "Use Home setting",
+                    Adjust = direction =>
+                    {
+                        int count = (draft.RecentCount ?? SettingsStore.Data.RecentCount) + direction;
+                        Change(draft with { RecentCount = count is >= 3 and <= 30 ? count : null });
+                    } }, draft.RecentCount != saved.RecentCount);
+                AddOption(new PadRow { Label = "Focus ring width", Options = ["Original", "2 px", "4 px", "6 px"],
+                    Selected = () => draft.RingWidth switch { 2 => 1, 4 => 2, 6 => 3, _ => 0 },
+                    Choose = i => Change(draft with { RingWidth = i > 0 ? 2 * i : null }) }, draft.RingWidth != saved.RingWidth);
+                AddOption(new PadRow { Label = "Focus ring corners", Options = ["Original", "Square", "Rounded", "Extra rounded"],
+                    Selected = () => draft.RingRadius switch { 0 => 1, 12 => 2, 24 => 3, _ => 0 },
+                    Choose = i => Change(draft with { RingRadius = i > 0 ? 12 * (i - 1) : null }) }, draft.RingRadius != saved.RingRadius);
+
+                AddOption(new PadRow { Label = "Choose a wallpaper", OpensPage = true, Invoke = PickWallpaper,
+                    Value = () => draft.Wallpaper == null ? "None" : "Custom PNG or JPEG",
+                    Detail = "Import a local image up to 8 MB. Wallpapers are dimmed for readability." },
+                    draft.Wallpaper != saved.Wallpaper);
+                AddOption(new PadRow { Label = "Wallpaper surfaces", Options = ["Home", "Library", "Home and Library"],
+                    Selected = () => draft.WallpaperScope switch { "library" => 1, "both" => 2, _ => 0 },
+                    Choose = i => Change(draft with { WallpaperScope = i switch { 1 => "library", 2 => "both", _ => null } }) },
+                    draft.WallpaperScope != saved.WallpaperScope);
+                AddOption(new PadRow { Label = "Wallpaper intensity", Options = ["Subtle", "Standard", "Strong"],
+                    Selected = () => draft.WallpaperStrength switch { 10 => 0, 18 => 2, _ => 1 },
+                    Choose = i => Change(draft with { WallpaperStrength = i switch { 0 => 10, 2 => 18, _ => null } }) },
+                    draft.WallpaperStrength != saved.WallpaperStrength);
+                AddOption(new PadRow { Label = "Wallpaper sizing", Options = ["Fill", "Fit"],
+                    Selected = () => draft.WallpaperFit ? 1 : 0,
+                    Choose = i => Change(draft with { WallpaperFit = i == 1 }) }, draft.WallpaperFit != saved.WallpaperFit);
+                AddOption(new PadRow { Label = "Remove wallpaper from draft", Invoke = () => Change(draft with { Wallpaper = null }) },
+                    draft.Wallpaper != saved.Wallpaper);
                 rows.AddRange(new PadRow[]
                 {
                     new() { Label = "Before and after", Value = () => showOriginal ? "Saved" : "Draft",
@@ -251,7 +403,9 @@ namespace Scarlett.Pages
                     new() { Label = "Restore Original Scarlett as draft", Invoke = () => Change(StudioProfile.Original) },
                     new() { Label = "Save draft as a named profile", Invoke = SaveNamed },
                     new() { Label = "Import profile into draft", Invoke = Import },
-                    new() { Label = "Export draft profile", Invoke = Export },
+                    new() { Label = "Export draft settings as JSON", Invoke = Export },
+                    new() { Label = "Import theme bundle", Invoke = () => TransferBundle(true) },
+                    new() { Label = "Export theme bundle with wallpaper", Invoke = () => TransferBundle(false) },
                     new() { Label = "Apply appearance", Invoke = () =>
                     {
                         if (!StudioStore.Save(StudioStore.Current with { Active = draft == StudioProfile.Original ? null : draft }))

@@ -50,7 +50,7 @@ namespace Scarlett.Controls
         {
             List = new PadList(settingsRows);
             Side = side;
-            Background = new SolidColorBrush(Palette.Alpha(Palette.Surface, 0xF5));
+            Background = TokenResources.Shared("StudioPanelBrush");
             Padding = side == PanelSide.Full ? new Thickness(120, 56, 120, 32) : new Thickness(24, 40, 24, 28);
             if (side != PanelSide.Full)
             {

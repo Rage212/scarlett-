@@ -6,13 +6,16 @@ using System.Text.Json.Serialization;
 
 namespace Scarlett.Theming
 {
-    internal sealed record StudioProfile(string Name, uint? Background, uint? Surface, uint? Accent, uint? Focus, int? LibraryColumns = null, int? MotionPercent = null)
+    internal sealed record StudioProfile(string Name, uint? Background, uint? Surface, uint? Accent, uint? Focus, int? LibraryColumns = null, int? MotionPercent = null,
+        string? HomeTiles = null, string? ResumePlacement = null, int? RecentCount = null, int? RingWidth = null, int? RingRadius = null,
+        string? Wallpaper = null, string? WallpaperScope = null, int? WallpaperStrength = null, bool WallpaperFit = false)
     {
+        internal static readonly StudioProfile Signature = new("Aurora", 0x0C1422, 0x172638, 0x73E1D1, 0xB5FBFF);
         internal static readonly StudioProfile Original = new("Original Scarlett", null, null, null, null);
         internal static IReadOnlyList<StudioProfile> Presets { get; } = Array.AsReadOnly(new[]
         {
             Original,
-            new StudioProfile("Aurora", 0x0C1422, 0x172638, 0x73E1D1, 0xB5FBFF),
+            Signature,
             new StudioProfile("OLED", 0x000000, 0x151515, 0xA5E8B4, 0xFFFFFF),
             new StudioProfile("Crimson", 0x160B11, 0x321520, 0xFFA5AE, 0xFFE0E5),
             new StudioProfile("Midnight", 0x100B22, 0x251A3F, 0xC9ADFF, 0xF2E4FF),
@@ -24,6 +27,11 @@ namespace Scarlett.Theming
 
         internal bool IsValid()
         {
+            if ((Wallpaper != null && !ValidAssetId(Wallpaper)) || WallpaperScope is not (null or "home" or "library" or "both")
+                || WallpaperStrength is not (null or 10 or 15 or 18)) return false;
+            if (HomeTiles is not (null or "square" or "wide" or "square-fixed" or "portrait" or "portrait-fixed") ||
+                ResumePlacement is not (null or "row" or "strip" or "dock") ||
+                RecentCount is < 3 or > 30 || RingWidth is < 2 or > 6 || RingRadius is < 0 or > 24) return false;
             if (LibraryColumns is not (null or 4 or 6 or 8) || MotionPercent is not (null or 0 or 50 or 100 or 125)) return false;
             if (string.IsNullOrWhiteSpace(Name) || Name.Length > 40 || Name != Name.Trim()) return false;
             foreach (char c in Name) if (char.IsControl(c)) return false;
@@ -38,6 +46,14 @@ namespace Scarlett.Theming
             }
             // When the background is tinted, the Home Play glyph also uses it against a light button.
             return Contrast(Background ?? 0x0A0A0A, 0xF2F2F2) >= 4.5;
+        }
+
+        internal static bool ValidAssetId(string id)
+        {
+            if (id.Length != 64) return false;
+            foreach (char c in id)
+                if (c is not (>= '0' and <= '9' or >= 'A' and <= 'F')) return false;
+            return true;
         }
 
         internal static bool TryHex(string input, out uint value)
@@ -76,8 +92,9 @@ namespace Scarlett.Theming
         internal static string Write(StudioDocument document) => JsonSerializer.Serialize(document, Options);
         internal static string Export(StudioProfile profile) => JsonSerializer.Serialize(new Exchange(1, profile), Options);
 
-        internal static StudioProfile? Import(string text) =>
-            Read<Exchange>(text) is { Version: 1, Profile: { } profile } && profile.IsValid() ? profile : null;
+        internal static StudioProfile? Import(string text, bool allowWallpaper = false) =>
+            Read<Exchange>(text) is { Version: 1, Profile: { } profile } &&
+                (allowWallpaper || profile.Wallpaper == null) && profile.IsValid() ? profile : null;
 
         internal static StudioDocument? ReadDocument(string text)
         {

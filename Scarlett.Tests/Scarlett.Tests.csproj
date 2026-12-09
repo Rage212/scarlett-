@@ -16,6 +16,7 @@
 
   <!-- Compile the launcher's platform-independent sources without loading WinUI. -->
   <ItemGroup>
+    <Compile Include="../Scarlett/Theming/StudioBundle.cs" Link="Theming/StudioBundle.cs" />
     <Compile Include="../Scarlett/Theming/StudioProfile.cs" Link="Theming/StudioProfile.cs" />
     <Compile Include="../Scarlett/Services/ControllerMenuShortcut.cs" Link="Services/ControllerMenuShortcut.cs" />
     <Compile Include="../Scarlett/Services/WindowsControllerShortcuts.cs" Link="Services/WindowsControllerShortcuts.cs" />

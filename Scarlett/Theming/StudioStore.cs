@@ -18,6 +18,10 @@ namespace Scarlett.Theming
                 var current = Read(path);
                 var recovered = current ?? Read(path + ".backup");
                 if (recovered != null) Current = recovered;
+                else if (!File.Exists(path) && !File.Exists(path + ".backup") &&
+                    !File.Exists(Path.Combine(Path.GetDirectoryName(path)!, "scarlett-settings.json")))
+                    Save(Current with { Active = StudioProfile.Signature });
+
                 if (current == null && (recovered != null || File.Exists(path)))
                     DebugLogger.Log("[Appearance Studio] Invalid profile store; loaded a safe appearance.");
             }

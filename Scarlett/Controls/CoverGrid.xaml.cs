@@ -348,6 +348,12 @@ namespace Scarlett.Controls
             return true;
         }
 
+        internal void SetStudioRing(int? width, int? radius)
+        {
+            Ring.BorderThickness = new Thickness(width ?? Shape.FocusRingWidthLarge);
+            Ring.CornerRadius = radius is int value ? new CornerRadius(value) : Shape.CornerFocusRing;
+        }
+
         public void BringIntoView(bool animate)
         {
             if (!_active || !IsLoaded || Index >= _items.Count) return;
