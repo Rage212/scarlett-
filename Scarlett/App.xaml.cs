@@ -80,7 +80,8 @@ namespace Scarlett
             DebugLogger.Log($"[App] launched: xboxMode={inXboxMode} link={_openedFromLink}");
             UpdateCheck.CleanUpInstallers();
 
-            bool devSkip = !inXboxMode && !_openedFromLink && (DevLoopSkipsXboxMode() || DevPreview.Active);
+            // The side-by-side appearance preview opens on the desktop without requesting an Xbox Mode switch.
+            bool devSkip = !inXboxMode;
             if (!SettingsStore.Data.OnboardingCompleted)
             {
                 // First run, usually opened from Scarlett Setup: come to the front, then let setup close.
@@ -127,7 +128,7 @@ namespace Scarlett
         {
             try
             {
-                if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\Scarlett.Shown", out var shown))
+                if (System.Threading.EventWaitHandle.TryOpenExisting(@"Local\ScarlettStudioPreview.Shown", out var shown))
                     using (shown) shown.Set();
             }
             catch (Exception ex) { DebugLogger.Log($"[App] setup signal failed: {ex.Message}"); }

@@ -30,6 +30,10 @@ namespace Scarlett.Theming
             resources["TokenTextBrush"] = Palette.Paint(Palette.Text);
             resources["TokenHairlineBrush"] = Palette.Paint(Palette.LightAt(Opacity.Hairline));
 
+            resources["StudioBackgroundBrush"] = Palette.Paint(Palette.Background);
+            resources["StudioPlainBrush"] = Palette.Paint(Palette.BackgroundPlain);
+            resources["StudioSurfaceBrush"] = Palette.Paint(Palette.Surface);
+
             // Shared brushes that follow the color choices
             resources[AccentBrushKey] = Palette.Paint(Palette.Accent);
             resources[AccentMutedBrushKey] = Palette.Paint(Palette.AccentMuted);
@@ -53,6 +57,9 @@ namespace Scarlett.Theming
         // Palette.Changed is raised on the UI thread (Appearance), where the brushes live.
         private static void Follow()
         {
+            Shared("StudioBackgroundBrush").Color = Palette.Background;
+            Shared("StudioPlainBrush").Color = Palette.BackgroundPlain;
+            Shared("StudioSurfaceBrush").Color = Palette.Surface;
             Shared(AccentBrushKey).Color = Palette.Accent;
             Shared(AccentMutedBrushKey).Color = Palette.AccentMuted;
             Shared(AccentDimBrushKey).Color = Palette.AccentDim;

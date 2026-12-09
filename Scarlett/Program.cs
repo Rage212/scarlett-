@@ -14,7 +14,7 @@ namespace Scarlett
     /// </summary>
     public static class Program
     {
-        private const string InstanceKey = "Scarlett";
+        private const string InstanceKey = "ScarlettStudioPreview";
 
         [STAThread]
         public static int Main(string[] args)
@@ -75,7 +75,7 @@ namespace Scarlett
                     return default;
 
                 var uri = protocol.Uri;
-                if (uri.Scheme.Equals("scarlett", StringComparison.OrdinalIgnoreCase))
+                if (uri.Scheme.Equals("scarlett-studio", StringComparison.OrdinalIgnoreCase))
                     return new Request(null, FromLink: true);
 
                 // Game Bar's Home and Library buttons.

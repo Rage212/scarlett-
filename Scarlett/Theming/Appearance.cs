@@ -21,6 +21,7 @@ namespace Scarlett.Theming
         internal static void Start()
         {
             _ui = DispatcherQueue.GetForCurrentThread();
+            StudioStore.Load();
             Apply();
             try
             {
@@ -58,6 +59,24 @@ namespace Scarlett.Theming
             Palette.ApplyChoices(accent ?? Accent, highlight ?? Highlight);
 
         /// <summary>Shows the saved choices.</summary>
-        internal static void Apply() => Palette.ApplyChoices(Accent, Highlight);
+        private static StudioProfile? _draft;
+
+        internal static void PreviewStudio(StudioProfile? profile)
+        {
+            _draft = profile;
+            Apply();
+        }
+
+        internal static StudioProfile? Studio => _draft ?? StudioStore.Current.Active;
+
+        internal static void Apply()
+        {
+            bool animations = true;
+            try { animations = _windows?.AnimationsEnabled ?? new UISettings().AnimationsEnabled; }
+            catch { /* Keep the selected profile on systems without UISettings. */ }
+            Motion.Scale = animations ? (Studio?.MotionPercent ?? 100) / 100d : 0;
+            Palette.Resolve(Accent, Highlight, out var accent, out var muted, out var dim, out var focus);
+            Palette.ApplyStudio(Studio, accent, muted, dim, focus);
+        }
     }
 }

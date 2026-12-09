@@ -48,7 +48,7 @@
         </Style>
     </UserControl.Resources>
 
-    <Grid x:Name="Root" Background="{x:Bind t:Palette.Paint(t:Palette.Background)}">
+    <Grid x:Name="Root" Background="{StaticResource StudioBackgroundBrush}">
 
         <!-- ── Backdrops ───────────────────────────────────────────── -->
         <Grid x:Name="HomeBackdrop">
@@ -84,7 +84,7 @@
                 </Rectangle.Fill>
             </Rectangle>
         </Grid>
-        <Grid x:Name="PlainBackdrop" Background="{x:Bind t:Palette.Paint(t:Palette.BackgroundPlain)}" Opacity="0"/>
+        <Grid x:Name="PlainBackdrop" Background="{StaticResource StudioPlainBrush}" Opacity="0"/>
         <controls:AmbientBackdrop x:Name="AmbientBackdrop" Opacity="0"/>
 
         <!-- ── Home ────────────────────────────────────────────────── -->
@@ -359,7 +359,7 @@
         <StackPanel x:Name="FooterHints" Orientation="Horizontal" Spacing="22" Height="48" Padding="40,0" HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
 
         <!-- ── Game page: one page for every game (play / install / buy / download / loading) ── -->
-        <Grid x:Name="GamePageOverlay" Background="{x:Bind t:Palette.Paint(t:Palette.Background)}" Opacity="0" IsHitTestVisible="False" RequestedTheme="Dark">
+        <Grid x:Name="GamePageOverlay" Background="{StaticResource StudioBackgroundBrush}" Opacity="0" IsHitTestVisible="False" RequestedTheme="Dark">
             <Image x:Name="GpArt" Stretch="UniformToFill"/>
             <Rectangle>
                 <Rectangle.Fill>

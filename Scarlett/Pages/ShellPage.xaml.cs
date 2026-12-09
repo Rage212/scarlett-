@@ -277,6 +277,7 @@ namespace Scarlett.Pages
                 {
                     ShowToast(result switch
                     {
+                        UpdateCheck.State.Preview => UpdateCheck.StatusText,
                         UpdateCheck.State.UpToDate => L10n.Get("ScarlettIsUpToDate"),
                         UpdateCheck.State.MissingInstaller => L10n.Get("NoVerifiedInstallerForThisDevice"),
                         _ => L10n.Get("CouldntCheckGitHubForUpdates"),

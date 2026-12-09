@@ -1,10 +1,10 @@
 # Builds the app and the Command Center widget (Release, x64) on every push and pull request.
-# Packages are not signed here: releases are made with scripts/package.ps1 and the release certificate.
+# The isolated Appearance Studio branch builds test packages without publishing a release.
 name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, appearance-studio-v0.2.2]
   pull_request:
   workflow_dispatch:
 
@@ -34,8 +34,42 @@ jobs:
       - name: Run unit tests
         run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release
 
+      - name: Validate design tokens
+        run: python scripts/check-tokens.py
+
       - name: Build app
+        if: github.ref_name != 'appearance-studio-v0.2.2'
         run: msbuild Scarlett\Scarlett.csproj /restore /m /v:minimal /nologo /p:Configuration=Release /p:Platform=x64 /p:RuntimeIdentifier=win-x64
 
       - name: Build Command Center widget
+        if: github.ref_name != 'appearance-studio-v0.2.2'
         run: msbuild ScarlettWidget\ScarlettWidget.csproj /restore /m /v:minimal /nologo /p:Configuration=Release /p:Platform=x64 /p:AppxPackageSigningEnabled=false
+
+      - name: Build isolated Windows preview
+        if: github.ref_name == 'appearance-studio-v0.2.2'
+        shell: powershell
+        run: |
+          $certificate = New-SelfSignedCertificate -Type Custom -Subject 'CN=Rage212 Scarlett Studio Preview' -KeyAlgorithm RSA -KeyLength 2048 -HashAlgorithm SHA256 `
+            -KeyExportPolicy NonExportable -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My `
+            -NotAfter (Get-Date).AddYears(1) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}')
+          .\scripts\package.ps1 -Platform x64 -PreviewPackages
+      - uses: actions/upload-artifact@v4
+        if: github.ref_name == 'appearance-studio-v0.2.2'
+        with:
+          name: Scarlett Studio Preview x64
+          path: dist/ScarlettStudioPreview-*-x64.zip
+          if-no-files-found: error
+
+  studio-smoke:
+    if: github.ref_name == 'appearance-studio-v0.2.2'
+    needs: build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: Scarlett Studio Preview x64
+          path: preview
+      - name: Launch packaged Scarlett with fresh, custom and corrupt appearance settings
+        shell: powershell
+        run: .\scripts	est-studio-preview.ps1 -Zip (Get-ChildItem preview -Filter '*.zip').FullName

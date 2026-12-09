@@ -10,11 +10,13 @@
 #   Export-PfxCertificate -Cert Cert:\CurrentUser\My\<thumbprint> -FilePath ScarlettDev.pfx -Password (Read-Host -AsSecureString)
 # and never commit the .pfx. Users trust only the public .cer that ships inside the installer.
 param(
-    [ValidateSet('x64', 'ARM64')] [string]$Platform = 'x64'
+    [ValidateSet('x64', 'ARM64')] [string]$Platform = 'x64',
+    [switch]$PreviewPackages
 )
 $ErrorActionPreference = 'Stop'
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
-$publisher = 'CN=ScarlettDev'
+$publisher = 'CN=Rage212 Scarlett Studio Preview'
+if (-not $PreviewPackages) { throw 'Use -PreviewPackages for the isolated Appearance Studio build.' }
 
 # ── Version (from the app manifest) ─────────────────────────────────────────
 [xml]$manifest = Get-Content (Join-Path $root 'Scarlett\Package.appxmanifest')
@@ -85,8 +87,8 @@ function Find-Package([string]$dir, [string]$pattern) {
     if (-not $found) { throw "No package matching $pattern in $dir" }
     $found
 }
-Copy-Item (Find-Package (Join-Path $work 'app') "Scarlett_*_$arch.msix").FullName (Join-Path $out "Scarlett_${short}_$arch.msix")
-Copy-Item (Find-Package (Join-Path $work 'widget') "ScarlettWidget_*_$arch.msix").FullName (Join-Path $out "ScarlettWidget_${short}_$arch.msix")
+Copy-Item (Find-Package (Join-Path $work 'app') "$($manifest.Package.Identity.Name)_*_$arch.msix").FullName (Join-Path $out "Scarlett_${short}_$arch.msix")
+Copy-Item (Find-Package (Join-Path $work 'widget') "$($widgetManifest.Package.Identity.Name)_*_$arch.msix").FullName (Join-Path $out "ScarlettWidget_${short}_$arch.msix")
 
 # Framework packages both need (Windows App Runtime, VC libs, .NET Native): only this architecture.
 Get-ChildItem $work -Recurse -Include *.appx, *.msix |
@@ -96,20 +98,8 @@ Get-ChildItem $work -Recurse -Include *.appx, *.msix |
 
 Export-Certificate -Cert $cert -FilePath (Join-Path $out 'Scarlett.cer') | Out-Null
 
-# ── Installer exe ───────────────────────────────────────────────────────────
-Write-Host '==> Building ScarlettSetup.exe'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
-$payload = Join-Path $work 'payload.zip'
-[IO.Compression.ZipFile]::CreateFromDirectory($out, $payload, [IO.Compression.CompressionLevel]::Fastest, $false)
-$setupOut = Join-Path $work 'setup'
-& dotnet build (Join-Path $root 'Installer\ScarlettSetup.csproj') -c Release -nologo -v:minimal "-p:Payload=$payload" "-p:Version=$short" -o $setupOut
-if ($LASTEXITCODE -ne 0) { throw 'Build failed: Installer\ScarlettSetup.csproj' }
-$exe = Join-Path $dist "ScarlettSetup-$short-$arch.exe"
-Remove-Item $exe -ErrorAction SilentlyContinue
-Copy-Item (Join-Path $setupOut 'ScarlettSetup.exe') $exe
-
-# The app package on its own too, for reinstalling just Scarlett while testing (leaves the widget and its Game Bar pin alone).
-Copy-Item (Join-Path $out "Scarlett_${short}_$arch.msix") (Join-Path $dist "Scarlett_${short}_$arch.msix") -Force
-
-Remove-Item $work -Recurse -Force
-Write-Host ("==> Done: $exe ({0:N0} MB)" -f ((Get-Item $exe).Length / 1MB))
+Copy-Item (Join-Path $root 'docs\appearance-studio-testing.md') $out
+$archive = Join-Path $dist "ScarlettStudioPreview-$short-$arch.zip"
+Remove-Item $archive -Force -ErrorAction SilentlyContinue
+Compress-Archive -Path (Join-Path $out '*') -DestinationPath $archive
+Write-Host "Preview packages: $archive"

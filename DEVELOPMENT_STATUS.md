@@ -1,0 +1,21 @@
+# Scarlett Studio Preview
+
+## Baseline and branch
+
+The pinned baseline is official Scarlett v0.2.2, commit `46ddb9eb235d9aa06cdf77035eb7b5793bde609f`. GitHub reported v0.2.2 as the latest upstream release on 9 December 2026. Development is on `Rage212/scarlett-:appearance-studio-v0.2.2`. The [baseline Windows build](https://github.com/Rage212/scarlett-/actions/runs/48310121388) passed the existing suite and built the WinUI app and UWP widget. The baseline Linux run passed 1,604 tests and failed 19 Windows ACL and path-dependent cases. This checkpoint passes 1,610 on Linux with the same 19 failures.
+
+## Architecture audit
+
+Upstream has shared `Palette`, `Tokens`, `TokenResources` and widget-compatible `SharedTokens`. It already supports Home tile themes and layouts, multiple Settings layouts, user accent and focus swatches, per-game artwork, and a virtualized CoverGrid. The controller uses the shared PadList and SettingsView navigation. Quick Access and Game Bar have distinct rendering paths. Some XAML bindings and code-created brushes capture a colour when constructed. Live Studio surface updates are wired to shared resources; broader token coverage remains to be verified.
+
+## First Studio checkpoint
+
+Open Settings → Appearance Studio → Edit appearance. This checkpoint provides seven dark-side presets, four independently editable colours, basic/advanced presentation, search and changed controls, a reversible draft, comparison, undo/redo, named saved profiles, profile management, bounded versioned JSON import/export, three Library densities, and a motion adjustment. Dark-surface validation respects the contrast needs of existing light foreground text. The original settings store is separate. Corrupt Studio preferences use the previous valid file when available and the upstream appearance otherwise.
+
+The CI preview has a distinct app and widget identity and an ephemeral preview signer. Its in-app update and repair actions do not fetch upstream installers. The preview launches without requesting an Xbox Mode switch. See [their installation and test procedure](docs/appearance-studio-testing.md).
+
+## Next checkpoint
+
+First verify the packaged CI build and the three startup probes. Then extend layout profiles to the existing Home module and tile-layout services and carry Studio surface tokens into Settings and Quick Access. Inspect live changes across the widget and backdrop gradients. Record controller focus and navigation results on the actual handheld.
+
+Still open are broader typography and controller geometry, complete presets including a verified Light theme, Home module reordering, list and detail layout variants, Studio-specific per-title artwork controls, wallpaper and media, audio, media bundles, overlay layout and HUD controls, screenshots, and physical Xbox Mode and game/sleep checks. No existing-install upgrade or public release is planned until the preview is validated and the user approves the release.

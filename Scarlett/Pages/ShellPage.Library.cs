@@ -142,6 +142,20 @@ namespace Scarlett.Pages
             catch (Exception ex) { DebugLogger.Log($"[CRASH/library] {ex}"); }
         }
 
+        private int _studioLibraryColumns = 6;
+
+        private void ApplyStudioLibraryLayout(bool squareCells)
+        {
+            int columns = Appearance.Studio?.LibraryColumns ?? 6;
+            if (squareCells == _libSquareCells && columns == _studioLibraryColumns) return;
+            _libSquareCells = squareCells;
+            _studioLibraryColumns = columns;
+            if (squareCells) LibGrid.SetAspectColumns(5, 1);
+            else if (columns == 6) LibGrid.SetColumns(6, 150, 232);
+            else LibGrid.SetAspectColumns(columns, 150d / 232d);
+            if (LibGrid.IsLoaded) DispatcherQueue.TryEnqueue(() => LibGrid.BringIntoView(animate: false));
+        }
+
         private void BuildLibraryCore()
         {
             _libRail.Clear();
@@ -179,12 +193,7 @@ namespace Scarlett.Pages
             string query = LibrarySearch.Query;
             // Cartridges and cases come wide and tall: the Emulated list uses square cells so both fit.
             bool squareCells = entry.Kind == RailKind.Emulated && !SettingsStore.Data.HideEmulatedCartridges;
-            if (squareCells != _libSquareCells)
-            {
-                _libSquareCells = squareCells;
-                if (squareCells) LibGrid.SetAspectColumns(5, 1);
-                else LibGrid.SetColumns(6, 150, 232);
-            }
+            ApplyStudioLibraryLayout(squareCells);
             if (entry.Kind == RailKind.Hidden)
             {
                 var hidden = LibraryService.Hidden.Where(g => LibraryCatalog.MatchesSearch(g.Name, query)).ToList();

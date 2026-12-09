@@ -22,12 +22,9 @@ namespace Scarlett.Services
         /// <summary>The Scarlett Discord server's invite (Settings → Updates and about → Scarlett on Discord).</summary>
         public const string DiscordInvite = "https://discord.gg/aXgXAAMtWu";
 
-        private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
         private static readonly HttpClient Http = CreateClient();
-        private static readonly SemaphoreSlim OneAtATime = new(1, 1);
-        private static DateTime _lastCheck = DateTime.MinValue;
 
-        public enum State { NotChecked, UpToDate, Available, MissingInstaller, Failed }
+        public enum State { NotChecked, UpToDate, Available, MissingInstaller, Failed, Preview }
 
         public static State Status { get; private set; } = State.NotChecked;
 
@@ -46,6 +43,7 @@ namespace Scarlett.Services
 
         public static string StatusText => Status switch
         {
+            State.Preview => "Updates are disabled in this isolated preview.",
             State.Available => L10n.Format("0Available", AvailableRelease?.Version),
             State.MissingInstaller => L10n.Get("InstallerUnavailable"),
             State.UpToDate => L10n.Get("UpToDate"),
@@ -54,43 +52,11 @@ namespace Scarlett.Services
         };
 
         /// <summary>Returns the current status, asking GitHub first if the last check is old (or force is set).</summary>
-        public static async Task<State> CheckAsync(bool force = false)
-        {
-            if (!force && DateTime.UtcNow - _lastCheck < Interval) return Status;
-            await OneAtATime.WaitAsync();
-            try
-            {
-                if (!force && DateTime.UtcNow - _lastCheck < Interval) return Status;
-                _lastCheck = DateTime.UtcNow;
-                AvailableRelease = null;
+        public static Task<State> CheckAsync(bool force = false) =>
+            Task.FromResult(Status = State.Preview);
 
-                using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
-                if (!response.IsSuccessStatusCode)
-                {
-                    DebugLogger.Log($"[Update] GitHub answered {(int)response.StatusCode}");
-                    return Status = State.Failed;
-                }
-
-                using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-                (Status, AvailableRelease) = ReadRelease(json.RootElement, Installed, RuntimeInformation.ProcessArchitecture);
-                DebugLogger.Log($"[Update] installed {Installed}, GitHub tag {json.RootElement.GetProperty("tag_name")}: {Status}");
-                return Status;
-            }
-            catch (Exception ex)
-            {
-                DebugLogger.Log($"[Update] check failed: {ex.Message}");
-                return Status = State.Failed;
-            }
-            finally { OneAtATime.Release(); }
-        }
-
-        internal static async Task<Release?> RepairReleaseAsync()
-        {
-            using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases/latest");
-            response.EnsureSuccessStatusCode();
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
-            return ReadRelease(json.RootElement, Installed, RuntimeInformation.ProcessArchitecture, allowCurrent: true).Item2;
-        }
+        internal static Task<Release?> RepairReleaseAsync() =>
+            Task.FromResult<Release?>(null);
 
         internal static (State, Release?) ReadRelease(JsonElement release, Version installed, Architecture architecture, bool allowCurrent = false)
         {

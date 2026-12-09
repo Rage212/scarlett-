@@ -191,6 +191,7 @@ namespace Scarlett.Pages
         private IReadOnlyList<SettingsView.Category> RailCategories() => new SettingsView.Category[]
         {
             new(HomeId, L10n.Get("Home"), "\uE80F", HomeRows(), HomeSummary),
+            new("appearance-studio", "Appearance Studio", "\uE790", AppearanceStudioRows()),
             new(PerformanceId, L10n.Get("Performance"), "\uE945", PerformanceRows(), PerformanceSummary),
             new(InGameId, L10n.Get("InGame"), "\uE7FC", InGameRows(), InGameSummary),
             new(OverlayId, L10n.Get("Overlay"), "\uE9D9", OverlaySettingsRows(), OverlaySummary),
@@ -212,6 +213,7 @@ namespace Scarlett.Pages
         internal IReadOnlyList<SettingsView.Category> HubCategories() => new SettingsView.Category[]
         {
             new(HomeId, L10n.Get("Home"), "\uE80F", HomeRows(), HomeSummary),
+            new("appearance-studio", "Appearance Studio", "\uE790", AppearanceStudioRows()),
             new(QuickResumeId, L10n.Get("QuickResume"), "\uE768", QuickResumeRows(), QuickResumeSummary),
             new(SleepId, L10n.Get("Sleep"), "\uE708", SleepSettingsRows(header: false), SleepSummary),
             new(InGameId, L10n.Get("InGame"), "\uE7FC", InGameRows(), InGameSummary),
