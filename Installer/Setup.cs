@@ -48,8 +48,8 @@ namespace ScarlettSetup
 
         public Step Certificate { get; } = new Step("Trust Scarlett’s signing certificate", 15);
         public Step Frameworks { get; } = new Step("Windows App Runtime and other frameworks", 20);
-        public Step App { get; } = new Step("Scarlett", 55);
-        public Step Widget { get; } = new Step("Scarlett Command Center (Game Bar widget)", 10);
+        public Step App { get; } = new Step("Scarlett Studio Preview", 55);
+        public Step Widget { get; } = new Step("Studio Command Center (Game Bar widget)", 10);
         public IReadOnlyList<Step> Steps => new[] { Certificate, Frameworks, App, Widget };
 
         /// <summary>Raised (on a worker thread) whenever a step or the overall progress changes.</summary>
@@ -138,10 +138,11 @@ namespace ScarlettSetup
             {
                 await Task.Run(() =>
                 {
+                    using var certificate = ReadEmbeddedCertificate();
                     Unpack();
                     // One Windows approval covers both admin jobs: trusting the certificate, and Developer Mode while
                     // Scarlett itself installs (released again right after that step, or if setup stops).
-                    using (StartElevatedHelper())
+                    using (StartElevatedHelper(certificate))
                     {
                         InstallFrameworks();
                         WasUpdate = InstalledVersion(PackageName) != null;
@@ -207,10 +208,9 @@ namespace ScarlettSetup
         /// Starts the admin helper when anything needs admin rights, behind one Windows approval. Returns null when nothing
         /// does. Disposing it lets the helper put Developer Mode back and waits for that.
         /// </summary>
-        private IDisposable StartElevatedHelper()
+        private IDisposable StartElevatedHelper(X509Certificate2 certificate)
         {
-            bool needCertificate, needDeveloperMode = !DeveloperModeOn;
-            using (var cert = ReadEmbeddedCertificate()) needCertificate = !IsCertificateTrusted(cert);
+            bool needCertificate = !IsCertificateTrusted(certificate), needDeveloperMode = !DeveloperModeOn;
             if (!needCertificate && !needDeveloperMode)
             {
                 Finish(Certificate, "Already trusted");
@@ -243,9 +243,8 @@ namespace ScarlettSetup
             {
                 while (!ready.WaitOne(200))
                     if (helper == null || helper.HasExited) break;
-                if (needCertificate)
-                    using (var cert = ReadEmbeddedCertificate())
-                        if (!IsCertificateTrusted(cert)) throw new SetupException("Windows couldn’t trust Scarlett’s signing certificate.");
+                if (needCertificate && !IsCertificateTrusted(certificate))
+                    throw new SetupException("Windows couldn’t trust Scarlett’s signing certificate.");
                 if (needDeveloperMode && !DeveloperModeOn)
                     throw new SetupException("Setup couldn’t turn on Developer Mode, which Windows needs while Scarlett installs. "
                         + "Turn it on in Settings › System › For developers, run setup again, and turn it off afterwards if you like.");
@@ -486,7 +485,7 @@ namespace ScarlettSetup
         private static string AddPackage(string path, bool forceShutdown)
         {
             var (_, output) = PowerShell(
-                "$ErrorActionPreference = 'Stop'; try { Add-AppxPackage -Path " + Quote(path) + (forceShutdown ? " -ForceApplicationShutdown" : "") +
+                "$ErrorActionPreference = 'Stop'; try { Add-AppxPackage -Path " + Quote(path) + (forceShutdown ? " -ForceTargetApplicationShutdown" : "") +
                 "; 'SCARLETT-OK' } catch { 'SCARLETT-ERR ' + $_.Exception.Message }");
             if (output.Contains("SCARLETT-OK")) return null;
             int i = output.IndexOf("SCARLETT-ERR ", StringComparison.Ordinal);
