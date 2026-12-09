@@ -2,7 +2,7 @@
 
 ## Baseline and branch
 
-The pinned baseline is official Scarlett v0.2.2, commit `46ddb9eb235d9aa06cdf77035eb7b5793bde609f`. GitHub reported v0.2.2 as the latest upstream release on 9 December 2026. Development is on `Rage212/scarlett-:appearance-studio-v0.2.2`. The [baseline Windows build](https://github.com/Rage212/scarlett-/actions/runs/48310121388) passed the existing suite and built the WinUI app and UWP widget. The baseline Linux run passed 1,604 tests and failed 19 Windows ACL and path-dependent cases. The first Studio checkpoint passed 1,610 on Linux with the same 19 failures.
+The pinned baseline is official Scarlett v0.2.2, commit `46ddb9eb235d9aa06cdf77035eb7b5793bde609f`. GitHub reported v0.2.2 as the latest upstream release on 9 December 2026. Development is on `Rage212/scarlett-:appearance-studio-v0.2.2`. The [baseline Windows build](https://github.com/Rage212/scarlett-/actions/runs/48310121388) passed the existing suite and built the WinUI app and UWP widget. The baseline Linux run passed 1,604 tests and failed 19 Windows ACL and path-dependent cases. The current Linux suite passes 1,612 with the same 19 baseline failures. All eight Studio tests pass.
 
 ## Architecture audit
 
@@ -16,7 +16,7 @@ The CI preview has a distinct app and widget identity and an ephemeral preview s
 
 ## Second Studio checkpoint
 
-Home profiles can set tile art, Quick Resume placement, and recent-game count independently of base Home preferences. Focus-ring width and corners apply to Home and the Library grid. New preview installations start with Aurora. Studio also offers static Home and Library wallpaper with fit/fill and bounded intensity, plus portable ZIP bundles with a single validated PNG or JPEG. The first Studio packaging run failed in the Windows packaging step. GitHub denied log download, so the workflow now annotates packaging exceptions and MSBuild errors directly.
+Home profiles can set tile art, Quick Resume placement, and recent-game count independently of base Home preferences. Focus-ring width and corners apply to Home and the Library grid. New preview installations start with Aurora. Studio also offers static Home and Library wallpaper with fit/fill and bounded intensity, plus portable ZIP bundles with a single validated PNG or JPEG. The [second Windows build](https://github.com/Rage212/scarlett-/actions/runs/48312155886) packaged the app and widget. Its smoke step failed before a verified shell launch. The new smoke script uses the original installer’s developer deployment setup on the disposable runner, restores the runner policy afterward, and annotates failures directly.
 
 ## Third Studio checkpoint
 

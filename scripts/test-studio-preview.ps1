@@ -1,76 +1,92 @@
 param([Parameter(Mandatory)][string]$Zip, [string]$Screenshots)
 $ErrorActionPreference = 'Stop'
-$root = Join-Path $env:RUNNER_TEMP 'ScarlettStudioPreview'
-Expand-Archive -LiteralPath $Zip -DestinationPath $root
-Import-Certificate -FilePath (Join-Path $root 'Scarlett.cer') -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-$dependencies = @(Get-ChildItem (Join-Path $root 'Dependencies') -File -ErrorAction SilentlyContinue |
-    Where-Object Extension -in '.appx','.msix' | ForEach-Object FullName)
-foreach ($pattern in 'Scarlett_*.msix','ScarlettWidget_*.msix') {
-    $package = Get-ChildItem $root -Filter $pattern
-    if (@($package).Count -ne 1) { throw "Expected one package matching $pattern." }
-    if ($dependencies.Count) { Add-AppxPackage -Path $package.FullName -DependencyPath $dependencies }
-    else { Add-AppxPackage -Path $package.FullName }
-}
-
-$app = Get-AppxPackage -Name Rage212.ScarlettStudio
-$widget = Get-AppxPackage -Name Rage212.ScarlettStudioWidget
-if (!$app -or !$widget) { throw 'Preview packages did not register.' }
-$data = Join-Path $env:LOCALAPPDATA "Packages\$($app.PackageFamilyName)\LocalState"
-New-Item $data -ItemType Directory -Force | Out-Null
-$profile = Join-Path $data 'appearance-studio.json'
-$signal = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::ManualReset, 'Local\ScarlettStudioPreview.Shown')
-function Save-PreviewScreenshot([string]$name) {
-    if (!$Screenshots -or !$name) { return }
-    try {
-        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-        if (-not ('StudioScreenshot.Native' -as [type])) {
-            Add-Type -Name Native -Namespace StudioScreenshot -MemberDefinition @'
-[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
-[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
-'@
-        }
-        $active = [StudioScreenshot.Native]::GetForegroundWindow()
-        [uint32]$windowProcess = 0
-        [StudioScreenshot.Native]::GetWindowThreadProcessId($active, [ref]$windowProcess) | Out-Null
-        if (!$windowProcess) { return }
-        $process = Get-Process -Id $windowProcess -ErrorAction SilentlyContinue
-        if (!$process -or $process.Path -notlike "$($app.InstallLocation)\*") { return }
-        $screen = [System.Windows.Forms.Screen]::FromHandle($active).Bounds
-        New-Item $Screenshots -ItemType Directory -Force | Out-Null
-        $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'This smoke script is for a disposable Windows Actions runner.' }
+$unlock = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+$prior = (Get-ItemProperty -LiteralPath $unlock -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
+function Invoke-Smoke {
+    $root = Join-Path $env:RUNNER_TEMP 'ScarlettStudioPreview'
+    Expand-Archive -LiteralPath $Zip -DestinationPath $root
+    Import-Certificate -FilePath (Join-Path $root 'Scarlett.cer') -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+    $dependencies = @(Get-ChildItem (Join-Path $root 'Dependencies') -File -ErrorAction SilentlyContinue |
+        Where-Object Extension -in '.appx','.msix' | ForEach-Object FullName)
+    foreach ($dependency in $dependencies) {
+        try { Add-AppxPackage -Path $dependency }
+        catch { if ($_ -notmatch '0x80073D06') { throw } }
+    }
+    foreach ($pattern in 'Scarlett_*.msix','ScarlettWidget_*.msix') {
+        $package = Get-ChildItem $root -Filter $pattern
+        if (@($package).Count -ne 1) { throw "Expected one package matching $pattern." }
+        Add-AppxPackage -Path $package.FullName
+    }
+    $app = Get-AppxPackage -Name Rage212.ScarlettStudio
+    $widget = Get-AppxPackage -Name Rage212.ScarlettStudioWidget
+    if (!$app -or !$widget) { throw 'Preview packages did not register.' }
+    $data = Join-Path $env:LOCALAPPDATA "Packages\$($app.PackageFamilyName)\LocalState"
+    New-Item $data -ItemType Directory -Force | Out-Null
+    $profile = Join-Path $data 'appearance-studio.json'
+    $signal = [Threading.EventWaitHandle]::new($false, [Threading.EventResetMode]::ManualReset, 'Local\ScarlettStudioPreview.Shown')
+    function Save-PreviewScreenshot([string]$name) {
+        if (!$Screenshots -or !$name) { return }
         try {
-            $graphics = [System.Drawing.Graphics]::FromImage($image)
-            try { $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size) }
-            finally { $graphics.Dispose() }
-            $image.Save((Join-Path $Screenshots "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+            Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+            if (-not ('StudioScreenshot.Native' -as [type])) {
+                Add-Type -Name Native -Namespace StudioScreenshot -MemberDefinition @'
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+'@
+            }
+            $active = [StudioScreenshot.Native]::GetForegroundWindow()
+            [uint32]$windowProcess = 0
+            [StudioScreenshot.Native]::GetWindowThreadProcessId($active, [ref]$windowProcess) | Out-Null
+            if (!$windowProcess) { return }
+            $process = Get-Process -Id $windowProcess -ErrorAction SilentlyContinue
+            if (!$process -or $process.Path -notlike "$($app.InstallLocation)\*") { return }
+            $screen = [System.Windows.Forms.Screen]::FromHandle($active).Bounds
+            New-Item $Screenshots -ItemType Directory -Force | Out-Null
+            $image = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
+            try {
+                $graphics = [System.Drawing.Graphics]::FromImage($image)
+                try { $graphics.CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size) }
+                finally { $graphics.Dispose() }
+                $image.Save((Join-Path $Screenshots "$name.png"), [System.Drawing.Imaging.ImageFormat]::Png)
+            }
+            finally { $image.Dispose() }
         }
-        finally { $image.Dispose() }
+        catch { Write-Host "::notice::No screenshot available from the hosted desktop." }
     }
-    catch { Write-Host "::notice::No screenshot available from the hosted desktop." }
+
+    function Check-Launch([string]$label, [string]$screenshot) {
+        $null = $signal.Reset()
+        Start-Process explorer.exe -ArgumentList "scarlett-studio://home"
+        if (!$signal.WaitOne(45000)) {
+            $log = Join-Path $env:LOCALAPPDATA "Packages\$($app.PackageFamilyName)\LocalCache\Local\Scarlett\LaunchTrace.log"
+            if (Test-Path $log) { Get-Content $log -Tail 30 | Write-Host }
+            throw "Scarlett did not signal a visible shell with $label."
+        }
+        Write-Host "::notice::Scarlett opened its shell with $label."
+        if ($screenshot) { Save-PreviewScreenshot $screenshot }
+        Get-Process Scarlett -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -like "$($app.InstallLocation)\*" } | ForEach-Object {
+                Stop-Process -Id $_.Id -Force
+                Wait-Process -Id $_.Id -Timeout 10 -ErrorAction SilentlyContinue
+            }
+    }
+    try {
+        Check-Launch 'fresh settings'
+        '{"OnboardingCompleted":true}' | Set-Content (Join-Path $data 'scarlett-settings.json') -Encoding ascii
+        '{"version":1,"active":{"name":"Smoke","background":0,"surface":1381653,"accent":11528191,"focus":16777215},"profiles":[]}' |
+            Set-Content $profile -Encoding ascii
+        Check-Launch 'a saved custom profile' 'home-custom'
+        'corrupt JSON' | Set-Content $profile -Encoding ascii
+        Check-Launch 'a corrupt profile' 'home-recovery'
+    } finally { $signal.Dispose() }
 }
 
-function Check-Launch([string]$label, [string]$screenshot) {
-    $null = $signal.Reset()
-    Start-Process explorer.exe -ArgumentList "scarlett-studio://home"
-    if (!$signal.WaitOne(45000)) {
-        $log = Join-Path $env:LOCALAPPDATA "Packages\$($app.PackageFamilyName)\LocalCache\Local\Scarlett\LaunchTrace.log"
-        if (Test-Path $log) { Get-Content $log -Tail 30 | Write-Host }
-        throw "Scarlett did not signal a visible shell with $label."
-    }
-    Write-Host "::notice::Scarlett opened its shell with $label."
-    if ($screenshot) { Save-PreviewScreenshot $screenshot }
-    Get-Process Scarlett -ErrorAction SilentlyContinue |
-        Where-Object { $_.Path -like "$($app.InstallLocation)\*" } | ForEach-Object {
-            Stop-Process -Id $_.Id -Force
-            Wait-Process -Id $_.Id -Timeout 10 -ErrorAction SilentlyContinue
-        }
-}
 try {
-    Check-Launch 'fresh settings'
-    '{"OnboardingCompleted":true}' | Set-Content (Join-Path $data 'scarlett-settings.json') -Encoding ascii
-    '{"version":1,"active":{"name":"Smoke","background":0,"surface":1381653,"accent":11528191,"focus":16777215},"profiles":[]}' |
-        Set-Content $profile -Encoding ascii
-    Check-Launch 'a saved custom profile' 'home-custom'
-    'corrupt JSON' | Set-Content $profile -Encoding ascii
-    Check-Launch 'a corrupt profile' 'home-recovery'
-} finally { $signal.Dispose() }
+    New-Item $unlock -Force | Out-Null
+    New-ItemProperty $unlock -Name AllowDevelopmentWithoutDevLicense -Value 1 -PropertyType DWord -Force | Out-Null
+    Invoke-Smoke
+} finally {
+    if ($null -eq $prior) { Remove-ItemProperty $unlock -Name AllowDevelopmentWithoutDevLicense -ErrorAction SilentlyContinue }
+    else { Set-ItemProperty $unlock -Name AllowDevelopmentWithoutDevLicense -Value $prior }
+}
