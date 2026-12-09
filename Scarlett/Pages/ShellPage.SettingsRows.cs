@@ -626,22 +626,12 @@ namespace Scarlett.Pages
 
         private PadRow[] UpdatesAndAboutRows()
         {
-            var d = SettingsStore.Data;
             return
             [
                 new() { Label = L10n.Get("Version"), Glyph = "", Fact = true, Value = () => AppVersion },
-                new() { Label = L10n.Get("CheckForUpdates"), Glyph = "", Value = () => UpdateCheck.StatusText,
-                    Detail = L10n.Get("CheckForUpdatesDescription"),
-                    Invoke = CheckForUpdate },
-                new() { Label = L10n.Get("RepairScarlett"), Glyph = "", Invoke = RepairScarlett },
-                new() { Label = L10n.Get("UpdateMessages"), Glyph = "",
-                    Detail = L10n.Get("UpdateMessagesDescription"),
-                    IsOn = () => d.UpdateNotify, Adjust = _ => { d.UpdateNotify = !d.UpdateNotify; SaveAndApply(); UpdateUpdateDot(); } },
-                new() { Label = L10n.Get("InstallUpdatesAutomatically"), Glyph = "",
-                    Detail = L10n.Get("InstallUpdatesAutomaticallyDescription"),
-                    IsOn = () => d.AutoUpdate, Adjust = dir => { d.AutoUpdate = !d.AutoUpdate; SaveAndApply(); if (d.AutoUpdate) _ = AnnounceUpdateAsync(); } },
-                new() { Label = L10n.Get("WhatSNew"), Glyph = "", Detail = L10n.Get("OpenTheReleaseNotesOnGitHub"),
-                    Invoke = () => _ = OpenUriAsync(UpdateCheck.ReleasesPage) },
+                new() { Label = "Appearance Studio preview", Glyph = "", Fact = true,
+                    Value = () => "Manual test packages",
+                    Detail = "This preview has its own package identity. Use the branch’s Windows build artifacts." },
                 .. DriverUpdateRows(),
                 PadRow.Section(L10n.Get("About")),
                 new() { Label = L10n.Get("TakeTheTour"), Glyph = "", Detail = L10n.Get("TakeTheTourDescription"),

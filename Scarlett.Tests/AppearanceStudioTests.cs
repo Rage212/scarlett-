@@ -45,7 +45,7 @@ public sealed class AppearanceStudioTests
     {
         byte[] wallpaper = [1, 2, 3, 4];
         var profile = StudioProfile.Signature with { Wallpaper = StudioBundle.AssetId(wallpaper), WallpaperScope = "both",
-            HomeTiles = "wide", ResumePlacement = "dock", RecentCount = 12, RingWidth = 4, RingRadius = 12 };
+            HomeTiles = "wide", ResumePlacement = "dock", RecentCount = 12, RingWidth = 4, RingRadius = 12, HudPosition = "bottom-right", HudOpacity = 90, SoundVolume = 50 };
         var bundle = StudioBundle.Read(StudioBundle.Write(profile, wallpaper));
         Assert.Equal(profile, bundle?.Profile);
         Assert.Equal(wallpaper, bundle?.Wallpaper);

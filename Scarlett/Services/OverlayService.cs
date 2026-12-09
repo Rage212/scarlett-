@@ -211,7 +211,7 @@ namespace Scarlett.Services
                 }
                 var m = CommandCenterBridge.Metrics.Latest();
                 using var bmp = Render(d, m);
-                Present(bmp, d.OverlayPos);
+                Present(bmp, Appearance.Studio?.HudPosition ?? d.OverlayPos);
                 if (!_shown) { ShowWindow(_hwnd, 4 /*SW_SHOWNOACTIVATE*/); _shown = true; }
                 // Lossless Scaling captures the screen over the game and draws it again, scaled, on top: keep the overlay
                 // out of that capture while it runs (it stays above Lossless Scaling's output, so it is still seen).
@@ -301,7 +301,9 @@ namespace Scarlett.Services
 
         private static Bitmap Render(ScarlettSettingsData d, JsonObject m)
         {
-            float scale = GetDpiForSystem() / 96f * (d.OverlaySize == "S" ? 0.85f : d.OverlaySize == "L" ? 1.25f : 1f);
+            var profile = Appearance.Studio;
+            string size = profile?.HudSize ?? d.OverlaySize;
+            float scale = GetDpiForSystem() / 96f * (size == "S" ? 0.85f : size == "L" ? 1.25f : 1f);
             using var label = new Font(TypeRamp.GdiFamily, 9.5f * scale, FontStyle.Bold, GraphicsUnit.Pixel);
             using var value = new Font(TypeRamp.GdiFamilySemibold, 12.5f * scale, FontStyle.Regular, GraphicsUnit.Pixel);
             using var big = new Font(TypeRamp.GdiFamily, 26f * scale, FontStyle.Bold, GraphicsUnit.Pixel);
@@ -436,7 +438,8 @@ namespace Scarlett.Services
             using var gfx = Graphics.FromImage(bmp);
             gfx.SmoothingMode = SmoothingMode.AntiAlias;
             gfx.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
-            using (var bg = new SolidBrush(GdiPalette.From(Palette.Shade, Opacity.Pill)))
+            using (var bg = new SolidBrush(GdiPalette.From(profile?.Surface is null ? Palette.Shade : Palette.Surface,
+                profile?.HudOpacity is int opacity ? (byte)(255 * opacity / 100) : Opacity.Pill)))
             using (var path = Rounded(new RectangleF(0, 0, bmp.Width, bmp.Height), (float)Shape.RadiusMedium * scale))
                 gfx.FillPath(bg, path);
             foreach (var dr in draws) dr(gfx);

@@ -39,14 +39,14 @@ namespace Scarlett.Pages
             if (_studioWallpaperId == id) return;
             _studioWallpaperId = id;
             StudioWallpaper.Source = null;
-            StudioWallpaper.Visibility = Visibility.Collapsed;
+            StudioWallpaperLayer.Visibility = Visibility.Collapsed;
             if (id == null) return;
             try
             {
                 var image = await StudioAssets.LoadWallpaperAsync(id);
                 if (_studioWallpaperId != id || image == null) return;
                 StudioWallpaper.Source = image;
-                StudioWallpaper.Visibility = Visibility.Visible;
+                StudioWallpaperLayer.Visibility = Visibility.Visible;
             }
             catch (Exception ex) { DebugLogger.Log($"[Appearance Studio] Wallpaper unavailable: {ex.GetType().Name}"); }
         }
@@ -83,7 +83,26 @@ namespace Scarlett.Pages
             bool showOriginal = false, changesOnly = false, advanced = false, closed = false;
             string query = "";
             var preview = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(12) };
-            panel.Extra = preview;
+            var wallpaperSample = new Image { Height = 78, Stretch = Stretch.UniformToFill, Visibility = Visibility.Collapsed };
+            panel.Extra = new StackPanel { Children = { preview, wallpaperSample } };
+            string? sampleId = null;
+            async void PreviewWallpaper(string? id)
+            {
+                if (sampleId == id) return;
+                sampleId = id;
+                wallpaperSample.Source = null;
+                wallpaperSample.Visibility = Visibility.Collapsed;
+                if (id == null) return;
+                try
+                {
+                    var image = id == _studioWallpaperId && StudioWallpaper.Source is { } existing
+                        ? existing : await StudioAssets.LoadWallpaperAsync(id);
+                    if (closed || sampleId != id || image == null) return;
+                    wallpaperSample.Source = image;
+                    wallpaperSample.Visibility = Visibility.Visible;
+                }
+                catch (Exception ex) { DebugLogger.Log($"[Appearance Studio] Wallpaper preview: {ex.GetType().Name}"); }
+            }
             panel.Closed += () =>
             {
                 closed = true;
@@ -93,7 +112,9 @@ namespace Scarlett.Pages
 
             void Preview()
             {
-                Appearance.PreviewStudio(showOriginal ? saved : draft);
+                var shown = showOriginal ? saved : draft;
+                Appearance.PreviewStudio(shown);
+                PreviewWallpaper(shown.Wallpaper);
                 ApplyStudioLayout();
                 preview.Children.Clear();
                 foreach (var (title, colour) in new[] { ("Background", Palette.Background), ("Surface", Palette.Surface),
@@ -120,7 +141,8 @@ namespace Scarlett.Pages
                 draft = next;
                 showOriginal = false;
                 Preview();
-                panel.List.RefreshValues();
+                if (changesOnly) Fill();
+                else panel.List.RefreshValues();
             }
 
             void Restore(Stack<StudioProfile> from, Stack<StudioProfile> to)
@@ -130,7 +152,8 @@ namespace Scarlett.Pages
                 draft = previous;
                 showOriginal = false;
                 Preview();
-                panel.List.RefreshValues();
+                if (changesOnly) Fill();
+                else panel.List.RefreshValues();
             }
 
             void SaveNamed()
@@ -146,7 +169,8 @@ namespace Scarlett.Pages
                     if (!StudioStore.Save(StudioStore.Current with { Profiles = profiles.ToArray() }))
                     { ShowToast("Could not save the profile. Check the profile limit and available storage."); return; }
                     Change(named);
-                });
+                    ShowToast("Saved appearance profile.");
+                }, savedToast: false);
             }
 
             void OpenProfiles()
@@ -180,7 +204,7 @@ namespace Scarlett.Pages
                                 { ShowToast("Enter a unique name up to 40 characters."); return; }
                                 // Close the text editor before changing the page beneath it.
                                 DispatcherQueue.TryEnqueue(() => UpdateProfiles(StudioStore.Current.Profiles.Select(p => p == profile ? renamed : p)));
-                            }) },
+                            }, savedToast: false) },
                             new PadRow { Label = "Move up or down", Adjust = direction =>
                             {
                                 var items = StudioStore.Current.Profiles.ToList();
@@ -215,7 +239,7 @@ namespace Scarlett.Pages
                             if (input == null) Change(set(draft, null));
                             else if (StudioProfile.TryHex(input, out uint value)) Change(set(draft, value));
                             else ShowToast("Enter a six-digit colour such as #82DFC8.");
-                        }),
+                        }, savedToast: false),
                 };
 
             async void PickWallpaper()
@@ -306,7 +330,7 @@ namespace Scarlett.Pages
                     new() { Label = "Profiles and presets", OpensPage = true, Invoke = OpenProfiles, Value = () => draft.Name },
                     new() { Label = "Search appearance controls", Value = () => query, Invoke = () =>
                         EditText("Find appearance controls", "Search by name", query, input =>
-                        { query = input ?? ""; Fill(); }) },
+                        { query = input ?? ""; Fill(); }, savedToast: false) },
                     new() { Label = "Show only changed settings", Value = () => changesOnly ? "On" : "Off",
                         Invoke = () => { changesOnly = !changesOnly; Fill(); } },
                     new() { Label = "Advanced surface colours", Value = () => advanced ? "On" : "Off",
@@ -394,6 +418,25 @@ namespace Scarlett.Pages
                     Choose = i => Change(draft with { WallpaperFit = i == 1 }) }, draft.WallpaperFit != saved.WallpaperFit);
                 AddOption(new PadRow { Label = "Remove wallpaper from draft", Invoke = () => Change(draft with { Wallpaper = null }) },
                     draft.Wallpaper != saved.Wallpaper);
+                string?[] hudPositions = [null, "top-left", "top", "top-right", "bottom-left", "bottom-right"];
+                string?[] hudSizes = [null, "S", "M", "L"];
+                int?[] hudOpacities = [null, 60, 75, 90];
+                int?[] soundVolumes = [null, 0, 25, 50, 75, 100];
+                AddOption(new PadRow { Label = "Performance HUD position",
+                    Options = ["Use Overlay setting", "Top left", "Top centre", "Top right", "Bottom left", "Bottom right"],
+                    Selected = () => Array.IndexOf(hudPositions, draft.HudPosition),
+                    Choose = i => Change(draft with { HudPosition = hudPositions[i] }) }, draft.HudPosition != saved.HudPosition);
+                AddOption(new PadRow { Label = "Performance HUD size", Options = ["Use Overlay setting", "Small", "Medium", "Large"],
+                    Selected = () => Array.IndexOf(hudSizes, draft.HudSize),
+                    Choose = i => Change(draft with { HudSize = hudSizes[i] }) }, draft.HudSize != saved.HudSize);
+                AddOption(new PadRow { Label = "Performance HUD background opacity", Options = ["Original", "60%", "75%", "90%"],
+                    Selected = () => Array.IndexOf(hudOpacities, draft.HudOpacity),
+                    Choose = i => Change(draft with { HudOpacity = hudOpacities[i] }) }, draft.HudOpacity != saved.HudOpacity);
+                AddOption(new PadRow { Label = "Interface sound volume", Options = ["Original", "Muted", "25%", "50%", "75%", "100%"],
+                    Selected = () => Array.IndexOf(soundVolumes, draft.SoundVolume),
+                    Choose = i => Change(draft with { SoundVolume = soundVolumes[i] }),
+                    Detail = "Adjusts Scarlett's interface sounds when they are enabled. Game volume is unaffected." },
+                    draft.SoundVolume != saved.SoundVolume);
                 rows.AddRange(new PadRow[]
                 {
                     new() { Label = "Before and after", Value = () => showOriginal ? "Saved" : "Draft",
@@ -414,7 +457,9 @@ namespace Scarlett.Pages
                     } },
                     new() { Label = "Cancel and restore saved appearance", Invoke = () => panel.Back?.Invoke() },
                 });
-                panel.List.SetRows(rows, Math.Clamp(panel.List.Index, 0, rows.Count - 1));
+                string? focused = panel.List.Current?.Label;
+                int matching = rows.FindIndex(row => row.Label == focused);
+                panel.List.SetRows(rows, matching >= 0 ? matching : Math.Clamp(panel.List.Index, 0, rows.Count - 1));
             }
 
             Fill();

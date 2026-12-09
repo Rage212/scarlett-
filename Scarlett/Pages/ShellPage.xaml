@@ -87,7 +87,10 @@
         <Grid x:Name="PlainBackdrop" Background="{StaticResource StudioPlainBrush}" Opacity="0"/>
         <controls:AmbientBackdrop x:Name="AmbientBackdrop" Opacity="0"/>
 
-        <Image x:Name="StudioWallpaper" Visibility="Collapsed" IsHitTestVisible="False" Stretch="UniformToFill"/>
+        <Grid x:Name="StudioWallpaperLayer" Visibility="Collapsed" IsHitTestVisible="False"
+              Background="{StaticResource StudioBackgroundBrush}">
+            <Image x:Name="StudioWallpaper" Stretch="UniformToFill"/>
+        </Grid>
 
         <!-- ── Home ────────────────────────────────────────────────── -->
         <Grid x:Name="HomeView">

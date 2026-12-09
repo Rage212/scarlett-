@@ -18,8 +18,12 @@ The CI preview has a distinct app and widget identity and an ephemeral preview s
 
 Home profiles can set tile art, Quick Resume placement, and recent-game count independently of base Home preferences. Focus-ring width and corners apply to Home and the Library grid. New preview installations start with Aurora. Studio also offers static Home and Library wallpaper with fit/fill and bounded intensity, plus portable ZIP bundles with a single validated PNG or JPEG. The first Studio packaging run failed in the Windows packaging step. GitHub denied log download, so the workflow now annotates packaging exceptions and MSBuild errors directly.
 
+## Third Studio checkpoint
+
+Profiles also include position, size and background opacity for the existing performance HUD, plus a master interface sound volume. Command Center receives the resolved accent and focus colours through its existing state link. Settings use shared panel brushes. Wallpaper previews display a thumbnail in the editor. The update settings page identifies the preview package and omits controls that require a release feed.
+
 ## Next checkpoint
 
-First verify the packaged CI build and the three startup probes. Then extend module reordering and carry more Studio tokens into Quick Access. Inspect live changes across the widget and backdrop gradients. Record controller focus and navigation results on the actual handheld.
+First verify the packaged CI build and the three startup probes. Then extend module reordering and carry more Studio tokens into Quick Access. Verify widget colour changes and extend the backdrop gradient tokens. Record controller focus and navigation results on the actual handheld.
 
 Still open are broader typography and controller geometry, complete presets including a verified Light theme, Home module reordering, list and detail layout variants, Studio-specific per-title artwork controls, rotating wallpaper and video, audio, multi-asset bundles, overlay layout and HUD controls, screenshots, and physical Xbox Mode and game/sleep checks. No existing-install upgrade or public release is planned until the preview is validated and the user approves the release.

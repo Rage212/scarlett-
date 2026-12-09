@@ -274,7 +274,8 @@ namespace ScarlettWidget
             _waiting = s == null && opening;
             // Scarlett's color choices: the focus ring is the highlight the user picked (Settings → System → Colors).
             // Older Scarlett versions don't send them, which counts as the defaults.
-            if (s != null) Palette.ApplyChoices(s.Str("accent"), s.Str("highlight"));
+            if (s != null && !Palette.TryApplyStudioInk(s.Str("studioAccent"), s.Str("studioMuted"), s.Str("studioDim"), s.Str("studioFocus")))
+                Palette.ApplyChoices(s.Str("accent"), s.Str("highlight"));
 
             string key = LayoutKey(s);
             if (key != _layoutKey)

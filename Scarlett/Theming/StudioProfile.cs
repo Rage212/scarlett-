@@ -8,7 +8,8 @@ namespace Scarlett.Theming
 {
     internal sealed record StudioProfile(string Name, uint? Background, uint? Surface, uint? Accent, uint? Focus, int? LibraryColumns = null, int? MotionPercent = null,
         string? HomeTiles = null, string? ResumePlacement = null, int? RecentCount = null, int? RingWidth = null, int? RingRadius = null,
-        string? Wallpaper = null, string? WallpaperScope = null, int? WallpaperStrength = null, bool WallpaperFit = false)
+        string? Wallpaper = null, string? WallpaperScope = null, int? WallpaperStrength = null, bool WallpaperFit = false,
+        string? HudPosition = null, string? HudSize = null, int? HudOpacity = null, int? SoundVolume = null)
     {
         internal static readonly StudioProfile Signature = new("Aurora", 0x0C1422, 0x172638, 0x73E1D1, 0xB5FBFF);
         internal static readonly StudioProfile Original = new("Original Scarlett", null, null, null, null);
@@ -29,6 +30,9 @@ namespace Scarlett.Theming
         {
             if ((Wallpaper != null && !ValidAssetId(Wallpaper)) || WallpaperScope is not (null or "home" or "library" or "both")
                 || WallpaperStrength is not (null or 10 or 15 or 18)) return false;
+            if (HudPosition is not (null or "top-left" or "top" or "top-right" or "bottom-left" or "bottom-right") ||
+                HudSize is not (null or "S" or "M" or "L") || HudOpacity is not (null or 60 or 75 or 90) ||
+                SoundVolume is not (null or 0 or 25 or 50 or 75 or 100)) return false;
             if (HomeTiles is not (null or "square" or "wide" or "square-fixed" or "portrait" or "portrait-fixed") ||
                 ResumePlacement is not (null or "row" or "strip" or "dock") ||
                 RecentCount is < 3 or > 30 || RingWidth is < 2 or > 6 || RingRadius is < 0 or > 24) return false;

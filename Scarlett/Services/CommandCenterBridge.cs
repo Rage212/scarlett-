@@ -1,6 +1,7 @@
 using Microsoft.UI.Dispatching;
 using Scarlett.Models;
 using Scarlett.Services.Power;
+using Scarlett.Theming;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -467,6 +468,8 @@ namespace Scarlett.Services
             }
         }
 
+        private static string InkHex(Windows.UI.Color colour) => $"{colour.R:X2}{colour.G:X2}{colour.B:X2}";
+
         private static JsonObject BuildState(IntPtr displayWindow = default)
         {
                     var game = PowerService.ForegroundGame;
@@ -516,6 +519,10 @@ namespace Scarlett.Services
                         // The color choices, so the widget's highlight matches Scarlett's (Theming.Palette.ApplyChoices).
                         ["accent"] = SettingsStore.Data.AccentColor,
                         ["highlight"] = SettingsStore.Data.HighlightColor,
+                        ["studioAccent"] = InkHex(Palette.Accent),
+                        ["studioMuted"] = InkHex(Palette.AccentMuted),
+                        ["studioDim"] = InkHex(Palette.AccentDim),
+                        ["studioFocus"] = InkHex(Palette.FocusRing),
                         ["scarlett"] = PowerService.ScarlettControl,
                         ["owner"] = control.Owner.Name, // what has the device when Scarlett doesn't
                         // The other control apps that run (beside the one in control, or under Scarlett control).

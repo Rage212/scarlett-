@@ -1304,7 +1304,7 @@ namespace Scarlett.Pages
             });
         }
 
-        private void EditText(string title, string hint, string? current, Action<string?> save)
+        private void EditText(string title, string hint, string? current, Action<string?> save, bool savedToast = true)
         {
             var box = new TextBox
             {
@@ -1332,7 +1332,7 @@ namespace Scarlett.Pages
                     {
                         save(SettingsStore.Clean(box.Text));
                         p.Back?.Invoke();
-                        ShowToast(L10n.Get("Saved"));
+                        if (savedToast) ShowToast(L10n.Get("Saved"));
                     } },
                 new PadRow { Label = L10n.Get("Clear"), Glyph = "", Invoke = () => box.Text = "" },
                 new PadRow { Label = L10n.Get("Cancel"), Glyph = "", Invoke = () => p.Back?.Invoke() },

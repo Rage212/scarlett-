@@ -29,7 +29,8 @@ Windows 11 x64 test package based on Scarlett 0.2.2. It uses the separate packag
 - Edit accent and focus colour with the D-pad and touch. Enable advanced surfaces, try a low-contrast combination, and check that Scarlett retains the valid draft. Test controller navigation and touch on light and dark game artwork.
 - Try Large and Compact library density on a large library. Verify that the selected title remains reachable and that the existing LB/RB navigation, sidebar, and launch actions work.
 - Save and duplicate a profile under different names. Rename, reorder, and delete a saved profile. Export JSON and import it into a draft. Cancel a second import and verify the current profile remains applied.
-- Test reduced motion with Windows animations on and off. Open and close Quick Access repeatedly over a game and confirm focus and controller recovery.
+- Import a small PNG or JPEG as wallpaper. Try Home, Library, fit and fill. Export the bundle, then import it into a draft and verify that the sample works before applying. JSON export carries settings; ZIP export also carries the wallpaper. Files are capped at 8 MB and 16 megapixels. The preview stores up to 96 MB of managed wallpaper assets in its private data folder.
+- Test reduced motion with Windows animations on and off. Change the HUD position, size and background opacity, and verify the widget highlights match the current palette. Adjust interface sound volume while game volume stays constant. Open and close Quick Access repeatedly over a game and confirm focus and controller recovery.
 - Where Windows offers the preview as an Xbox Mode home app, test Xbox Mode separately and record the Windows version. If entering Xbox Mode produces a device reboot, keep testing in Desktop Mode and record the timestamp and System event 1074, BugCheck 1001, Kernel-Power 41, or EventLog 6008 as applicable. Check normal display-off and wake separately.
 
 ## Restore the original appearance

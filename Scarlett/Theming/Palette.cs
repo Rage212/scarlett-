@@ -1,5 +1,6 @@
 #nullable disable
 using System;
+using System.Globalization;
 using Windows.UI;
 using Windows.UI.ViewManagement;
 
@@ -200,6 +201,26 @@ namespace Scarlett.Theming
         public static void ApplyChoices(string accent, string highlight)
         {
             Resolve(accent, highlight, out Color light2, out Color light1, out Color dark1, out Color ring);
+            ApplyInk(light2, light1, dark1, ring);
+        }
+
+        /// <summary>Apply the launcher's resolved colour choices in the separate widget process.</summary>
+        public static bool TryApplyStudioInk(string accent, string muted, string dim, string ring)
+        {
+            if (!Hex(accent, out uint a) || !Hex(muted, out uint m) || !Hex(dim, out uint d) || !Hex(ring, out uint r))
+                return false;
+            ApplyInk(Rgb(a), Rgb(m), Rgb(d), Rgb(r));
+            return true;
+        }
+
+        private static bool Hex(string value, out uint rgb)
+        {
+            rgb = 0;
+            return value?.Length == 6 && uint.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out rgb);
+        }
+
+        private static void ApplyInk(Color light2, Color light1, Color dark1, Color ring)
+        {
             bool changed = !Accent.Equals(light2) || !AccentMuted.Equals(light1) || !AccentDim.Equals(dark1) || !FocusRing.Equals(ring);
             Accent = light2;
             AccentMuted = light1;

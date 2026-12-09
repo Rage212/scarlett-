@@ -75,6 +75,7 @@ namespace Scarlett.Theming
             try { animations = _windows?.AnimationsEnabled ?? new UISettings().AnimationsEnabled; }
             catch { /* Keep the selected profile on systems without UISettings. */ }
             Motion.Scale = animations ? (Studio?.MotionPercent ?? 100) / 100d : 0;
+            Microsoft.UI.Xaml.ElementSoundPlayer.Volume = (Studio?.SoundVolume ?? 100) / 100d;
             Palette.Resolve(Accent, Highlight, out var accent, out var muted, out var dim, out var focus);
             Palette.ApplyStudio(Studio, accent, muted, dim, focus);
         }
