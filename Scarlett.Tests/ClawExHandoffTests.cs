@@ -28,11 +28,12 @@ namespace Scarlett.Tests
         }
 
         [Fact]
-        public void UnknownButtonCodesAreReadOnly()
+        public void ButtonNotificationQueueIsReadOnlyAndGatedAgainstCompetingSoftware()
         {
             var script=ClawExScript.Text;
             Assert.Contains("$codes += $hex", script);
-            Assert.Contains("$code -eq 0x220029", script);
+            Assert.Contains("events=", script);
+            Assert.Contains("$events.Count -gt 0 -and -not (Competing)",script);
             Assert.Contains("codes=", script);
         }
 

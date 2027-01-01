@@ -1,16 +1,53 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using Scarlett.Models;
 
 namespace Scarlett.Services.Devices
 {
+    // These are two WMI button click notifications, not down/up state.
+    internal enum ClawFrontButton { MsiCenter, QuickSettings }
+
     // Pure model rules; the same minimums are independently enforced by the privileged helper.
     internal static class ClawExNativeRules
     {
         internal static readonly int[] Temperatures = { 40, 47, 50, 57, 64, 71, 78 };
         internal static readonly int[] Minimum = { 58, 70, 74, 76, 78, 80, 84 };
-        internal static readonly string[] ButtonActions = { "menu", "library", "gamebar", "screenshot", "none" };
-        internal static string Action(string? value, bool twice = false) => ButtonActions.Contains(value) ? value! : twice ? "none" : "menu";
+        internal static readonly string[] ButtonActions =
+        {
+            "menu", "quickmenu", "widget", "library", "gamebar", "taskview",
+            "keyboard", "screenshot", "record", "taskmgr", "desktop", "none"
+        };
+        internal static string Action(string? value, bool twice = false, bool quick = false) =>
+            ButtonActions.Contains(value) ? value! : twice ? "none" : quick ? "quickmenu" : "menu";
+
+        // 0x220029 was measured on the EX by the owner. The Quick Settings click
+        // is event id 0x58 (low byte of MSIEvt) on the MSI Claw family, including the
+        // CG3EM's inherited event protocol. Do not treat other notifications as buttons.
+        internal static ClawFrontButton? ButtonOf(uint code) =>
+            code == 0x220029 ? ClawFrontButton.MsiCenter
+                : (code & 0xff) == 0x58 ? ClawFrontButton.QuickSettings : null;
+
+        // A bounded, read-only notification sent by the elevated helper.
+        internal static bool TryEvent(string token, out ClawFrontButton button, out int age)
+        {
+            button=default; age=0;
+            int colon=token.IndexOf(':');
+            if (colon < 4 || colon > 10 || !token.StartsWith("0x",StringComparison.Ordinal)
+                || !uint.TryParse(token.AsSpan(2,colon-2),NumberStyles.AllowHexSpecifier,CultureInfo.InvariantCulture,out uint code)
+                || !int.TryParse(token.AsSpan(colon+1),NumberStyles.None,CultureInfo.InvariantCulture,out age)
+                || age > 1500 || ButtonOf(code) is not ClawFrontButton known) return false;
+            button=known;
+            return true;
+        }
+
+        internal static DeviceFunction Function(DeviceButtonFunction? value, string? legacy, bool twice, bool quick)
+        {
+            if (value is { Key: > 0 } && (value.Key & ~0xfff) == 0 && KeyCombo.Key(value.Key) != 0)
+                return DeviceFunction.Keyboard(value.Key);
+            return DeviceFunction.Of(Action(value?.Action ?? legacy, twice, quick));
+        }
         internal static int[] Fit(IReadOnlyList<int>? values)
         {
             var result = (int[])Minimum.Clone();
@@ -36,4 +73,43 @@ namespace Scarlett.Services.Devices
             return frame;
         }
     }
+
+    // One recognizer per physical button. Only clicks are reported: no invented hold gesture.
+    // The original timestamp, rather than pipe delivery time, determines a double press.
+    internal sealed class ClawClickGesture
+    {
+        internal const int DebounceMs = 120, DoubleMs = 450, DeliveryGraceMs = 200;
+        private long? _last, _pending;
+
+        internal void Reset() { _last=null; _pending=null; }
+
+        // false = single, true = double. A delayed batch can contain an expired
+        // single followed by a fresh click: return the previous single first.
+        internal IReadOnlyList<bool> Press(long at, bool doubleEnabled)
+        {
+            if (_last is long last && at-last < DebounceMs) return Array.Empty<bool>();
+            _last=at;
+            if (!doubleEnabled)
+            {
+                _pending=null;
+                return new[] { false };
+            }
+            if (_pending is long previous)
+            {
+                if (at-previous <= DoubleMs) { _pending=null; return new[] { true }; }
+                _pending=at;
+                return at-previous > 1500 ? Array.Empty<bool>() : new[] { false };
+            }
+            _pending=at;
+            return Array.Empty<bool>();
+        }
+
+        internal bool Flush(long now)
+        {
+            if (_pending is not long previous || now-previous <= DoubleMs+DeliveryGraceMs) return false;
+            _pending=null;
+            return now-previous <= 1500;
+        }
+    }
+
 }

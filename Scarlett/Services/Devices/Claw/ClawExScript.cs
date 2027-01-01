@@ -23,7 +23,7 @@ $msiStopped=0
 $msiRestopped=0
 function IsMsiProcess([string]$name,[string]$path) {
     if (-not $path) { return $false }
-    $knownName=$name -match '^(MSI_Center_M_Server(?:_.*)?|MSI\.CentralServer|MSI_Center_M_Launcher|MSI_Center_M_Updater|MSI Center M|MSI Center OSD Info|Gamebar_Widget|mongMode|MSIAPService)$'
+    $knownName=$name -match '^(MSI_Center_M_Server(?:_.*)?|MSI\.CentralServer|MSI_Center_M_Launcher|MSI_Center_M_Updater|MSI Center M|MSI Center OSD Info|MCMOSDInfo|Gamebar_Widget|mongMode|MSIAPService)$'
     if (-not $knownName) { return $false }
     foreach ($root in @($env:ProgramFiles,[Environment]::GetEnvironmentVariable('ProgramFiles(x86)'),$env:ProgramW6432)) {
         if (-not $root) { continue }
@@ -34,7 +34,7 @@ function IsMsiProcess([string]$name,[string]$path) {
             $relative=$path.Substring($apps.Length)
             # MAIN app: exact process name and MSI Store publisher. Quick Settings: exact package family.
             if ($name -eq 'MSI Center M' -and $relative -match '^9426MICRO-STARINTERNATION\.[^\\]+_kzh8wxbdkxb8p\\') { return $true }
-            if ($name -in @('Gamebar_Widget','MSI Center OSD Info') -and
+            if ($name -in @('Gamebar_Widget','MSI Center OSD Info','MCMOSDInfo') -and
                 $relative -match '^9426MICRO-STARINTERNATION\.MSIQuickSettings_[^\\]+_kzh8wxbdkxb8p\\') { return $true }
         }
     }
@@ -45,7 +45,7 @@ function ProcessPath($process) {
     try { return (Get-CimInstance Win32_Process -Filter ('ProcessId='+[int]$process.Id) -ErrorAction Stop).ExecutablePath } catch { return $null }
 }
 function OemProcesses {
-    Get-Process -Name 'MSI_Center_M_Server','MSI_Center_M_Server_*','MSI.CentralServer','MSI_Center_M_Launcher','MSI_Center_M_Updater','MSI Center M','MSI Center OSD Info','Gamebar_Widget','mongMode' -ErrorAction SilentlyContinue |
+    Get-Process -Name 'MSI_Center_M_Server','MSI_Center_M_Server_*','MSI.CentralServer','MSI_Center_M_Launcher','MSI_Center_M_Updater','MSI Center M','MSI Center OSD Info','MCMOSDInfo','Gamebar_Widget','mongMode' -ErrorAction SilentlyContinue |
         Where-Object { try { IsMsiProcess $_.ProcessName (ProcessPath $_) } catch { $false } }
 }
 function ServerRunning {
@@ -291,10 +291,9 @@ function Charge([int]$percent) {
     $r = GetData 'Get_AP' 0
     if ($r[5] -ne $p[5]) { throw 'Charge read-back differs' }
 }
-# A native firmware WMI event. Do not invent additional button codes.
+# Read-only MSI_Event notification queue. The app classifies the two known button ids.
 $buttonSource='ScarlettClawFront'
 $buttonListening=$false
-$lastButton=[DateTime]::MinValue
 function StartButtons {
     try {
         $null=Register-WmiEvent -Namespace root\wmi -Query 'SELECT * FROM MSI_Event' -SourceIdentifier $script:buttonSource
@@ -307,7 +306,7 @@ function ButtonPoll {
         if ($script:msiRestopped -gt 0) { $reply+=' msi='+$script:msiRestopped; $script:msiRestopped=0 }
         return $reply
     }
-    $count=0
+    $events=@()
     $codes=@()
     foreach ($eventItem in @(Get-Event -SourceIdentifier $script:buttonSource -ErrorAction SilentlyContinue)) {
         try {
@@ -317,16 +316,15 @@ function ButtonPoll {
                 $code=[uint32]$eventItem.SourceEventArgs.NewEvent['MSIEvt']
                 $hex='0x'+$code.ToString('X6')
                 if ($codes.Count -lt 8 -and $hex -notin $codes) { $codes += $hex }
-                if ($code -eq 0x220029 -and ($when - $script:lastButton).TotalMilliseconds -ge 120) {
-                    $script:lastButton=$when
-                    $count++
-                }
+                # Preserve each notification and its age (including repeated codes), so
+                # independent click recognizers can distinguish doubles from interleaved buttons.
+                if ($events.Count -lt 16) { $events += ($hex+':'+[int][Math]::Floor($age)) }
             }
         } catch {} finally { Remove-Event -EventIdentifier $eventItem.EventIdentifier -ErrorAction SilentlyContinue }
     }
-    if ($count -gt 0 -and (Competing)) { $count=0 }
-    $answer='buttons ' + [Math]::Min(2,$count)
+    $answer='buttons 0'
     if ($codes.Count) { $answer+=' codes='+($codes -join ',') }
+    if ($events.Count -gt 0 -and -not (Competing)) { $answer+=' events='+($events -join ',') }
     if ($script:msiRestopped -gt 0) {
         $answer+=' msi='+$script:msiRestopped
         $script:msiRestopped=0

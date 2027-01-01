@@ -35,7 +35,7 @@ jobs:
           if ($errors.Count) { $errors | Out-String | Write-Host; throw 'Claw helper syntax error' }
           # Execute ONLY the pure classifier and the restore function with mocked writes.
           # Never invoke the full elevated helper or any real hardware method on CI.
-          foreach ($name in @('ValidPowerPair','SelectRecovery','RestorePower','IsMsiProcess','SuspendMsi','MaintainMsi','RestoreMsi')) {
+          foreach ($name in @('ValidPowerPair','SelectRecovery','RestorePower','IsMsiProcess','SuspendMsi','MaintainMsi','RestoreMsi','ButtonPoll')) {
             $def = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true)
             if (-not $def) { throw "Missing recovery function $name" }
             . ([scriptblock]::Create($def.Extent.Text))
@@ -108,6 +108,26 @@ jobs:
           RestoreMsi
           if (-not $script:serviceUp -or $script:restartTasks.Count -ne 0 -or 'start MSI_Center_M_Server' -notin $script:actions -or 'start MSI_Center_M_Updater' -in $script:actions) { throw 'Previous running state was not restored' }
           Write-Host 'MSI executable scope and mocked session suppression passed'
+          # Mock the raw event notifications, not WMI. The app is the only event classifier.
+          $script:buttonSource='ScarlettClawFront'
+          $script:buttonListening=$true
+          $script:msiRestopped=0
+          $script:competing=$false
+          $script:removed=0
+          function Competing { $script:competing }
+          function Get-Event($SourceIdentifier,$ErrorAction) {
+            $i=0
+            foreach ($code in @(0x220029,0x220058,0x220058,0x22002A)) {
+              $i++
+              [pscustomobject]@{EventIdentifier=$i;TimeGenerated=[DateTime]::Now.AddMilliseconds(-100);SourceEventArgs=[pscustomobject]@{NewEvent=@{MSIEvt=$code}}}
+            }
+          }
+          function Remove-Event($EventIdentifier,$ErrorAction) { $script:removed++ }
+          $reply=ButtonPoll
+          if ($reply -notmatch 'events=0x220029:\d+,0x220058:\d+,0x220058:\d+,0x22002A:\d+' -or $script:removed -ne 4) { throw ('Repeated and independent event notifications lost: '+$reply) }
+          $script:competing=$true
+          if ((ButtonPoll) -match 'events=') { throw 'Competing controller must block click dispatch' }
+          Write-Host 'Mocked WMI notifications and competing controller gate passed'
       - name: Prepare fork signing certificate
         shell: powershell
         env:
@@ -129,8 +149,8 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
       - uses: actions/upload-artifact@v4
         with:
-          name: Scarlett-Claw-EX-0.3.0.8-experimental-x64
-          path: dist/ScarlettSetup-0.3.0.8-x64.exe
+          name: Scarlett-Claw-EX-0.3.0.9-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.9-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
@@ -139,12 +159,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='v0.3.0.8'
-          asset='dist/ScarlettSetup-0.3.0.8-x64.exe'
+          tag='v0.3.0.9'
+          asset='dist/ScarlettSetup-0.3.0.9-x64.exe'
           test -s "$asset"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for changed binaries" >&2
             exit 1
           fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.8 Experimental' --notes 'MSI Center M handoff now stops the verified launcher, server, updater, Foundation service and MSI Quick Settings processes in the active session, watches for relaunches and restores original running tasks/service on handback. No uninstall or permanent startup changes. Logs raw firmware events and displays the last code to identify the other button. Existing Intel XeSS FG override and power recovery retained. Real Claw hardware verification required.'
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.9 Experimental' --notes 'Separate native MSI Center and Quick Settings button mappings on Claw EX, with independent single/double presses, full Scarlett/Windows action choices and custom keyboard combinations. Reads the documented Quick Settings firmware event id 0x58, retains the measured MSI Center event 0x220029 and previous MSI button choices. MSI suppression, recovery, and Intel XeSS FG overrides retained. Actual second-button event and Windows shortcut behavior require a physical Claw test.'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url

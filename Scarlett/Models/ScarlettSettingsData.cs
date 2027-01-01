@@ -719,6 +719,12 @@ namespace Scarlett.Models
         public List<int>? ClawFanCurve { get; set; }
         public string? ClawFrontButtonAction { get; set; }
         public string? ClawFrontButtonDoubleAction { get; set; }
+        // Independent actions for the two physical click-only front buttons.
+        // Existing MSI button string preferences remain the fallback when no new assignment is saved.
+        public DeviceButtonFunction? ClawMsiPress { get; set; }
+        public DeviceButtonFunction? ClawMsiDouble { get; set; }
+        public DeviceButtonFunction? ClawQuickPress { get; set; }
+        public DeviceButtonFunction? ClawQuickDouble { get; set; }
         /// <summary>
         /// The player's fan curve on a ROG Ally: the fans' speed in percent at each of Services.Power.FanCurve's temperatures. Null:
         /// the device's own, until one is changed.

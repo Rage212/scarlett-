@@ -231,13 +231,13 @@ namespace Scarlett
             // The back buttons the controller sends as controller buttons follow the same map context as their presses.
             BackButtonRemapApplier.Start(DispatcherQueue, DeviceButtonContext);
             AllyButtons.Start();
-            ClawExFrontButton.Start(action => DispatcherQueue.TryEnqueue(() =>
+            ClawExFrontButton.Start(function => DispatcherQueue.TryEnqueue(() =>
             {
                 if (_shuttingDown || !PowerService.ScarlettControl || !ClawExBridge.Ready ||
                     DeviceProfile.IsLivingRoom || !SettingsStore.Data.OnboardingCompleted ||
                     Services.Sleep.SleepCoordinator.Active || UpdatePageControl.IsShowing) return;
                 PointerHider.ControllerUsed();
-                RunDeviceFunction(DeviceFunction.Of(action));
+                RunDeviceFunction(function, respectQuickAccess: false);
             }));
             Services.Sleep.SleepCoordinator.Init(DispatcherQueue);
             // After the sleep's start-up check, which leaves the built-in controls alone while they are held off for another controller.
@@ -1385,7 +1385,7 @@ namespace Scarlett
             RunDeviceFunction(run);
         }
 
-        private void RunDeviceFunction(DeviceFunction function)
+        private void RunDeviceFunction(DeviceFunction function, bool respectQuickAccess = true)
         {
             if (function.IsKey)
             {
@@ -1414,7 +1414,7 @@ namespace Scarlett
                     _ = Task.Delay(700).ContinueWith(_ => App.ShowTabFromRedirect("library"));
                     break;
                 case { } action when action != DeviceButtons.Nothing:
-                    RunHoldAction(action);
+                    RunHoldAction(action, respectQuickAccess);
                     break;
             }
         }
@@ -1468,9 +1468,9 @@ namespace Scarlett
         /// Run a HoldShortcuts action on the UI thread, minding the in-game menu. Game Bar opens Quick access instead
         /// while "Open Quick access instead of Game Bar" is on (DeviceButtons.EffectiveAction).
         /// </summary>
-        private void RunHoldAction(string action)
+        private void RunHoldAction(string action, bool respectQuickAccess = true)
         {
-            action = DeviceButtons.EffectiveAction(action, ControllerMap.QuickAccessReplacesGameBar);
+            if (respectQuickAccess) action = DeviceButtons.EffectiveAction(action, ControllerMap.QuickAccessReplacesGameBar);
             // A theme preview holds back what changes how the controller works (desktop controls) and, with Scarlett in front,
             // what leaves it (Task View, Game Bar, Task Manager). With a game in front they go on: the player has left
             // Scarlett already, and the preview ends when it is back in front. A screenshot, a recording, the touch
