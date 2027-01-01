@@ -144,7 +144,12 @@ namespace Scarlett.Services.Devices
             {
                 await Task.Run(Refresh);
                 await ControlApps.RefreshAsync();
-                if (folder != null) try { Directory.Delete(folder, true); } catch { }
+                if (folder != null)
+                {
+                    // Only delete our fixed download; an unexpected file in the random folder is left alone.
+                    try { File.Delete(Path.Combine(folder, ClawTweaksRelease.FileName)); } catch { }
+                    try { Directory.Delete(folder, recursive: false); } catch { }
+                }
                 Volatile.Write(ref _busy, 0);
             }
         }
