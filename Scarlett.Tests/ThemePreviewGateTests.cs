@@ -123,6 +123,8 @@ namespace Scarlett.Tests
             (PreviewGate.SaveSetting, "Scarlett/Surfaces/Panels/TextEntry.cs", "internal void EditKey(string title, string hint, string? current, Func<string?, Task<bool>> save)"),
             (PreviewGate.SaveSetting, "Scarlett/Surfaces/Controller/ControllerPages.cs", "private void ResetLabel(ControllerMapEditor.Label label)"),
             (PreviewGate.SaveSetting, "Scarlett/Surfaces/Controller/ControllerPages.cs", "private void OpenKeyPicker("),
+            (PreviewGate.SaveSetting, "Scarlett/Surfaces/Settings/Rows/PerformanceSettingsRows.ClawTweaks.cs", "private void SaveClawButton("),
+            (PreviewGate.SaveSetting, "Scarlett/Surfaces/Settings/Rows/PerformanceSettingsRows.ClawTweaks.cs", "private void OpenClawKeyPicker("),
             (PreviewGate.SaveSetting, "Scarlett/Plugins/PluginRuntime.cs", "public void TabAction(string tabId, string rowId)"),
             (PreviewGate.SaveSetting, "Scarlett/Plugins/PluginRuntime.cs", "public void TabChange(string tabId, string rowId, object value)"),
             // The library: hiding, renaming, art, details, adding a game or a program.
@@ -151,7 +153,7 @@ namespace Scarlett.Tests
             (PreviewGate.LeaveScarlett, "Scarlett/Pages/ShellPage.Surfaces.cs", "void IShellHost.CloseScarlett()"),
             (PreviewGate.LeaveScarlett, "Scarlett/Surfaces/ControlSwitch/ControlSwitchFlow.cs", "internal async void GiveBackAndClose(Action close)"),
             (PreviewGate.LeaveScarlett, "Scarlett/Surfaces/GameOptions/GameOptionsPanels.cs", "internal void RegisterGameActions()"),
-            (PreviewGate.LeaveScarlett, "Scarlett/MainWindow.xaml.cs", "private void RunHoldAction(string action)"),
+            (PreviewGate.LeaveScarlett, "Scarlett/MainWindow.xaml.cs", "private void RunHoldAction(string action, bool respectQuickAccess = true)"),
             (PreviewGate.LeaveScarlett, "Scarlett/MainWindow.xaml.cs", "private void OpenWidget()"),
         ];
 
@@ -229,7 +231,7 @@ namespace Scarlett.Tests
         [Fact]
         public void HeldWhileScarlettIsInFrontMeansAnyOfItsWindows()
         {
-            Assert.Contains("ScarlettInFront && action is HoldShortcuts.TaskView", MethodBody("Scarlett/MainWindow.xaml.cs", "private void RunHoldAction(string action)"));
+            Assert.Contains("ScarlettInFront && action is HoldShortcuts.TaskView", MethodBody("Scarlett/MainWindow.xaml.cs", "private void RunHoldAction(string action, bool respectQuickAccess = true)"));
             Assert.Contains("if (ScarlettInFront && Surfaces.Themes.ThemePreview.Holds(", MethodBody("Scarlett/MainWindow.xaml.cs", "private void OpenWidget()"));
             string preview = File.ReadAllText(Path.Combine(LayoutCatalogTests.RepoRoot(), "Scarlett", "MainWindow.Preview.cs"));
             Assert.Contains("ScarlettInFront => GameSession.ForegroundProcessId == Environment.ProcessId", preview);
