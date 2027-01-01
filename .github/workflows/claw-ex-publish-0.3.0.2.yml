@@ -1,0 +1,48 @@
+name: Publish already-tested Claw EX 0.3.0.2
+
+on:
+  push:
+    branches: [msi-claw-ex-v0.3.0]
+    paths:
+      - '.github/workflows/claw-ex-publish-0.3.0.2.yml'
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check provenance of the successful build artifact
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/18410389733" > artifact.json
+          jq -e '.id == 18410389733 and .name == "Scarlett-Claw-EX-0.3.0.2-experimental-x64" and .expired == false and .workflow_run.id == 53164194313 and .workflow_run.head_sha == "5dbf0419344707675b3b567fced94ca2e93590dc" and .digest == "sha256:37c7456dc607253bdfbda846362d381aeb3cfc0ce61e08d1f83c1116e1ed91d5"' artifact.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/53164194313/jobs" | jq -e '[.jobs[].steps[] | select(.name == "Test" or .name == "Parse Claw helper without executing hardware commands" or .name == "Build experimental installer (not an official release)" or .name == "Run actions/upload-artifact@v4")] | length == 4 and all(.conclusion == "success")'
+      - name: Retrieve the tested installer (no rebuild)
+        uses: actions/download-artifact@v4
+        with:
+          name: Scarlett-Claw-EX-0.3.0.2-experimental-x64
+          run-id: 53164194313
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          path: dist
+      - name: Publish to the fork Experimental channel
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag='v0.3.0.2'
+          asset='dist/ScarlettSetup-0.3.0.2-x64.exe'
+          test -s "$asset"
+          hash="$(sha256sum "$asset" | cut -d ' ' -f 1)"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace it" >&2
+            exit 1
+          fi
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target '5dbf0419344707675b3b567fced94ca2e93590dc' --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.2 Experimental' --notes 'Experimental fork build: automatic MSI Center M session handoff, readable checked elevated helper, and fork in-app updates. All 9,901 tests and PowerShell syntax check passed in build 53164194313. Install once manually from 0.3.0.1, then select Experimental. Real Claw EX hardware validation remains outstanding. Windows may request approval to trust the fork signing certificate.'
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e --arg hash "sha256:$hash" '.prerelease == true and .draft == false and any(.assets[]; .name == "ScarlettSetup-0.3.0.2-x64.exe" and .state == "uploaded" and .digest == $hash and .size > 0)'
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url

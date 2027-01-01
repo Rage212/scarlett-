@@ -3,6 +3,8 @@ name: MSI Claw EX experimental installer
 on:
   push:
     branches: [msi-claw-ex-v0.3.0]
+    paths-ignore:
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
@@ -57,16 +59,17 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
-        shell: powershell
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = 'v0.3.0.2'
-          $asset = 'dist/ScarlettSetup-0.3.0.2-x64.exe'
-          if (-not (Test-Path $asset)) { throw 'Installer missing' }
-          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
-          if ($LASTEXITCODE -eq 0) { throw 'Release already exists; use a new version for changed binaries' }
-          gh release create $tag $asset --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.2 Experimental' --notes 'Experimental fork build: automatic MSI Center M session handoff, readable checked elevated helper, and fork in-app update feed. Requires a one-time install from 0.3.0.1; then select Experimental. Still needs real Claw EX hardware validation. Windows may ask to trust the fork signing certificate.'
-          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
-          gh release view $tag --repo $env:GITHUB_REPOSITORY --json isPrerelease,assets,tagName,url
-          if ($LASTEXITCODE -ne 0) { throw 'Could not verify release' }
+          set -euo pipefail
+          tag='v0.3.0.2'
+          asset='dist/ScarlettSetup-0.3.0.2-x64.exe'
+          test -s "$asset"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; use a new version for changed binaries" >&2
+            exit 1
+          fi
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.2 Experimental' --notes 'Experimental fork build: automatic MSI Center M session handoff, readable checked elevated helper, and fork in-app update feed. Requires a one-time install from 0.3.0.1; then select Experimental. Still needs real Claw EX hardware validation. Windows may ask to trust the fork signing certificate.'
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url
