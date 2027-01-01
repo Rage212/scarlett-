@@ -84,12 +84,58 @@ function GetData([string]$method,[int]$sub) {
     $p = New-Object byte[] 32; $p[0] = [byte]$sub
     return ,(Wmi $method $p)
 }
+# BEGIN PURE RECOVERY RULES (exercised without hardware by CI)
+function ValidPowerPair([int]$pl1,[int]$pl2) {
+    return ($pl1 -ge 8 -and $pl1 -le 35 -and $pl2 -ge ($pl1+2) -and $pl2 -le 45)
+}
+function SelectRecovery([int]$pl1,[int]$pl2,[int]$modeByte,[int]$savedPl1=-1,[int]$savedPl2=-1) {
+    $mode=$modeByte -band 15
+    if (($modeByte -band 0xF0) -ne 0xC0 -or $mode -notin @(1,2,6)) {
+        throw ('Unsupported initial performance mode: 0x' + $modeByte.ToString('X2'))
+    }
+    if (ValidPowerPair $pl1 $pl2) {
+        return [pscustomobject]@{ Kind='snapshot'; Pl1=$pl1; Pl2=$pl2; Mode=$mode }
+    }
+    # Exact read observed on the CG3EM in a failed Scarlett handoff. Its meaning is unknown;
+    # it is not a writable limit. Do not generalise this exception to other invalid packets.
+    if ($pl1 -ne 0 -or $pl2 -ne 12 -or $mode -ne 6) {
+        throw ('Unsupported initial power state: ' + $pl1 + '/' + $pl2 + ' W, mode ' + $mode)
+    }
+    if (ValidPowerPair $savedPl1 $savedPl2) {
+        return [pscustomobject]@{ Kind='saved'; Pl1=$savedPl1; Pl2=$savedPl2; Mode=6 }
+    }
+    # Documented EX firmware Endurance mode (2) ignores the manual power pair.
+    # The original invalid pair cannot be replayed, so use the firmware's automatic policy.
+    return [pscustomobject]@{ Kind='automatic'; Pl1=-1; Pl2=-1; Mode=2 }
+}
+# END PURE RECOVERY RULES
+function GetSavedPowerPair {
+    try {
+        # Only read MSI's existing documented per-source settings; never modify its registry.
+        Add-Type -AssemblyName System.Windows.Forms
+        $line=[System.Windows.Forms.SystemInformation]::PowerStatus.PowerLineStatus
+        $suffix=if ($line -eq [System.Windows.Forms.PowerLineStatus]::Online) { 'AC' }
+            elseif ($line -eq [System.Windows.Forms.PowerLineStatus]::Offline) { 'DC' } else { return $null }
+        $saved=Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\WOW6432Node\MSI\MSI Center M\Component\User Scenario'
+        $p1=$saved.PSObject.Properties['ManualPL1'+$suffix]
+        $p2=$saved.PSObject.Properties['ManualPL2'+$suffix]
+        if ($null -eq $p1 -or $null -eq $p2) { return $null }
+        if (ValidPowerPair ([int]$p1.Value) ([int]$p2.Value)) {
+            return [pscustomobject]@{ Pl1=[int]$p1.Value; Pl2=[int]$p2.Value }
+        }
+    } catch {}
+    return $null
+}
 function Limits([int]$pl1,[int]$pl2) {
-    if ($pl1 -lt 8 -or $pl1 -gt 35 -or $pl2 -lt ($pl1+2) -or $pl2 -gt 45) { throw 'Power range rejected' }
+    if (-not (ValidPowerPair $pl1 $pl2)) { throw 'Power range rejected' }
     $p = New-Object byte[] 32; $p[0] = 1; $p[1] = [byte]$pl1; $p[2] = [byte]$pl2
     $null = Wmi 'Set_SlaveBattery' $p
     $r = GetData 'Get_SlaveBattery' 1
-    if ($r[1] -ne $pl1 -or $r[2] -ne $pl2) { throw 'Power read-back differs' }
+    for ($read=0; $read -lt 2 -and ($r[1] -ne $pl1 -or $r[2] -ne $pl2); $read++) {
+        Start-Sleep -Milliseconds 150
+        $r = GetData 'Get_SlaveBattery' 1
+    }
+    if ($r[1] -ne $pl1 -or $r[2] -ne $pl2) { throw ('Power read-back differs: requested ' + $pl1 + '/' + $pl2 + ' W, got ' + $r[1] + '/' + $r[2] + ' W') }
 }
 function Mode([int]$mode) {
     if ($mode -notin @(1,2,6)) { throw 'Unknown mode' }
@@ -195,6 +241,27 @@ function FanCustom([int[]]$speeds) {
 $initialised=$false
 $startupDeadline=[DateTime]::UtcNow.AddSeconds(45)
 $wrotePower=$false; $wroteFan=$false
+$recovery=$null
+function RestorePower {
+    if (-not $script:wrotePower) { return }
+    if ($null -eq $script:recovery) { throw 'No validated power recovery plan' }
+    if ($script:recovery.Kind -eq 'automatic') {
+        Mode 2
+    } else {
+        # All pairs recovered here have already passed the same write validation.
+        try {
+            Limits $script:recovery.Pl1 $script:recovery.Pl2
+            Mode $script:recovery.Mode
+        } catch {
+            # If a previously valid pair no longer reads back, prefer a documented automatic mode
+            # over forcing a manual mode with an unconfirmed limit.
+            Mode 2
+            $script:wrotePower=$false
+            throw
+        }
+    }
+    $script:wrotePower=$false
+}
 $security = [System.IO.Pipes.PipeSecurity]::new()
 $sid = [System.Security.Principal.SecurityIdentifier]::new('__SID__')
 $security.AddAccessRule([System.IO.Pipes.PipeAccessRule]::new($sid,'ReadWrite','Allow'))
@@ -219,13 +286,13 @@ try {
             $answer='error invalid command'
             try {
                 if ($line -eq 'quit') {
+                    $quit=$true
                     try {
                         if (-not (Competing)) {
-                            if ($wroteFan) { FanFlag $false; $wroteFan=$false }
-                            if ($wrotePower) { Limits $old[1] $old[2]; Mode $oldMode; $wrotePower=$false }
+                            try { if ($wroteFan) { FanFlag $false; $wroteFan=$false } } finally { RestorePower }
                         }
                     } finally { RestoreMsi }
-                    $quit=$true; $answer='ok'
+                    $answer='ok'
                 } elseif (-not $initialised) {
                     if ($line -ne 'ping') { throw 'Helper must be initialised first' }
                     try {
@@ -233,25 +300,38 @@ try {
                         if (Competing) { throw 'Another hardware control app is running' }
                         $old = GetData 'Get_SlaveBattery' 1
                         $oldAp = GetData 'Get_AP' 0
-                        $oldMode = $oldAp[3] -band 15
-                        if ($old[1] -lt 8 -or $old[1] -gt 35 -or $old[2] -lt ($old[1]+2) -or $old[2] -gt 45 -or
-                            ($oldAp[3] -band 0xF0) -ne 0xC0 -or $oldMode -notin @(1,2,6)) {
-                            throw ('Unsupported initial power state: ' + $old[1] + '/' + $old[2] + ' W, mode ' + $oldMode)
+                        # Give the EC a bounded chance to settle after the OEM supervisor stops.
+                        for ($attempt=0; $attempt -lt 2 -and -not (ValidPowerPair $old[1] $old[2]); $attempt++) {
+                            Start-Sleep -Milliseconds 250
+                            $old = GetData 'Get_SlaveBattery' 1
+                            $oldAp = GetData 'Get_AP' 0
                         }
-                        $initialised=$true; StartButtons; $answer='ok'
+                        $saved=$null
+                        if ($old[1] -eq 0 -and $old[2] -eq 12 -and $oldAp[3] -eq 0xC6) { $saved=GetSavedPowerPair }
+                        if ($null -eq $saved) { $recovery=SelectRecovery $old[1] $old[2] $oldAp[3] }
+                        else { $recovery=SelectRecovery $old[1] $old[2] $oldAp[3] $saved.Pl1 $saved.Pl2 }
+                        if (Competing) { throw 'Another hardware control app resumed during the probe' }
+                        $initialised=$true; StartButtons
+                        $answer='ok recovery: ' + $recovery.Kind + ' (initial ' + $old[1] + '/' + $old[2] + ' W, restore mode ' + $recovery.Mode + ')'
+                        if ($recovery.Kind -ne 'automatic') { $answer+=' ' + $recovery.Pl1 + '/' + $recovery.Pl2 + ' W' }
                     } catch { $quit=$true; throw }
                 } elseif ($line -eq 'buttons') { $answer=ButtonPoll }
                 elseif (Competing) { $answer='error another hardware control app is running' }
                 elseif ($line -eq 'ping') { $answer='ok' }
                 elseif ($line -eq 'restore') {
-                    if ($wrotePower) { Limits $old[1] $old[2]; Mode $oldMode; $wrotePower=$false }
+                    RestorePower
                     $answer='ok'
                 }
                 elseif ($line -match '^power ([0-9]{1,2}) ([0-9]{1,2})$') {
                     $a=[int]$Matches[1]; $b=[int]$Matches[2]
                     if ($a -lt 8 -or $a -gt 35 -or $b -lt ($a+2) -or $b -gt 45) { throw 'Power range rejected' }
                     $wrotePower=$true
-                    Mode 6; Limits $a $b; $answer='ok'
+                    try { Mode 6; Limits $a $b; $answer='ok' }
+                    catch {
+                        $failure=$_.Exception.Message
+                        try { RestorePower } catch { $failure+='; recovery: ' + $_.Exception.Message }
+                        throw $failure
+                    }
                 } elseif ($line -eq 'fan auto') { $wroteFan=$true; FanFlag $false; $answer='ok' }
                 elseif ($line -eq 'fan high') { $wroteFan=$true; FanHigh; $answer='ok' }
                 elseif ($line -match '^fan curve ((?:[0-9]{1,3},){6}[0-9]{1,3})$') {
@@ -274,7 +354,7 @@ try {
     try {
         if (-not (Competing)) {
             if ($wroteFan) { try { FanFlag $false } catch {} }
-            if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
+            if ($wrotePower) { try { RestorePower } catch {} }
         }
     } finally { RestoreMsi }
 }

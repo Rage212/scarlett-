@@ -32,7 +32,7 @@ Protocol facts: https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfba
 
 The former external Claw Tweaks installer/open integration has been removed. If you used it previously, restore/uninstall that app through its own uninstaller and restart Windows. Scarlett will refuse to compete with a detected third-party device controller.
 
-Build version: 0.3.0.6 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
+Build version: 0.3.0.7 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
 
 ## Enhanced Sleep (0.3.0.4)
 
@@ -60,3 +60,9 @@ This build uses Intel's installed Control Library (IGCL) directly; it does not c
 - The Intel frame limiter, display color/sharpness, gyro, hardware back-button macros and independent per-game controller profiles still require implementation or device validation.
 
 API reference: https://github.com/intel/drivers.gpu.control-library/blob/master/include/igcl_api.h and https://github.com/intel/drivers.gpu.control-library/blob/master/Samples/3D_Feature_Samples/3D_Feature_Sample_App.cpp .
+
+## Takeover recovery — 0.3.0.7
+
+A real CG3EM report showed the native helper reaching its WMI probe but reading 0/12 W in user-scenario mode (C6). The previous version interpreted this as an unsupported initial state and the progress window incorrectly blamed UAC.
+The helper retries the read twice after stopping the MSI supervisor. A valid firmware pair is saved normally. For the exact observed 0/12 W, C6 case only, it reads the documented MSI Center M AC/DC manual power values for the current power source, without changing the registry. If those have a valid 8–35 W PL1 and PL2 >= PL1+2 (max 45), they become a recovery pair. If not, recovery is the documented automatic Endurance mode (2), not a replay of 0 W or a guessed manual pair. The reason for the zero read is not established. No firmware writes occur during the probe; subsequent writes still use the validated range and must read back. An unsuccessful write attempts recovery. Returning to MSI restarts the known supervisor as before. The fallback can change the original mode when there was no restorable power pair; an exact restoration of an invalid snapshot is not promised.
+The control switch now reports the actual Claw helper failure. CI tests the pure recovery selection and mocks the restore operations; it does not execute firmware commands. The user must validate successful takeover and requested power readback on the physical Claw.

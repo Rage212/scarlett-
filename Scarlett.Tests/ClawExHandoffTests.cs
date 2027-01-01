@@ -20,6 +20,18 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void ObservedZeroPl1HasRecoveryWithoutWritingZero()
+        {
+            var script = ClawExScript.Text;
+            Assert.Contains("if ($pl1 -ne 0 -or $pl2 -ne 12 -or $mode -ne 6)", script);
+            Assert.Contains("Kind='automatic'; Pl1=-1; Pl2=-1; Mode=2", script);
+            Assert.Contains("Kind='saved'; Pl1=$savedPl1; Pl2=$savedPl2; Mode=6", script);
+            Assert.Contains("if (-not (ValidPowerPair $pl1 $pl2))", script);
+            Assert.Contains("RestorePower", script);
+            Assert.DoesNotContain("Limits $old[1] $old[2]", script);
+        }
+
+        [Fact]
         public void HandoffDoesNotWriteFirmwareWithoutAProbe()
         {
             var script = ClawExScript.Text.Replace("\r\n", "\n");

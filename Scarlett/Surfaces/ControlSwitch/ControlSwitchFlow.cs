@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Scarlett.Controls;
 using Scarlett.Models;
 using Scarlett.Services;
+using Scarlett.Services.Devices;
 using Scarlett.Services.Power;
 using Scarlett.Surfaces.Themes;
 using System;
@@ -275,7 +276,9 @@ namespace Scarlett.Surfaces
 
         /// <summary>Why a switch changed nothing: the admin script was blocked, or its prompt was declined or failed.</summary>
         private static string NotChanged() =>
-            L10n.Get(ArmouryCrateServices.StartBlocked ? "NotChangedBlockedBySecurity" : "NotChangedAdminPromptDeclined");
+            PowerService.Backend is ClawExPower && ClawExBridge.LastFailure is { } failure
+                ? "MSI Claw: " + failure
+                : L10n.Get(ArmouryCrateServices.StartBlocked ? "NotChangedBlockedBySecurity" : "NotChangedAdminPromptDeclined");
 
         /// <summary>A step's line in the progress window, and the help shown under the list while it runs.</summary>
         private static (string Label, string? Help) SwitchStepLine(ControlSwitchStep step) => step switch

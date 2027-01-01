@@ -16,6 +16,14 @@ namespace Scarlett.Services.Devices
         private static string? _pipe;
         private static Process? _process;
         private static volatile bool _ready;
+        private static volatile string? _lastFailure;
+        internal static string? LastFailure => _lastFailure;
+        private static bool Fail(string message)
+        {
+            _lastFailure = message;
+            DebugLogger.Log("[Claw EX] " + message);
+            return false;
+        }
         internal static bool Ready { get { try { return _ready && _pipe != null && _process is { HasExited: false }; } catch { return false; } } }
 
         internal static bool OemRunning => FindControl(true);
@@ -52,19 +60,32 @@ namespace Scarlett.Services.Devices
         {
             lock (Gate)
             {
-                if (!ClawExModel.Current || ThirdPartyRunning || ClawTweaksIntegration.NativeBlockedNow()) return false;
-                if (Ready) return Call("ping", 30) == "ok";
-                if (_process is { HasExited: false }) return false;
+                _lastFailure = null;
+                if (!ClawExModel.Current) return Fail("MSI Claw EX model not detected");
+                if (ThirdPartyRunning || ClawTweaksIntegration.NativeBlockedNow())
+                    return Fail("Close or uninstall the other handheld hardware controller before switching");
+                if (Ready)
+                {
+                    var current = Call("ping", 30);
+                    return current == "ok" || Fail(current ?? "The running helper did not respond");
+                }
+                // A previous timed-out helper may still be restoring the OEM supervisor. Never
+                // start a second writer or kill it while recovery is in progress.
+                if (_process is { HasExited: false })
+                {
+                    if (_pipe != null) Call("quit", 10);
+                    if (!_process.WaitForExit(5000)) return Fail("Previous Claw helper is still closing; retry in a moment");
+                }
                 try
                 {
                     string? sid = WindowsIdentity.GetCurrent().User?.Value;
-                    if (sid == null) return false;
+                    if (sid == null) return Fail("Windows user identity unavailable");
                     _pipe = "Scarlett.ClawEX." + Guid.NewGuid().ToString("N");
                     string script = ClawExScript.Text.Replace("__PIPE__", _pipe)
                         .Replace("__SID__", sid).Replace("__PARENT__", Environment.ProcessId.ToString());
                     // Use the checked, readable file loader shared by the other device backends.
                     using var staged = ElevatedScripts.Stage(script, "[Claw EX] handoff");
-                    if (staged == null) { _pipe = null; return false; }
+                    if (staged == null) { _pipe = null; return Fail("Could not stage the checked administrator helper"); }
                     _ready = false;
                     _process?.Dispose();
                     _process = null;
@@ -80,16 +101,44 @@ namespace Scarlett.Services.Devices
                     {
                         if (_process == null || _process.HasExited) break;
                         var answer = Call("ping", 30);
-                        if (answer == "ok") { _ready = true; return true; }
-                        if (answer?.StartsWith("error", StringComparison.Ordinal) == true) break;
+                        if (answer == "ok" || answer?.StartsWith("ok recovery:", StringComparison.Ordinal) == true)
+                        {
+                            if (answer != "ok") DebugLogger.Log("[Claw EX] " + answer);
+                            _ready = true;
+                            return true;
+                        }
+                        if (answer?.StartsWith("error", StringComparison.Ordinal) == true)
+                        {
+                            Fail(answer.StartsWith("error ", StringComparison.Ordinal) ? answer.Substring(6) : answer);
+                            break;
+                        }
                         System.Threading.Thread.Sleep(150);
                     }
                 }
-                catch (Exception e) { DebugLogger.Log("[Claw EX] helper start: " + e.Message); }
-                if (_process is { HasExited: true })
-                    DebugLogger.Log($"[Claw EX] helper exited with {_process.ExitCode}");
+                catch (System.ComponentModel.Win32Exception e)
+                {
+                    Fail($"Administrator helper launch failed (Windows error {e.NativeErrorCode}): {e.Message}");
+                }
+                catch (Exception e) { Fail("Helper start: " + e.Message); }
                 _ready = false;
-                _pipe = null;
+                // Probe errors normally end the helper and restart MSI. On a missed response,
+                // request its own safe shutdown rather than abandoning a running controller.
+                try
+                {
+                    if (_process is { HasExited: false } && _pipe != null)
+                    {
+                        Call("quit", 10);
+                        _process.WaitForExit(5000);
+                    }
+                    if (_process is { HasExited: true })
+                    {
+                        DebugLogger.Log($"[Claw EX] helper exited with {_process.ExitCode}");
+                        if (_lastFailure == null) Fail($"Helper exited with code {_process.ExitCode}");
+                        _pipe = null;
+                    }
+                }
+                catch (Exception e) { DebugLogger.Log("[Claw EX] helper cleanup: " + e.Message); }
+                if (_lastFailure == null) Fail("Helper did not complete its startup probe; try again");
                 return false;
             }
         });
@@ -128,12 +177,14 @@ namespace Scarlett.Services.Devices
         {
             lock (Gate)
             {
-                if (!Ready) return true;
-                bool ok = Call("quit", 30) == "ok";
-                if (!ok) return false;
+                _lastFailure = null;
+                if (_process == null || _process.HasExited) { _ready=false; _pipe=null; return true; }
+                var answer = Call("quit", 30);
+                if (answer != "ok") return Fail(answer ?? "The helper did not confirm safe shutdown");
                 _ready = false;
+                if (!_process.WaitForExit(5000)) return Fail("Helper has not finished restoring MSI Center M");
                 _pipe = null;
-                _process?.Dispose();
+                _process.Dispose();
                 _process = null;
                 return true;
             }
