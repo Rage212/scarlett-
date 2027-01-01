@@ -31,7 +31,7 @@ jobs:
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
           path: dist
-      - name: Publish to the fork Experimental channel
+      - name: Attach verified installer to the owner's prerelease draft
         shell: bash
         run: |
           set -euo pipefail
@@ -39,10 +39,9 @@ jobs:
           asset='dist/ScarlettSetup-0.3.0.2-x64.exe'
           test -s "$asset"
           hash="$(sha256sum "$asset" | cut -d ' ' -f 1)"
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to replace it" >&2
-            exit 1
-          fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target '5dbf0419344707675b3b567fced94ca2e93590dc' --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.2 Experimental' --notes 'Experimental fork build: automatic MSI Center M session handoff, readable checked elevated helper, and fork in-app updates. All 9,901 tests and PowerShell syntax check passed in build 53164194313. Install once manually from 0.3.0.1, then select Experimental. Real Claw EX hardware validation remains outstanding. Windows may request approval to trust the fork signing certificate.'
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" | jq -e --arg hash "sha256:$hash" '.prerelease == true and .draft == false and any(.assets[]; .name == "ScarlettSetup-0.3.0.2-x64.exe" and .state == "uploaded" and .digest == $hash and .size > 0)'
-          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > releases.json
+          release_id="$(jq -er --arg tag "$tag" '[.[] | select(.tag_name == $tag and .draft == true and .prerelease == true and (.assets | length == 0))] | if length == 1 then .[0].id else error("Expected one empty prerelease draft") end' releases.json)"
+          gh api --method POST -H 'Content-Type: application/octet-stream' --input "$asset" "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=ScarlettSetup-0.3.0.2-x64.exe" > uploaded.json
+          jq -e --arg hash "sha256:$hash" '.name == "ScarlettSetup-0.3.0.2-x64.exe" and .state == "uploaded" and .digest == $hash and .size > 0' uploaded.json
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" | jq -e --arg hash "sha256:$hash" '.draft == true and .prerelease == true and any(.assets[]; .name == "ScarlettSetup-0.3.0.2-x64.exe" and .state == "uploaded" and .digest == $hash)'
+          echo "Installer verified in draft; owner can publish the prerelease."
