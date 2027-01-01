@@ -32,6 +32,7 @@ namespace Scarlett.Tests
 
         private static IEnumerable<Script> Build()
         {
+            yield return new("ClawExScript.cs", "Claw EX session-scoped hardware bridge", ClawExScript.Text.Replace("__PIPE__", "Scarlett.ClawEX.test").Replace("__SID__", Sid).Replace("__PARENT__", "1234"));
             var slots = new (string Name, string Text)[]
             {
                 ("Scarlett's widget in", ArmouryCrateScripts.SlotScript(true, true, Widget)),

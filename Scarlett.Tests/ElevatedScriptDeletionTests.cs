@@ -354,6 +354,8 @@ namespace Scarlett.Tests
         /// <summary>The files with PowerShell in them. True: builds scripts that <see cref="ElevatedScripts"/> has. False: only starts one, or has a line or two of its own that remove nothing.</summary>
         private static readonly Dictionary<string, bool> PowerShellFiles = new(StringComparer.Ordinal)
         {
+            ["Scarlett/Services/Devices/Claw/ClawExBridge.cs"] = false,
+            ["Scarlett/Services/Devices/Claw/ClawExScript.cs"] = true,
             ["Scarlett/Services/Devices/HidHide/HidHideSetup.cs"] = false,
             ["Scarlett/Services/Devices/HidHide/HidHideSetupScript.cs"] = true,
             ["Scarlett/Services/Drivers/DriverScripts.cs"] = true,
