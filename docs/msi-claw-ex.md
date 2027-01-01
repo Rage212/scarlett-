@@ -32,7 +32,7 @@ Protocol facts: https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfba
 
 The former external Claw Tweaks installer/open integration has been removed. If you used it previously, restore/uninstall that app through its own uninstaller and restart Windows. Scarlett will refuse to compete with a detected third-party device controller.
 
-Build version: 0.3.0.5 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
+Build version: 0.3.0.6 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
 
 ## Enhanced Sleep (0.3.0.4)
 
@@ -49,3 +49,14 @@ Claw Tweaks is no longer installed, launched, or called by Scarlett. Its presenc
 - Still outstanding: native independent front/back button remapping and macros, controller deadzones/rumble/gyro and virtual controller, per-game fan/RGB/controller profiles, Intel IGCL frame generation/colour/sharpness/scaling/driver FPS limiter, extended sensor telemetry, battery calibration and optional CyanNova library-specific functionality. No feature is claimed complete merely because a UI exists.
 
 Protocol evidence: public ClawConfigurator hardware notes at commit fdb2e3acfbafe94a584425f1185a616d0e329c42 (MIT). Claw Tweaks feature inventory from its public README; its AGPL code, UI assets and binaries are not reused. The source is original Scarlett implementation and must be checked on a real CG3EM before use beyond experimental testing.
+
+## Native Intel graphics — 0.3.0.6
+
+This build uses Intel's installed Control Library (IGCL) directly; it does not copy Intel driver binaries or use Claw Tweaks. Only the detected CG3EM model and one identifiable integrated Intel adapter are selected. The graphics settings and supported enum choices are queried from the driver with readback after writes. No runtime injection or game modification is performed.
+
+- Settings → Performance → Intel graphics: read the driver, then choose XeSS frame generation multiplier (Application default / 2× / 3× / 4×) and low latency (Off / On / On + boost), only if supported.
+- Open the Scarlett game menu beside a running library game. Its XeSS FG Override tile shows an executable-specific picker; the actual game window is used, never a shortcut path. On Home it sets the global profile. Unknown game process identity fails closed. Changing a game-specific override explicitly opts into Intel per-app settings for that executable, which also affects the scope of other Intel settings; "Use global profile (all Intel settings)" restores inheritance.
+- This is an Intel driver override, not universal frame generation. Enable native XeSS FG in a compatible game. Some games need a restart and the driver may not expose all multipliers. A confirmed setting is not proof of actual rendered/interpolated FPS. Test the feature on the real Claw before relying on it.
+- The Intel frame limiter, display color/sharpness, gyro, hardware back-button macros and independent per-game controller profiles still require implementation or device validation.
+
+API reference: https://github.com/intel/drivers.gpu.control-library/blob/master/include/igcl_api.h and https://github.com/intel/drivers.gpu.control-library/blob/master/Samples/3D_Feature_Samples/3D_Feature_Sample_App.cpp .

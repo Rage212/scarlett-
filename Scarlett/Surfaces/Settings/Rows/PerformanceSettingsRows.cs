@@ -49,6 +49,7 @@ namespace Scarlett.Surfaces
             AddRows("performance.presets", SettingsViewModel.PerformanceId, 150, GamePresetRows);
             AddRows("performance.videoMemory", SettingsViewModel.PerformanceId, 200, VideoMemoryRows);
             AddRows("performance.graphics", SettingsViewModel.PerformanceId, 300, GraphicsSettingsRows);
+            AddRows("performance.intel", SettingsViewModel.PerformanceId, 310, IntelGraphicsRows);
             AddRows("performance.frameLimiter", SettingsViewModel.PerformanceId, 350, FrameLimiterRows);
             AddRows("performance.losslessScaling", SettingsViewModel.PerformanceId, 400, LosslessScalingSettingsRows);
             // Settings closes before a live rebuild tears the page down; this covers it if it didn't.

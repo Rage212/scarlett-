@@ -2324,7 +2324,7 @@ namespace Scarlett.Surfaces
         {
             var amd = DeviceProfile.IsLivingRoom ? null : AmdGraphics.Shown();
             return StateTileDevice(new GameMenuDevice(PowerService.Supported, DeviceProfile.IsLivingRoom,
-                amd?.Rsr is { Supported: true } or { Waiting: true }, amd?.Fsr4.Supported == true, amd?.FrameGen.Supported == true,
+                amd?.Rsr is { Supported: true } or { Waiting: true }, amd?.Fsr4.Supported == true, amd?.FrameGen.Supported == true || Services.Devices.ClawExModel.Current,
                 FanMode: Services.Devices.Handheld.Current.Thermal?.Available == true, Lossless: LosslessScaling.Installed,
                 Capture: _model.ReadsCapture && GameCapture.Available, Discord: ExperimentalFeatures.IsOn(ExperimentalFeature.DiscordTiles)
                     && _model.ReadsDiscord && DiscordClient.Installed), st);

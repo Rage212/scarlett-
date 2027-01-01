@@ -5,6 +5,7 @@ using Scarlett.Controls;
 using Scarlett.Models;
 using Scarlett.Services;
 using Scarlett.Services.Power;
+using Scarlett.Services.Devices;
 using Scarlett.Surfaces.Themes;
 using Scarlett.Theming;
 using System;
@@ -198,6 +199,7 @@ namespace Scarlett.Surfaces
                 GameMenuViewModel.RsrTile => new("", "RSR", _ => MenuRsrValue(), (OnOff(false), null), Toggle: MenuToggleRsr,
                     Enabled: _ => !AmdGraphics.Shown().Rsr.Waiting),
                 GameMenuViewModel.Fsr4Tile => new("", "FSR 4.1", _ => OnOff(AmdGraphics.Shown().Fsr4.On), (OnOff(false), null), Toggle: MenuToggleFsr4),
+                GameMenuViewModel.FrameGenTile when ClawExModel.Current => new("", "XeSS FG Override", _ => IntelFrameGenCaption(), ("Choose", null), Toggle: MenuPickXeSS),
                 GameMenuViewModel.FrameGenTile => new("", "AFMF", _ => OnOff(AmdGraphics.Shown().FrameGen.On), (OnOff(false), null), Toggle: MenuToggleFrameGen),
                 GameMenuViewModel.FrameLimitTile => new("", L10n.Get("FrameRateLimit"), st => MenuFrameLimitLabel(MenuFrameLimit(st)), ("60 FPS", null), Toggle: MenuPickFrameLimit,
                     Note: MenuFrameLimitNote),
