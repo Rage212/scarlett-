@@ -254,7 +254,10 @@ try {
                     Mode 6; Limits $a $b; $answer='ok'
                 } elseif ($line -eq 'fan auto') { $wroteFan=$true; FanFlag $false; $answer='ok' }
                 elseif ($line -eq 'fan high') { $wroteFan=$true; FanHigh; $answer='ok' }
-                elseif ($line -match '^fan curve ((?:[0-9]{1,3},){6}[0-9]{1,3}) { Charge ([int]$Matches[1]); $answer='ok' }
+                elseif ($line -match '^fan curve ((?:[0-9]{1,3},){6}[0-9]{1,3})$') {
+                    [int[]]$speeds=$Matches[1].Split(',')
+                    $wroteFan=$true; FanCustom $speeds; $answer='ok'
+                } elseif ($line -match '^charge (60|80|100)$') { Charge ([int]$Matches[1]); $answer='ok' }
                 elseif ($line -eq 'temp') {
                     $d=GetData 'Get_Temperature' 0
                     if ($d[1] -ge 1 -and $d[1] -le 110) { $answer=[string]$d[1] }
@@ -268,49 +271,6 @@ try {
         Unregister-Event -SourceIdentifier $buttonSource -ErrorAction SilentlyContinue
         Get-Event -SourceIdentifier $buttonSource -ErrorAction SilentlyContinue | Remove-Event -ErrorAction SilentlyContinue
     }
-    try {
-        if (-not (Competing)) {
-            if ($wroteFan) { try { FanFlag $false } catch {} }
-            if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
-        }
-    } finally { RestoreMsi }
-}
-""";
-    }
-}
-) {
-                    [int[]]$speeds=$Matches[1].Split(',')
-                    $wroteFan=$true; FanCustom $speeds; $answer='ok'
-                } elseif ($line -match '^charge (60|80|100) { Charge ([int]$Matches[1]); $answer='ok' }
-                elseif ($line -eq 'temp') {
-                    $d=GetData 'Get_Temperature' 0
-                    if ($d[1] -ge 1 -and $d[1] -le 110) { $answer=[string]$d[1] }
-                }
-            } catch { $answer='error ' + ($_.Exception.Message -replace '[\r\n]',' ') }
-            $writer.WriteLine($answer)
-        } finally { $pipe.Dispose() }
-    }
-} finally {
-    try {
-        if (-not (Competing)) {
-            if ($wroteFan) { try { FanFlag $false } catch {} }
-            if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
-        }
-    } finally { RestoreMsi }
-}
-""";
-    }
-}
-) { Charge ([int]$Matches[1]); $answer='ok' }
-                elseif ($line -eq 'temp') {
-                    $d=GetData 'Get_Temperature' 0
-                    if ($d[1] -ge 1 -and $d[1] -le 110) { $answer=[string]$d[1] }
-                }
-            } catch { $answer='error ' + ($_.Exception.Message -replace '[\r\n]',' ') }
-            $writer.WriteLine($answer)
-        } finally { $pipe.Dispose() }
-    }
-} finally {
     try {
         if (-not (Competing)) {
             if ($wroteFan) { try { FanFlag $false } catch {} }
