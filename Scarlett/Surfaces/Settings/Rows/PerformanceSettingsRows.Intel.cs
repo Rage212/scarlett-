@@ -1,5 +1,6 @@
 using Scarlett.Controls;
 using Scarlett.HostApi;
+using Scarlett.Services;
 using Scarlett.Services.Devices;
 using System;
 using System.Collections.Generic;
