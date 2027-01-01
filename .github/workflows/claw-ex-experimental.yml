@@ -1,0 +1,36 @@
+name: MSI Claw EX experimental installer
+
+on:
+  push:
+    branches: [msi-claw-ex-v0.3.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  experimental:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+      - uses: microsoft/setup-msbuild@v2
+      - name: Validate translations
+        run: python scripts/check-translations.py
+      - name: Test
+        run: dotnet test Scarlett.Tests/Scarlett.Tests.csproj --configuration Release -- RunConfiguration.TreatNoTestsAsError=true
+      - name: Create temporary experimental certificate
+        shell: powershell
+        run: |
+          New-SelfSignedCertificate -Type Custom -Subject 'CN=ScarlettDev' -FriendlyName 'Scarlett Claw experimental artifact' -KeyUsage DigitalSignature -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(90) -TextExtension @('2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}') | Out-Null
+      - name: Build experimental installer (not an official release)
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Scarlett-Claw-EX-0.3.0.1-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.1-x64.exe
+          if-no-files-found: error
+          retention-days: 14
