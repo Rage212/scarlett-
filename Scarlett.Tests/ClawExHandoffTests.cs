@@ -22,7 +22,7 @@ namespace Scarlett.Tests
         [Fact]
         public void HandoffDoesNotWriteFirmwareWithoutAProbe()
         {
-            var script = ClawExScript.Text;
+            var script = ClawExScript.Text.Replace("\r\n", "\n");
             int handoff = script.IndexOf("SuspendMsi\n", StringComparison.Ordinal);
             int probe = script.IndexOf("$old = GetData 'Get_SlaveBattery' 1", StringComparison.Ordinal);
             int ready = script.IndexOf("$initialised=$true", StringComparison.Ordinal);
