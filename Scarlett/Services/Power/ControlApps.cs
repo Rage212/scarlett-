@@ -71,7 +71,7 @@ namespace Scarlett.Services.Power
         private static string? _summary;
 
         private static ControlAppState ClawState() => new(ControlSoftware.MsiCenterM, "MSI Center M", true,
-            Devices.ClawExBridge.OtherControlRunning, Scripted: true, Maker: true);
+            Devices.ClawExBridge.OemRunning, Scripted: true, Maker: true);
 
         private static ControlAppState MakerUnknown() => Claw ? ClawState() : Legion
             ? new(ControlSoftware.LegionSpace, "Legion Space", false, false, Scripted: true, Maker: true)

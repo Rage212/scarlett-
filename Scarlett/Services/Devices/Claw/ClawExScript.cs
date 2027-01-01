@@ -11,11 +11,50 @@ $parentId = __PARENT__
 $bios = Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\BIOS'
 if (($bios.SystemManufacturer -notmatch '(^MSI$|Micro-Star)') -or
     (($bios.BaseBoardProduct -ne 'MS-1T91') -and ($bios.SystemProductName -notmatch 'Claw' -or $bios.SystemProductName -notmatch 'CG3EM'))) { exit 2 }
-function Competing {
+function OemProcesses {
+    Get-Process | Where-Object { $_.ProcessName -match '^(MSI_Center_M_Server(?:_|$)|MSI\.CentralServer$)' }
+}
+function ThirdParty {
     return [bool](Get-Process | Where-Object {
-        $_.ProcessName -match '^(MSI_Center_M_Server|MSI\.CentralServer$|HandheldCompanion$)' -or
-        $_.ProcessName -match 'ClawConfigurator|ClawTweaks'
+        $_.ProcessName -eq 'HandheldCompanion' -or $_.ProcessName -match 'ClawConfigurator|ClawTweaks'
     } | Select-Object -First 1)
+}
+function Competing { return ((@(OemProcesses).Count -gt 0) -or (ThirdParty)) }
+# Stop only the known MSI supervisor for this session. Never disable its triggers or remove
+# the task: logon/reboot can recover MSI Center M even if the helper is forcibly terminated.
+$restartTasks=@()
+function SuspendMsi {
+    if (ThirdParty) { throw 'Close other handheld control software first' }
+    $servers=@(OemProcesses)
+    $tasks=@(Get-ScheduledTask -TaskName 'MSI_Center_M_Server' -ErrorAction SilentlyContinue |
+        Where-Object { $_.TaskName -eq 'MSI_Center_M_Server' -and $_.State -ne 'Disabled' })
+    if ($servers.Count -gt 0 -and $tasks.Count -eq 0) { throw 'MSI server is running but its enabled supervisor task was not found' }
+    if ($tasks.Count -gt 1) { throw 'Multiple MSI supervisor tasks; refusing ambiguous handoff' }
+    foreach ($task in $tasks) {
+        if ($task.State -eq 'Running' -or $servers.Count -gt 0) { $script:restartTasks += $task }
+        if ($task.State -eq 'Running') {
+            Stop-ScheduledTask -InputObject $task
+        }
+    }
+    for ($i=0; $i -lt 20; $i++) {
+        $servers=@(OemProcesses)
+        if ($servers.Count -eq 0) { return }
+        foreach ($server in $servers) {
+            try { Stop-Process -InputObject $server -ErrorAction Stop } catch {
+                if (-not $server.HasExited) { throw }
+            }
+        }
+        Start-Sleep -Milliseconds 250
+    }
+    if (@(OemProcesses).Count -gt 0) { throw 'MSI Center M server is still running' }
+}
+function RestoreMsi {
+    foreach ($task in $script:restartTasks) {
+        $current=Get-ScheduledTask -TaskName 'MSI_Center_M_Server' -TaskPath $task.TaskPath
+        if ($current.TaskName -ne 'MSI_Center_M_Server' -or $current.State -eq 'Disabled') { continue }
+        if ($current.State -ne 'Running' -and @(OemProcesses).Count -eq 0 -and -not (ThirdParty)) { Start-ScheduledTask -InputObject $current }
+    }
+    $script:restartTasks=@()
 }
 function Wmi([string]$method, [byte[]]$bytes) {
     $scope = [System.Management.ManagementScope]::new('\\.\root\wmi'); $scope.Connect()
@@ -94,11 +133,8 @@ function Charge([int]$percent) {
     $r = GetData 'Get_AP' 0
     if ($r[5] -ne $p[5]) { throw 'Charge read-back differs' }
 }
-if (Competing) { exit 3 }
-$old = GetData 'Get_SlaveBattery' 1
-$oldAp = GetData 'Get_AP' 0
-$oldMode = $oldAp[3] -band 15
-if ($old[1] -lt 8 -or $old[1] -gt 35 -or $old[2] -lt ($old[1]+2) -or $old[2] -gt 45 -or $oldMode -notin @(1,2,6)) { exit 4 }
+$initialised=$false
+$startupDeadline=[DateTime]::UtcNow.AddSeconds(45)
 $wrotePower=$false; $wroteFan=$false
 $security = [System.IO.Pipes.PipeSecurity]::new()
 $sid = [System.Security.Principal.SecurityIdentifier]::new('__SID__')
@@ -111,7 +147,8 @@ try {
         try {
             $waiting=$pipe.BeginWaitForConnection($null,$null)
             while (-not $waiting.AsyncWaitHandle.WaitOne(300)) {
-                if (-not (Get-Process -Id $parentId -ErrorAction SilentlyContinue)) { $quit=$true; break }
+                if (-not (Get-Process -Id $parentId -ErrorAction SilentlyContinue) -or
+                    (-not $initialised -and [DateTime]::UtcNow -gt $startupDeadline)) { $quit=$true; break }
             }
             if ($quit) { break }
             $pipe.EndWaitForConnection($waiting)
@@ -123,11 +160,27 @@ try {
             $answer='error invalid command'
             try {
                 if ($line -eq 'quit') {
-                    if (-not (Competing)) {
-                        if ($wroteFan) { FanFlag $false; $wroteFan=$false }
-                        if ($wrotePower) { Limits $old[1] $old[2]; Mode $oldMode; $wrotePower=$false }
-                    }
+                    try {
+                        if (-not (Competing)) {
+                            if ($wroteFan) { FanFlag $false; $wroteFan=$false }
+                            if ($wrotePower) { Limits $old[1] $old[2]; Mode $oldMode; $wrotePower=$false }
+                        }
+                    } finally { RestoreMsi }
                     $quit=$true; $answer='ok'
+                } elseif (-not $initialised) {
+                    if ($line -ne 'ping') { throw 'Helper must be initialised first' }
+                    try {
+                        SuspendMsi
+                        if (Competing) { throw 'Another hardware control app is running' }
+                        $old = GetData 'Get_SlaveBattery' 1
+                        $oldAp = GetData 'Get_AP' 0
+                        $oldMode = $oldAp[3] -band 15
+                        if ($old[1] -lt 8 -or $old[1] -gt 35 -or $old[2] -lt ($old[1]+2) -or $old[2] -gt 45 -or
+                            ($oldAp[3] -band 0xF0) -ne 0xC0 -or $oldMode -notin @(1,2,6)) {
+                            throw ('Unsupported initial power state: ' + $old[1] + '/' + $old[2] + ' W, mode ' + $oldMode)
+                        }
+                        $initialised=$true; $answer='ok'
+                    } catch { $quit=$true; throw }
                 } elseif (Competing) { $answer='error another hardware control app is running' }
                 elseif ($line -eq 'ping') { $answer='ok' }
                 elseif ($line -eq 'restore') {
@@ -151,10 +204,12 @@ try {
         } finally { $pipe.Dispose() }
     }
 } finally {
-    if (-not (Competing)) {
-        if ($wroteFan) { try { FanFlag $false } catch {} }
-        if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
-    }
+    try {
+        if (-not (Competing)) {
+            if ($wroteFan) { try { FanFlag $false } catch {} }
+            if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
+        }
+    } finally { RestoreMsi }
 }
 """;
     }

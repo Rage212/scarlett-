@@ -32,8 +32,10 @@ namespace Scarlett.Tests
         [Fact]
         public void StableAsksForTheLatestFullReleaseAndExperimentalForTheList()
         {
-            Assert.EndsWith("/releases/latest", UpdateCheck.ReleasesUrl(UpdateChannel.Stable));
-            Assert.Contains("/releases?", UpdateCheck.ReleasesUrl(UpdateChannel.Experimental));
+            Assert.Equal("https://api.github.com/repos/Rage212/scarlett-/releases/latest", UpdateCheck.ReleasesUrl(UpdateChannel.Stable));
+            Assert.Equal("https://api.github.com/repos/Rage212/scarlett-/releases?per_page=30", UpdateCheck.ReleasesUrl(UpdateChannel.Experimental));
+            var offer = Check(List(Release("v0.3.0.3", prerelease: true)), "0.3.0.2").Release!;
+            Assert.Equal("https://github.com/Rage212/scarlett-/releases/download/v0.3.0.3/ScarlettSetup-0.3.0.3-x64.exe", offer.InstallerUrl.AbsoluteUri);
         }
 
         [Fact]

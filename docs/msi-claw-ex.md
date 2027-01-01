@@ -15,10 +15,10 @@ Base: upstream Scarlett 0.3.0 (f1f5d238). This branch is not a hardware-validate
 
 1. Build via upstream's Windows package script with Visual Studio UWP + C++ workloads and .NET 9, or use a successful build artifact if one is provided. A local/fork certificate is not upstream's. Back up your Scarlett settings before installing; don't remove the existing package unless required by the install.
 2. Keep MSI Center M available for rollback. Set it to Manual at a known manufacturer-supported limit (e.g. 17 W / 19 W).
-3. Close MSI Center M and stop its supervising scheduled task and server processes manually. Close any ClawConfigurator, ClawTweaks, Handheld Companion or other program writing the same hardware. This port intentionally does not disable OEM startup or uninstall MSI components. Re-enable the task after testing.
+3. Close any ClawConfigurator, ClawTweaks, Handheld Companion or other program writing the same hardware. Scarlett now stops the known MSI Center M supervising task and its server processes automatically, when you approve the handoff. It leaves the task enabled so normal startup can recover after a forced stop or reboot.
 4. In Scarlett choose Scarlett performance control and approve the session helper UAC prompt. If the probe fails, no power command will run. If the app restarts, choose control again to restart the helper.
 5. Test 13 W and 17 W under load first, confirm readings in an independent tool, then test charge and fan auto/high. Check read-back and sleep/wake. A logged request is not proof of a hardware result.
-6. Give control back to MSI Center M or close Scarlett, then start MSI Center M and verify factory behavior. The helper tries to restore captured power and auto cooling at handoff or normal parent exit; on forced termination/reboot, use MSI Center M to verify/reset.
+6. Give control back to MSI Center M or close Scarlett; the helper restarts the MSI task if it stopped a running instance. Verify factory behavior. The helper tries to restore captured power and auto cooling at handoff or normal parent exit; on forced termination/reboot, use MSI Center M to verify/reset.
 
 The firmware helper accepts only fixed validated operations over a per-session local pipe. It uses native MSI_ACPI WMI (Get/Set_SlaveBattery; Get/Set_AP; Get/Set_Fan; Get_Temperature). Device identity and competing programs are checked; no raw registers, firmware flashing, persistent privileged service or broad BIOS writes.
 
@@ -28,4 +28,4 @@ No real Windows/Claw hardware is attached to this development environment. The f
 
 Protocol facts: https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfbafe94a584425f1185a616d0e329c42/docs/hardware-notes.md . Tested source model in that project is CG3EM/MS-1T91, BIOS E1T91IMS.10A. Recheck after updates. The Scarlett integration itself needs tests on the real device.
 
-Build version: 0.3.0.1 (fork experimental). Upstream updates can replace this custom build; don't apply an upstream update expecting Claw support to remain.
+Build version: 0.3.0.2 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.

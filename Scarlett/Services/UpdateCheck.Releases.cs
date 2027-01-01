@@ -13,7 +13,8 @@ namespace Scarlett.Services
     /// </summary>
     public static partial class UpdateCheck
     {
-        private const string Repository = "Eltarras/scarlett";
+        // This fork must not offer an upstream installer that would replace Claw EX support.
+        private const string Repository = "Rage212/scarlett-";
 
         public enum State { NotChecked, UpToDate, Available, MissingInstaller, Failed }
 

@@ -43,14 +43,19 @@ namespace Scarlett.Services.Power
         }
         public void ControlChanged() => _confirmed = false;
         public void Woke() => _confirmed = false;
-        public Task<bool> SetOemSoftwareEnabledAsync(bool enabled, bool scarlett, string others, Action<string>? onStep = null)
+        public async Task<bool> SetOemSoftwareEnabledAsync(bool enabled, bool scarlett, string others, Action<string>? onStep = null)
         {
-            // In this first integration, do not disable vendor services or scheduled tasks automatically.
-            if (!scarlett) return Task.Run(() => ClawExBridge.Stop());
-            return ClawExBridge.StartAsync();
+            bool ok = scarlett ? await ClawExBridge.StartAsync() : await Task.Run(() => ClawExBridge.Stop());
+            if (ok)
+            {
+                onStep?.Invoke(scarlett ? "maker-off" : "maker-on");
+                // The Claw has no OEM Game Bar slot switch in this backend.
+                onStep?.Invoke("widget");
+            }
+            return ok;
         }
         public string? TakenBackReason() => ClawExBridge.OtherControlRunning ? "Another MSI/handheld control app is running"
             : !ClawExBridge.Ready ? "MSI Claw EX session helper is not running; select Scarlett again" : null;
-        public bool OemSoftwareSwitchedOff() => false; // not altered by Scarlett
+        public bool OemSoftwareSwitchedOff() => false; // no persistent OEM startup changes
     }
 }

@@ -15,38 +15,45 @@ namespace Scarlett.Services.Devices
         private static readonly object Gate = new();
         private static string? _pipe;
         private static Process? _process;
-        internal static bool Ready { get { try { return _pipe != null && _process is { HasExited: false }; } catch { return false; } } }
+        private static volatile bool _ready;
+        internal static bool Ready { get { try { return _ready && _pipe != null && _process is { HasExited: false }; } catch { return false; } } }
 
-        internal static bool OtherControlRunning
+        internal static bool OemRunning => FindControl(true);
+        internal static bool ThirdPartyRunning => FindControl(false);
+        internal static bool OtherControlRunning => OemRunning || ThirdPartyRunning;
+
+        private static bool FindControl(bool oem)
         {
-            get
+            Process[]? processes = null;
+            try
             {
-                try
+                processes = Process.GetProcesses();
+                foreach (var p in processes)
                 {
-                    foreach (var p in Process.GetProcesses())
-                    {
-                        using (p)
-                        {
-                            if (p.ProcessName.StartsWith("MSI_Center_M_Server", StringComparison.OrdinalIgnoreCase)
-                                || p.ProcessName.Equals("MSI.CentralServer", StringComparison.OrdinalIgnoreCase)
-                                || p.ProcessName.Equals("HandheldCompanion", StringComparison.OrdinalIgnoreCase)
-                                || p.ProcessName.Contains("ClawConfigurator", StringComparison.OrdinalIgnoreCase)
-                                || p.ProcessName.Contains("ClawTweaks", StringComparison.OrdinalIgnoreCase))
-                                return true;
-                        }
-                    }
-                    return false;
+                    string name;
+                    try { name = p.ProcessName; } catch (InvalidOperationException) { continue; }
+                    if (oem
+                        ? name.Equals("MSI_Center_M_Server", StringComparison.OrdinalIgnoreCase)
+                            || name.StartsWith("MSI_Center_M_Server_", StringComparison.OrdinalIgnoreCase)
+                            || name.Equals("MSI.CentralServer", StringComparison.OrdinalIgnoreCase)
+                        : name.Equals("HandheldCompanion", StringComparison.OrdinalIgnoreCase)
+                            || name.Contains("ClawConfigurator", StringComparison.OrdinalIgnoreCase)
+                            || name.Contains("ClawTweaks", StringComparison.OrdinalIgnoreCase))
+                        return true;
                 }
-                catch { return true; }
+                return false;
             }
+            catch { return true; }
+            finally { if (processes != null) foreach (var p in processes) p.Dispose(); }
         }
 
         internal static Task<bool> StartAsync() => Task.Run(() =>
         {
             lock (Gate)
             {
-                if (!ClawExModel.Current || OtherControlRunning) return false;
-                if (Ready) return Call("ping") == "ok";
+                if (!ClawExModel.Current || ThirdPartyRunning) return false;
+                if (Ready) return Call("ping", 30) == "ok";
+                if (_process is { HasExited: false }) return false;
                 try
                 {
                     string? sid = WindowsIdentity.GetCurrent().User?.Value;
@@ -54,29 +61,39 @@ namespace Scarlett.Services.Devices
                     _pipe = "Scarlett.ClawEX." + Guid.NewGuid().ToString("N");
                     string script = ClawExScript.Text.Replace("__PIPE__", _pipe)
                         .Replace("__SID__", sid).Replace("__PARENT__", Environment.ProcessId.ToString());
-                    string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
+                    // Use the checked, readable file loader shared by the other device backends.
+                    using var staged = ElevatedScripts.Stage(script, "[Claw EX] handoff");
+                    if (staged == null) { _pipe = null; return false; }
+                    _ready = false;
                     _process?.Dispose();
+                    _process = null;
                     _process = Process.Start(new ProcessStartInfo
                     {
-                        FileName = Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"),
-                        Arguments = "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " + encoded,
+                        FileName = ElevatedCommand.PowerShell,
+                        Arguments = staged.Arguments,
                         UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden
                     });
                     // The WMI probe runs in the elevated child, not by asking the firmware to write a test value.
-                    for (int i = 0; i < 40; i++)
+                    var timer = Stopwatch.StartNew();
+                    while (timer.Elapsed < TimeSpan.FromSeconds(55))
                     {
                         if (_process == null || _process.HasExited) break;
-                        if (Call("ping") == "ok") return true;
+                        var answer = Call("ping", 30);
+                        if (answer == "ok") { _ready = true; return true; }
+                        if (answer?.StartsWith("error", StringComparison.Ordinal) == true) break;
                         System.Threading.Thread.Sleep(150);
                     }
                 }
                 catch (Exception e) { DebugLogger.Log("[Claw EX] helper start: " + e.Message); }
+                if (_process is { HasExited: true })
+                    DebugLogger.Log($"[Claw EX] helper exited with {_process.ExitCode}");
+                _ready = false;
                 _pipe = null;
                 return false;
             }
         });
 
-        internal static string? Call(string command)
+        internal static string? Call(string command, int timeoutSeconds = 10)
         {
             lock (Gate)
             {
@@ -89,7 +106,7 @@ namespace Scarlett.Services.Devices
                     using var writer = new StreamWriter(client, new UTF8Encoding(false), 1024, true) { AutoFlush = true };
                     using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, true);
                     writer.WriteLine(command);
-                    var reply = reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(10)).GetAwaiter().GetResult();
+                    var reply = reader.ReadLineAsync().WaitAsync(TimeSpan.FromSeconds(timeoutSeconds)).GetAwaiter().GetResult();
                     if (reply?.StartsWith("error", StringComparison.Ordinal) == true)
                         DebugLogger.Log("[Claw EX] " + reply);
                     return reply;
@@ -103,8 +120,9 @@ namespace Scarlett.Services.Devices
             lock (Gate)
             {
                 if (!Ready) return true;
-                bool ok = Call("quit") == "ok";
+                bool ok = Call("quit", 30) == "ok";
                 if (!ok) return false;
+                _ready = false;
                 _pipe = null;
                 _process?.Dispose();
                 _process = null;
