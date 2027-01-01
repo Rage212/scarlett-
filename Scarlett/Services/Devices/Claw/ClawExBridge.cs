@@ -116,6 +116,14 @@ namespace Scarlett.Services.Devices
             }
         }
 
+        // Never wait behind a hardware write or elevation just to poll for a button.
+        internal static string? PollButtons()
+        {
+            if (!System.Threading.Monitor.TryEnter(Gate)) return null;
+            try { return Ready ? Call("buttons", 1) : null; }
+            finally { System.Threading.Monitor.Exit(Gate); }
+        }
+
         internal static bool Stop()
         {
             lock (Gate)

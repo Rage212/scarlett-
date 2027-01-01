@@ -25,6 +25,11 @@ namespace Scarlett.Services.Devices
 
         public void Send(StickLighting lighting, bool dark, string why, bool user)
         {
+            lock (ClawExControllerMode.HidGate) SendLocked(lighting,dark,why,user);
+        }
+
+        private void SendLocked(StickLighting lighting, bool dark, string why, bool user)
+        {
             if (!Supported || ClawExBridge.OtherControlRunning || ClawTweaksIntegration.BlocksNative) return;
             bool off = dark || StickLightingReports.IsOff(lighting);
             var c = StickLightingReports.ColourOf(lighting.Colour);

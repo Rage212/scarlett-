@@ -231,6 +231,14 @@ namespace Scarlett
             // The back buttons the controller sends as controller buttons follow the same map context as their presses.
             BackButtonRemapApplier.Start(DispatcherQueue, DeviceButtonContext);
             AllyButtons.Start();
+            ClawExFrontButton.Start(action => DispatcherQueue.TryEnqueue(() =>
+            {
+                if (_shuttingDown || !PowerService.ScarlettControl || !ClawExBridge.Ready ||
+                    DeviceProfile.IsLivingRoom || !SettingsStore.Data.OnboardingCompleted ||
+                    Services.Sleep.SleepCoordinator.Active || UpdatePageControl.IsShowing) return;
+                PointerHider.ControllerUsed();
+                RunDeviceFunction(DeviceFunction.Of(action));
+            }));
             Services.Sleep.SleepCoordinator.Init(DispatcherQueue);
             // After the sleep's start-up check, which leaves the built-in controls alone while they are held off for another controller.
             ExternalControllerSwitch.Start(DispatcherQueue, text => ShellPageControl.ShowShellToast(text));
@@ -931,6 +939,7 @@ namespace Scarlett
             // First: the run is ending on purpose, however long the rest takes (Services.SafeStart).
             SafeStart.EndRun("Scarlett is closing");
             SettingsStore.Changed -= OnSettingsChanged;
+            ClawExFrontButton.Stop();
             AllyButtons.Pressed -= OnAllyButtonPressed;
             AllyButtons.Held -= OnAllyButtonHeld;
             AllyButtons.HasHold = null;

@@ -43,7 +43,7 @@ namespace Scarlett.Surfaces
             AddCategory(SettingsViewModel.PerformanceId, rail: 100, hub: 500,
                 () => new(L10n.Get("PerformanceSection"), "\uE945", PerformanceSummary));
             AddRows("performance.control", SettingsViewModel.PerformanceId, 0, PerformanceControlRows);
-            AddRows("performance.clawtweaks", SettingsViewModel.PerformanceId, 10, ClawTweaksRows);
+            AddRows("performance.clawNative", SettingsViewModel.PerformanceId, 10, ClawNativeRows);
             AddRows("performance.power", SettingsViewModel.PerformanceId, 100, PerformancePowerRows);
             AddRows("performance.launching", SettingsViewModel.PerformanceId, 120, LaunchingRows);
             AddRows("performance.presets", SettingsViewModel.PerformanceId, 150, GamePresetRows);
@@ -599,7 +599,7 @@ namespace Scarlett.Surfaces
         private static PadRow FanModeRow(Services.Devices.IThermalControl thermal) => new()
         {
             Label = L10n.Get("FanMode"), Glyph = "",
-            Detail = L10n.Get(thermal.DescriptionKey),
+            Detail = Services.Devices.ClawExModel.Current ? "Automatic leaves fan control to the firmware. Full speed raises both fans; Custom uses the seven-point curve with factory minimums. Experimental." : L10n.Get(thermal.DescriptionKey),
             Blocked = () => NeedsPerformanceControl() ?? (thermal.UnsupportedReasonKey is { } reason ? L10n.Get(reason) : null),
             Options = thermal.Choices.Select(choice => L10n.Get(choice.Key)).ToArray(),
             Selected = () => System.Array.FindIndex(thermal.Choices, choice => choice.Id == thermal.Normalize(SettingsStore.Data.FanMode)),

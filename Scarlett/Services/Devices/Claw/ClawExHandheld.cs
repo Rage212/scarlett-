@@ -25,22 +25,15 @@ namespace Scarlett.Services.Devices
 
     internal sealed class ClawExThermal : IThermalControl
     {
+        private readonly ClawExFanCurve _curve=new();
         public bool Available => true;
-        public (string Id, string Mode, string Key)[] Choices => LegionFanChoices.For(false);
-        public string Normalize(string? id) => LegionFanChoices.Normalize(id, false);
-        public string KeyFor(string? id) => Array.Find(Choices, c => c.Id == Normalize(id)).Key;
+        public (string Id,string Mode,string Key)[] Choices => new[] { ("auto","auto","FanModeAutomatic"), ("full","full","FanFullSpeed"), ("custom","custom","Custom") };
+        public string Normalize(string? id) => id == "custom" ? "custom" : id is "full" or "turbo" ? "full" : "auto";
+        public string KeyFor(string? id) => Array.Find(Choices,c=>c.Id==Normalize(id)).Key;
         public string? UnsupportedReasonKey => !PowerService.ScarlettControl || !ClawExBridge.Ready ? "NeedsScarlettPerformanceControl" : null;
-        public string DescriptionKey => "LegionFanModeFullSpeedOnlyDescription";
-        public string? Set(string? id)
-        {
-            if (UnsupportedReasonKey != null) return L10n.Get(UnsupportedReasonKey);
-            string choice = Normalize(id);
-            bool auto = choice == Choices[0].Id;
-            if (ClawExBridge.Call(auto ? "fan auto" : "fan high") != "ok") return "MSI Claw EX fan request was not confirmed.";
-            SettingsStore.Data.FanMode = choice;
-            SettingsStore.Save();
-            return null;
-        }
+        public string DescriptionKey => "FanModeWithCurveDescription";
+        public IFanCurve? Curve => _curve;
+        public string? Set(string? id) => _curve.Select(Normalize(id));
     }
 
     internal sealed class ClawExChargeLimit : IChargeLimit

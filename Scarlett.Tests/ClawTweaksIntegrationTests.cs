@@ -7,14 +7,6 @@ namespace Scarlett.Tests
     public sealed class ClawTweaksIntegrationTests
     {
         [Fact]
-        public void DownloadMustMatchExactSizeAndHash()
-        {
-            Assert.True(ClawTweaksRelease.Matches(ClawTweaksRelease.Sha256.ToUpperInvariant(), ClawTweaksRelease.Length));
-            Assert.False(ClawTweaksRelease.Matches(ClawTweaksRelease.Sha256, ClawTweaksRelease.Length - 1));
-            Assert.False(ClawTweaksRelease.Matches(new string('0', 64), ClawTweaksRelease.Length));
-        }
-
-        [Fact]
         public void ClawTweaksIsExclusiveAndTakesPrecedenceOverOem()
         {
             var msi = new ControlAppState(ControlSoftware.MsiCenterM, "MSI Center M", true, true, true, Maker: true);

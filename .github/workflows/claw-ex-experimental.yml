@@ -54,8 +54,8 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
       - uses: actions/upload-artifact@v4
         with:
-          name: Scarlett-Claw-EX-0.3.0.4-experimental-x64
-          path: dist/ScarlettSetup-0.3.0.4-x64.exe
+          name: Scarlett-Claw-EX-0.3.0.5-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.5-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
@@ -64,12 +64,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='v0.3.0.4'
-          asset='dist/ScarlettSetup-0.3.0.4-x64.exe'
+          tag='v0.3.0.5'
+          asset='dist/ScarlettSetup-0.3.0.5-x64.exe'
           test -s "$asset"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for changed binaries" >&2
             exit 1
           fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.4 Experimental' --notes 'Experimental Claw EX Enhanced Sleep: guarded power-button detection, 30-second trace verification with Windows fallback, normal game freeze/resume flow. Toggle Enhanced sleep off/on and follow the setup; wake once, wait two seconds, then press again within 30 seconds. Download mode and controller power cycling remain unvalidated. Real Claw EX testing required. Windows may ask to trust the fork signing certificate.'
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.5 Experimental' --notes 'Native Claw EX experimental: removes Claw Tweaks installation and launch integration; automatic MSI front-button event routing with configurable single/double actions, direct controller mode switch, and conservative seven-point fan curve. Existing TDP, charge, RGB, profiles, overlay and experimental sleep retained. Real device validation required; Intel IGCL, gyro, M1/M2 and virtual controller not yet implemented.'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url

@@ -133,6 +133,65 @@ function Charge([int]$percent) {
     $r = GetData 'Get_AP' 0
     if ($r[5] -ne $p[5]) { throw 'Charge read-back differs' }
 }
+# A native firmware WMI event. Do not invent additional button codes.
+$buttonSource='ScarlettClawFront'
+$buttonListening=$false
+$lastButton=[DateTime]::MinValue
+function StartButtons {
+    try {
+        $null=Register-WmiEvent -Namespace root\wmi -Query 'SELECT * FROM MSI_Event' -SourceIdentifier $script:buttonSource
+        $script:buttonListening=$true
+    } catch { $script:buttonListening=$false }
+}
+function ButtonPoll {
+    if (-not $script:buttonListening) { return 'buttons unavailable' }
+    $count=0
+    foreach ($eventItem in @(Get-Event -SourceIdentifier $script:buttonSource -ErrorAction SilentlyContinue)) {
+        try {
+            $when=$eventItem.TimeGenerated
+            $age=([DateTime]::Now - $when).TotalMilliseconds
+            if ($age -ge 0 -and $age -le 1000 -and
+                [uint32]$eventItem.SourceEventArgs.NewEvent['MSIEvt'] -eq 0x220029 -and
+                ($when - $script:lastButton).TotalMilliseconds -ge 120) {
+                $script:lastButton=$when
+                $count++
+            }
+        } catch {} finally { Remove-Event -EventIdentifier $eventItem.EventIdentifier -ErrorAction SilentlyContinue }
+    }
+    if ($count -gt 0 -and (Competing)) { return 'buttons 0' }
+    return ('buttons ' + [Math]::Min(2,$count))
+}
+function FanCustom([int[]]$speeds) {
+    $minimum=@(58,70,74,76,78,80,84)
+    $axis=@(47,50,57,64,71,78)
+    if ($speeds.Count -ne 7) { throw 'Wrong curve length' }
+    for ($i=0;$i -lt 7;$i++) {
+        if ($speeds[$i] -lt $minimum[$i] -or $speeds[$i] -gt 100 -or
+            ($i -gt 0 -and $speeds[$i] -lt $speeds[$i-1])) { throw 'Unsafe fan curve' }
+    }
+    # Check the EX's measured fixed breakpoints on both fans before changing either.
+    foreach ($n in @(1,2)) {
+        $t=GetData 'Get_Temperature' $n
+        if ($t[1] -ne $axis[0]) { throw 'Unknown fan temperature table' }
+        for ($i=1;$i -lt 6;$i++) { if ($t[$i+3] -ne $axis[$i]) { throw 'Unknown fan temperature table' } }
+    }
+    FanFlag $false
+    try {
+        foreach ($n in @(1,2)) {
+            $p=GetData 'Get_Fan' $n
+            if ($p[8] -lt 80 -or $p[8] -gt 100) { throw 'Unknown fan ceiling' }
+            $p[0]=[byte]$n
+            for ($i=0;$i -lt 7;$i++) { $p[$i+1]=[byte]$speeds[$i] }
+            $null=Wmi 'Set_Fan' $p
+            $r=GetData 'Get_Fan' $n
+            for ($i=1;$i -le 8;$i++) { if ($r[$i] -ne $p[$i]) { throw 'Fan curve read-back differs' } }
+        }
+        FanFlag $true
+    } catch {
+        try { FanFlag $false } catch {}
+        throw
+    }
+}
 $initialised=$false
 $startupDeadline=[DateTime]::UtcNow.AddSeconds(45)
 $wrotePower=$false; $wroteFan=$false
@@ -179,9 +238,10 @@ try {
                             ($oldAp[3] -band 0xF0) -ne 0xC0 -or $oldMode -notin @(1,2,6)) {
                             throw ('Unsupported initial power state: ' + $old[1] + '/' + $old[2] + ' W, mode ' + $oldMode)
                         }
-                        $initialised=$true; $answer='ok'
+                        $initialised=$true; StartButtons; $answer='ok'
                     } catch { $quit=$true; throw }
-                } elseif (Competing) { $answer='error another hardware control app is running' }
+                } elseif ($line -eq 'buttons') { $answer=ButtonPoll }
+                elseif (Competing) { $answer='error another hardware control app is running' }
                 elseif ($line -eq 'ping') { $answer='ok' }
                 elseif ($line -eq 'restore') {
                     if ($wrotePower) { Limits $old[1] $old[2]; Mode $oldMode; $wrotePower=$false }
@@ -194,7 +254,54 @@ try {
                     Mode 6; Limits $a $b; $answer='ok'
                 } elseif ($line -eq 'fan auto') { $wroteFan=$true; FanFlag $false; $answer='ok' }
                 elseif ($line -eq 'fan high') { $wroteFan=$true; FanHigh; $answer='ok' }
-                elseif ($line -match '^charge (60|80|100)$') { Charge ([int]$Matches[1]); $answer='ok' }
+                elseif ($line -match '^fan curve ((?:[0-9]{1,3},){6}[0-9]{1,3}) { Charge ([int]$Matches[1]); $answer='ok' }
+                elseif ($line -eq 'temp') {
+                    $d=GetData 'Get_Temperature' 0
+                    if ($d[1] -ge 1 -and $d[1] -le 110) { $answer=[string]$d[1] }
+                }
+            } catch { $answer='error ' + ($_.Exception.Message -replace '[\r\n]',' ') }
+            $writer.WriteLine($answer)
+        } finally { $pipe.Dispose() }
+    }
+} finally {
+    if ($buttonListening) {
+        Unregister-Event -SourceIdentifier $buttonSource -ErrorAction SilentlyContinue
+        Get-Event -SourceIdentifier $buttonSource -ErrorAction SilentlyContinue | Remove-Event -ErrorAction SilentlyContinue
+    }
+    try {
+        if (-not (Competing)) {
+            if ($wroteFan) { try { FanFlag $false } catch {} }
+            if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
+        }
+    } finally { RestoreMsi }
+}
+""";
+    }
+}
+) {
+                    [int[]]$speeds=$Matches[1].Split(',')
+                    $wroteFan=$true; FanCustom $speeds; $answer='ok'
+                } elseif ($line -match '^charge (60|80|100) { Charge ([int]$Matches[1]); $answer='ok' }
+                elseif ($line -eq 'temp') {
+                    $d=GetData 'Get_Temperature' 0
+                    if ($d[1] -ge 1 -and $d[1] -le 110) { $answer=[string]$d[1] }
+                }
+            } catch { $answer='error ' + ($_.Exception.Message -replace '[\r\n]',' ') }
+            $writer.WriteLine($answer)
+        } finally { $pipe.Dispose() }
+    }
+} finally {
+    try {
+        if (-not (Competing)) {
+            if ($wroteFan) { try { FanFlag $false } catch {} }
+            if ($wrotePower) { try { Limits $old[1] $old[2]; Mode $oldMode } catch {} }
+        }
+    } finally { RestoreMsi }
+}
+""";
+    }
+}
+) { Charge ([int]$Matches[1]); $answer='ok' }
                 elseif ($line -eq 'temp') {
                     $d=GetData 'Get_Temperature' 0
                     if ($d[1] -ge 1 -and $d[1] -le 110) { $answer=[string]$d[1] }

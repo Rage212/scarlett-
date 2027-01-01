@@ -715,6 +715,10 @@ namespace Scarlett.Models
         public Dictionary<string, int> EppChosen { get; set; } = new();
         /// <summary>Fan mode under Scarlett control: "auto" (or missing) leaves the fans to the power limit's mode; "silent", "performance" or "turbo" holds that profile; "custom" follows <see cref="FanCurve"/>.</summary>
         public string? FanMode { get; set; }
+        // Claw's seven fixed firmware points are not the Ally's eight-point curve.
+        public List<int>? ClawFanCurve { get; set; }
+        public string? ClawFrontButtonAction { get; set; }
+        public string? ClawFrontButtonDoubleAction { get; set; }
         /// <summary>
         /// The player's fan curve on a ROG Ally: the fans' speed in percent at each of Services.Power.FanCurve's temperatures. Null:
         /// the device's own, until one is changed.
