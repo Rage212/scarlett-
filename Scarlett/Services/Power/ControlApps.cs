@@ -46,7 +46,7 @@ namespace Scarlett.Services.Power
             int? gHelperMode = null;
             try
             {
-                apps = Claw ? new[] { ClawState(), HandheldCompanionState() } : Legion
+                apps = Claw ? new[] { ClawState(), ClawTweaksState(), HandheldCompanionState() } : Legion
                     ? new[] { LegionSpaceState(), HandheldCompanionState() }
                     : PowerService.Backend != null
                         ? new[] { ArmouryCrateState(), GHelperState(), HandheldCompanionState() }
@@ -72,6 +72,14 @@ namespace Scarlett.Services.Power
 
         private static ControlAppState ClawState() => new(ControlSoftware.MsiCenterM, "MSI Center M", true,
             Devices.ClawExBridge.OemRunning, Scripted: true, Maker: true);
+
+        private static ControlAppState ClawTweaksState()
+        {
+            Devices.ClawTweaksIntegration.Refresh();
+            bool running = Devices.ClawTweaksIntegration.Running;
+            return new(ControlSoftware.ClawTweaks, "Claw Tweaks", Devices.ClawTweaksIntegration.Installed || running,
+                running, Scripted: false);
+        }
 
         private static ControlAppState MakerUnknown() => Claw ? ClawState() : Legion
             ? new(ControlSoftware.LegionSpace, "Legion Space", false, false, Scripted: true, Maker: true)

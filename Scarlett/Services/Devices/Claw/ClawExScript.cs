@@ -16,7 +16,7 @@ function OemProcesses {
 }
 function ThirdParty {
     return [bool](Get-Process | Where-Object {
-        $_.ProcessName -eq 'HandheldCompanion' -or $_.ProcessName -match 'ClawConfigurator|ClawTweaks'
+        $_.ProcessName -eq 'HandheldCompanion' -or $_.ProcessName -eq 'XboxGamingBarHelper' -or $_.ProcessName -match 'ClawConfigurator|ClawTweaks'
     } | Select-Object -First 1)
 }
 function Competing { return ((@(OemProcesses).Count -gt 0) -or (ThirdParty)) }

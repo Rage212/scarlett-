@@ -25,7 +25,7 @@ namespace Scarlett.Services.Devices
 
         public void Send(StickLighting lighting, bool dark, string why, bool user)
         {
-            if (!Supported || ClawExBridge.OtherControlRunning) return;
+            if (!Supported || ClawExBridge.OtherControlRunning || ClawTweaksIntegration.BlocksNative) return;
             bool off = dark || StickLightingReports.IsOff(lighting);
             var c = StickLightingReports.ColourOf(lighting.Colour);
             var look = (c.R,c.G,c.B,StickLightingReports.EffectIndex(lighting.Effect),

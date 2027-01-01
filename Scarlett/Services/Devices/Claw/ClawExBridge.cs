@@ -38,7 +38,8 @@ namespace Scarlett.Services.Devices
                             || name.Equals("MSI.CentralServer", StringComparison.OrdinalIgnoreCase)
                         : name.Equals("HandheldCompanion", StringComparison.OrdinalIgnoreCase)
                             || name.Contains("ClawConfigurator", StringComparison.OrdinalIgnoreCase)
-                            || name.Contains("ClawTweaks", StringComparison.OrdinalIgnoreCase))
+                            || name.Contains("ClawTweaks", StringComparison.OrdinalIgnoreCase)
+                            || name.Equals("XboxGamingBarHelper", StringComparison.OrdinalIgnoreCase))
                         return true;
                 }
                 return false;
@@ -51,7 +52,7 @@ namespace Scarlett.Services.Devices
         {
             lock (Gate)
             {
-                if (!ClawExModel.Current || ThirdPartyRunning) return false;
+                if (!ClawExModel.Current || ThirdPartyRunning || ClawTweaksIntegration.NativeBlockedNow()) return false;
                 if (Ready) return Call("ping", 30) == "ok";
                 if (_process is { HasExited: false }) return false;
                 try

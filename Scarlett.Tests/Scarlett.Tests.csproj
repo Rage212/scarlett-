@@ -67,6 +67,7 @@
     <Compile Include="../Scarlett/Models/DeviceProfile.cs" Link="Models/DeviceProfile.cs" />
     <Compile Include="../Scarlett/Services/Devices/Claw/ClawExModel.cs" Link="Devices/Claw/ClawExModel.cs" />
     <Compile Include="../Scarlett/Services/Devices/Claw/ClawExScript.cs" Link="Devices/Claw/ClawExScript.cs" />
+    <Compile Include="../Scarlett/Services/Devices/Claw/ClawTweaksRelease.cs" Link="Devices/Claw/ClawTweaksRelease.cs" />
     <Compile Include="../Scarlett/Services/Devices/Legion/LegionControllerSettings.cs" Link="Devices/Legion/LegionControllerSettings.cs" />
     <Compile Include="../Scarlett/Services/SettingsUpgrade.cs" Link="Services/SettingsUpgrade.cs" />
     <Compile Include="../Scarlett/Theming/Palette.Choices.cs" Link="Theming/Palette.Choices.cs" />

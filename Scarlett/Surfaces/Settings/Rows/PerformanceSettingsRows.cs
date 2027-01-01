@@ -43,6 +43,7 @@ namespace Scarlett.Surfaces
             AddCategory(SettingsViewModel.PerformanceId, rail: 100, hub: 500,
                 () => new(L10n.Get("PerformanceSection"), "\uE945", PerformanceSummary));
             AddRows("performance.control", SettingsViewModel.PerformanceId, 0, PerformanceControlRows);
+            AddRows("performance.clawtweaks", SettingsViewModel.PerformanceId, 10, ClawTweaksRows);
             AddRows("performance.power", SettingsViewModel.PerformanceId, 100, PerformancePowerRows);
             AddRows("performance.launching", SettingsViewModel.PerformanceId, 120, LaunchingRows);
             AddRows("performance.presets", SettingsViewModel.PerformanceId, 150, GamePresetRows);

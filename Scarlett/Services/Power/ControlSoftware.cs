@@ -61,7 +61,7 @@ namespace Scarlett.Services.Power
     internal static class ControlSoftware
     {
         public const string ArmouryCrate = "armoury-crate", LegionSpace = "legion-space", MsiCenterM = "msi-center-m";
-        public const string GHelper = "g-helper", HandheldCompanion = "handheld-companion";
+        public const string GHelper = "g-helper", HandheldCompanion = "handheld-companion", ClawTweaks = "claw-tweaks";
 
         /// <summary>
         /// The app that has the device, or that gets it when Scarlett hands it back. The one Scarlett last handed the
@@ -75,6 +75,8 @@ namespace Scarlett.Services.Power
         /// </remarks>
         public static ControlAppState Owner(IReadOnlyList<ControlAppState> apps, string? remembered, IReadOnlyCollection<string>? kept = null)
         {
+            // Claw Tweaks needs MSI components to remain available; its helper owns hardware while it runs.
+            foreach (var app in apps) if (app.Running && app.Id == ClawTweaks) return app;
             foreach (var app in apps) if (app.Running && app.Id == remembered) return app;
             foreach (var app in apps) if (app.Running && !app.Maker && !IsKept(app, kept)) return app;
             foreach (var app in apps) if (app.Running && app.Maker) return app;
@@ -93,7 +95,7 @@ namespace Scarlett.Services.Power
             !status.Scarlett && status.Owner is { Maker: true, Off: true, Running: false };
 
         /// <summary>The maker's own software can't be kept beside something else: it is what is in control or off.</summary>
-        public static bool CanKeep(ControlAppState app) => !app.Maker;
+        public static bool CanKeep(ControlAppState app) => !app.Maker && app.Id != ClawTweaks;
 
         /// <summary>Whether the user keeps this app running beside whatever is in control (never the maker's own).</summary>
         public static bool IsKept(ControlAppState app, IReadOnlyCollection<string>? kept) =>

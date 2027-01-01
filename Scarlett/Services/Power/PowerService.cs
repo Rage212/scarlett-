@@ -63,7 +63,7 @@ namespace Scarlett.Services.Power
         /// <summary>Whether the user can keep this app running beside whatever is in control: any app but the maker's own.</summary>
         internal static bool CanKeep(ControlAppState app) => ControlSoftware.CanKeep(app);
 
-        internal static bool IsKept(string id) => Kept.Contains(id) && !IsMakersId(id);
+        internal static bool IsKept(string id) => id != ControlSoftware.ClawTweaks && Kept.Contains(id) && !IsMakersId(id);
 
         private static bool IsMakersId(string id) =>
             id is ControlSoftware.ArmouryCrate or ControlSoftware.LegionSpace or ControlSoftware.MsiCenterM || ControlApps.Current.Any(app => app.Id == id && app.Maker);
@@ -75,7 +75,7 @@ namespace Scarlett.Services.Power
         /// </summary>
         internal static void SetKept(string id, bool keep)
         {
-            if (IsMakersId(id) || IsKept(id) == keep) return;
+            if (id == ControlSoftware.ClawTweaks || IsMakersId(id) || IsKept(id) == keep) return;
             // Replaced, never changed in place: other threads read it.
             var kept = (SettingsStore.Data.DeviceControlKeep ?? new List<string>()).Where(k => k != id).ToList();
             if (keep) kept.Add(id);
@@ -502,6 +502,8 @@ namespace Scarlett.Services.Power
             if (scarlett && DeviceProfile.IsLivingRoom) return (null, false, null);
             var apps = await ControlApps.RefreshAsync();
             var owner = ControlSoftware.Owner(apps, SettingsStore.Data.DeviceControlApp, Kept);
+            if (scarlett && Backend is ClawExPower && Devices.ClawTweaksIntegration.BlocksNative)
+                return (null, false, "[Power] Claw Tweaks is installed, active or being installed; Scarlett will not compete for hardware");
             // Already there: nothing to do, unless it was chosen again to turn off what runs beside it, or to renew the
             // helper the handoff installs (HelperNeedsRenewal).
             bool othersToTurnOff = again && !scarlett && apps.Any(app => app.Id != target && app.Running && app.Scripted && !ControlSoftware.IsKept(app, Kept));

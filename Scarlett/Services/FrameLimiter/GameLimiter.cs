@@ -34,7 +34,7 @@ namespace Scarlett.Services.FrameLimiter
         private static volatile bool _undo;
 
         /// <summary>The switch, as other threads read it.</summary>
-        public static bool On => _on;
+        public static bool On => _on && !Devices.ClawTweaksIntegration.BlocksNative;
 
         /// <summary>The state for the game in front changed (raised on the UI thread).</summary>
         public static event Action? Changed;
@@ -68,6 +68,7 @@ namespace Scarlett.Services.FrameLimiter
             _on = SettingsStore.Data.OwnFrameLimiter;
             PowerService.Changed += Request;
             PowerService.ControlChanged += _ => Request();
+            PowerService.ControlStatusChanged += Request;
             ForegroundMonitor.Changed += OnForeground;
             if (_on)
             {
@@ -120,7 +121,7 @@ namespace Scarlett.Services.FrameLimiter
         /// </summary>
         public static void Request()
         {
-            if (!_on && !_undo) return;
+            if (!On && !_undo) return;
             if (_ui is not { } ui) return;
             if (!ui.HasThreadAccess)
             {
@@ -128,7 +129,7 @@ namespace Scarlett.Services.FrameLimiter
                 return;
             }
             Ask ask;
-            if (_on)
+            if (On)
             {
                 Track();
                 var game = PowerService.ForegroundGame;
@@ -170,7 +171,7 @@ namespace Scarlett.Services.FrameLimiter
         private static void Act(Ask ask)
         {
             Prune();
-            if (!ask.On)
+            if (!ask.On || Devices.ClawTweaksIntegration.BlocksNative)
             {
                 TurnOff();
                 Show(LimiterFront.Off);

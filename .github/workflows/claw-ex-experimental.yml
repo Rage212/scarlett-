@@ -54,8 +54,8 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
       - uses: actions/upload-artifact@v4
         with:
-          name: Scarlett-Claw-EX-0.3.0.2-experimental-x64
-          path: dist/ScarlettSetup-0.3.0.2-x64.exe
+          name: Scarlett-Claw-EX-0.3.0.3-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.3-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
@@ -64,12 +64,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='v0.3.0.2'
-          asset='dist/ScarlettSetup-0.3.0.2-x64.exe'
+          tag='v0.3.0.3'
+          asset='dist/ScarlettSetup-0.3.0.3-x64.exe'
           test -s "$asset"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for changed binaries" >&2
             exit 1
           fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.2 Experimental' --notes 'Experimental fork build: automatic MSI Center M session handoff, readable checked elevated helper, and fork in-app update feed. Requires a one-time install from 0.3.0.1; then select Experimental. Still needs real Claw EX hardware validation. Windows may ask to trust the fork signing certificate.'
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.3 Experimental' --notes 'Experimental fork build: optional official Claw Tweaks setup and launch in Settings > Performance, exclusive hardware ownership and MSI button setup guidance. Claw Tweaks remains an independent app, not a native port of its features. Real Claw EX validation required. Windows may ask to trust the fork signing certificate.'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url

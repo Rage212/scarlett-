@@ -27,7 +27,7 @@ namespace Scarlett.Services.Power
         public bool HelperOutdated => PowerService.ScarlettControl && !ClawExBridge.Ready;
         public void Apply(BoostLimits limits, PowerSource source, bool changed, int floor, string? level)
         {
-            if (Busy || !ClawExBridge.Ready || !PowerService.ScarlettControl) return;
+            if (Busy || !ClawExBridge.Ready || !PowerService.ScarlettControl || ClawTweaksIntegration.BlocksNative) return;
             var (pl1, pl2) = ClawExModel.Limits(limits.Steady, limits.Fast);
             _confirmed = false;
             _pending = Task.Run(() =>
@@ -54,7 +54,8 @@ namespace Scarlett.Services.Power
             }
             return ok;
         }
-        public string? TakenBackReason() => ClawExBridge.OtherControlRunning ? "Another MSI/handheld control app is running"
+        public string? TakenBackReason() => ClawTweaksIntegration.BlocksNative ? "Claw Tweaks owns device control; uninstall it to use Scarlett hardware control"
+            : ClawExBridge.OtherControlRunning ? "Another MSI/handheld control app is running"
             : !ClawExBridge.Ready ? "MSI Claw EX session helper is not running; select Scarlett again" : null;
         public bool OemSoftwareSwitchedOff() => false; // no persistent OEM startup changes
     }
