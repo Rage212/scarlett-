@@ -11,50 +11,162 @@ $parentId = __PARENT__
 $bios = Get-ItemProperty 'HKLM:\HARDWARE\DESCRIPTION\System\BIOS'
 if (($bios.SystemManufacturer -notmatch '(^MSI$|Micro-Star)') -or
     (($bios.BaseBoardProduct -ne 'MS-1T91') -and ($bios.SystemProductName -notmatch 'Claw' -or $bios.SystemProductName -notmatch 'CG3EM'))) { exit 2 }
+# Stop only known MSI Center M components on this model. Never alter startup types,
+# unregister a Store package, disable a driver or change task registration.
+$msiTaskNames=@('MSI_Center_M_Server','MSI_Center_M_Updater')
+$msiServiceName='MSI Foundation Service'
+$restartTasks=@()
+$restartService=$false
+$serviceVerified=$false
+$nextMsiCheck=[DateTime]::MinValue
+$msiStopped=0
+$msiRestopped=0
+function IsMsiProcess([string]$name,[string]$path) {
+    if (-not $path) { return $false }
+    $knownName=$name -match '^(MSI_Center_M_Server(?:_.*)?|MSI\.CentralServer|MSI_Center_M_Launcher|MSI_Center_M_Updater|MSI Center M|MSI Center OSD Info|Gamebar_Widget|mongMode|MSIAPService)$'
+    if (-not $knownName) { return $false }
+    foreach ($root in @($env:ProgramFiles,[Environment]::GetEnvironmentVariable('ProgramFiles(x86)'),$env:ProgramW6432)) {
+        if (-not $root) { continue }
+        $desk=$root.TrimEnd('\')+'\MSI\MSI Center M\'
+        if ($path.StartsWith($desk,[StringComparison]::OrdinalIgnoreCase)) { return $true }
+        $apps=$root.TrimEnd('\')+'\WindowsApps\'
+        if ($path.StartsWith($apps,[StringComparison]::OrdinalIgnoreCase)) {
+            $relative=$path.Substring($apps.Length)
+            # MAIN app: exact process name and MSI Store publisher. Quick Settings: exact package family.
+            if ($name -eq 'MSI Center M' -and $relative -match '^9426MICRO-STARINTERNATION\.[^\\]+_kzh8wxbdkxb8p\\') { return $true }
+            if ($name -in @('Gamebar_Widget','MSI Center OSD Info') -and
+                $relative -match '^9426MICRO-STARINTERNATION\.MSIQuickSettings_[^\\]+_kzh8wxbdkxb8p\\') { return $true }
+        }
+    }
+    return $false
+}
+function ProcessPath($process) {
+    try { if ($process.Path) { return $process.Path } } catch {}
+    try { return (Get-CimInstance Win32_Process -Filter ('ProcessId='+[int]$process.Id) -ErrorAction Stop).ExecutablePath } catch { return $null }
+}
 function OemProcesses {
-    Get-Process | Where-Object { $_.ProcessName -match '^(MSI_Center_M_Server(?:_|$)|MSI\.CentralServer$)' }
+    Get-Process -Name 'MSI_Center_M_Server','MSI_Center_M_Server_*','MSI.CentralServer','MSI_Center_M_Launcher','MSI_Center_M_Updater','MSI Center M','MSI Center OSD Info','Gamebar_Widget','mongMode' -ErrorAction SilentlyContinue |
+        Where-Object { try { IsMsiProcess $_.ProcessName (ProcessPath $_) } catch { $false } }
+}
+function ServerRunning {
+    return [bool](Get-Process -Name 'MSI_Center_M_Server','MSI_Center_M_Server_*','MSI.CentralServer' -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+function MsiLauncherRunning {
+    return [bool](Get-Process -Name 'MSI_Center_M_Launcher','MSI Center M','MSI_Center_M_Updater' -ErrorAction SilentlyContinue | Select-Object -First 1)
+}
+function FoundationRunning {
+    $service=Get-Service -Name $script:msiServiceName -ErrorAction SilentlyContinue
+    return ($null -ne $service -and $service.Status -ne 'Stopped')
 }
 function ThirdParty {
     return [bool](Get-Process | Where-Object {
         $_.ProcessName -eq 'HandheldCompanion' -or $_.ProcessName -eq 'XboxGamingBarHelper' -or $_.ProcessName -match 'ClawConfigurator|ClawTweaks'
     } | Select-Object -First 1)
 }
-function Competing { return ((@(OemProcesses).Count -gt 0) -or (ThirdParty)) }
-# Stop only the known MSI supervisor for this session. Never disable its triggers or remove
-# the task: logon/reboot can recover MSI Center M even if the helper is forcibly terminated.
-$restartTasks=@()
+function Competing { return ((ServerRunning) -or (FoundationRunning) -or (ThirdParty)) }
+function KnownMsiTasks {
+    foreach ($name in $script:msiTaskNames) {
+        $tasks=@(Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue |
+            Where-Object { $_.TaskName -eq $name -and $_.State -ne 'Disabled' })
+        if ($tasks.Count -gt 1) { throw ('Multiple MSI tasks named '+$name+'; refusing ambiguous handoff') }
+        $tasks
+    }
+}
+function StopFoundation {
+    $service=Get-Service -Name $script:msiServiceName -ErrorAction SilentlyContinue
+    if ($null -eq $service -or $service.Status -eq 'Stopped') { return }
+    if (-not $script:serviceVerified) {
+        $entry=Get-CimInstance Win32_Service -Filter "Name='MSI Foundation Service'"
+        $exe=$null
+        if ($entry.PathName -match '^"([^"]+)"') { $exe=$Matches[1] }
+        elseif ($entry.PathName -match '^(.+?\.exe)(?:\s|$)') { $exe=$Matches[1] }
+        if (-not (IsMsiProcess 'MSIAPService' $exe) -or [IO.Path]::GetFileName($exe) -ne 'MSIAPService.exe') {
+            throw 'MSI Foundation Service executable could not be verified'
+        }
+        $script:serviceVerified=$true
+    }
+    Stop-Service -InputObject $service -ErrorAction Stop
+    if (FoundationRunning) { throw 'MSI Foundation Service did not stop' }
+}
+function StopMsiProcesses {
+    $stopped=0
+    foreach ($process in @(OemProcesses)) {
+        try {
+            Stop-Process -InputObject $process -ErrorAction Stop
+            $stopped++
+        } catch { if (-not $process.HasExited) { throw } }
+    }
+    return $stopped
+}
 function SuspendMsi {
     if (ThirdParty) { throw 'Close other handheld control software first' }
-    $servers=@(OemProcesses)
-    $tasks=@(Get-ScheduledTask -TaskName 'MSI_Center_M_Server' -ErrorAction SilentlyContinue |
-        Where-Object { $_.TaskName -eq 'MSI_Center_M_Server' -and $_.State -ne 'Disabled' })
-    if ($servers.Count -gt 0 -and $tasks.Count -eq 0) { throw 'MSI server is running but its enabled supervisor task was not found' }
-    if ($tasks.Count -gt 1) { throw 'Multiple MSI supervisor tasks; refusing ambiguous handoff' }
+    $servers=ServerRunning
+    $tasks=@(KnownMsiTasks)
+    if ($servers -and -not ($tasks | Where-Object TaskName -eq 'MSI_Center_M_Server')) {
+        throw 'MSI server is running but its enabled supervisor task was not found'
+    }
+    $script:restartService=FoundationRunning
     foreach ($task in $tasks) {
-        if ($task.State -eq 'Running' -or $servers.Count -gt 0) { $script:restartTasks += $task }
-        if ($task.State -eq 'Running') {
-            Stop-ScheduledTask -InputObject $task
+        if ($task.State -eq 'Running' -or ($servers -and $task.TaskName -eq 'MSI_Center_M_Server')) {
+            $script:restartTasks += $task
         }
+    }
+    StopFoundation
+    foreach ($task in $tasks) {
+        if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }
     }
     for ($i=0; $i -lt 20; $i++) {
-        $servers=@(OemProcesses)
-        if ($servers.Count -eq 0) { return }
-        foreach ($server in $servers) {
-            try { Stop-Process -InputObject $server -ErrorAction Stop } catch {
-                if (-not $server.HasExited) { throw }
-            }
-        }
+        $script:msiStopped += (StopMsiProcesses)
+        if (-not (ServerRunning) -and -not (MsiLauncherRunning) -and @(OemProcesses).Count -eq 0 -and -not (FoundationRunning)) { return }
         Start-Sleep -Milliseconds 250
     }
-    if (@(OemProcesses).Count -gt 0) { throw 'MSI Center M server is still running' }
+    throw 'MSI Center M components are still running'
+}
+function MaintainMsi {
+    if ([DateTime]::UtcNow -lt $script:nextMsiCheck) { return }
+    $script:nextMsiCheck=[DateTime]::UtcNow.AddMilliseconds(600)
+    $service=FoundationRunning
+    $processes=@(OemProcesses)
+    if (-not $service -and $processes.Count -eq 0 -and -not (ServerRunning) -and -not (MsiLauncherRunning)) { return }
+    if ($service) { StopFoundation }
+    $script:msiRestopped += (StopMsiProcesses)
+    # The scheduler lookup is only needed on initial handoff or a real restart, never every poll.
+    foreach ($task in @(KnownMsiTasks)) {
+        if ($task.State -eq 'Running') { Stop-ScheduledTask -InputObject $task }
+    }
+    $script:msiRestopped += (StopMsiProcesses)
+    if ($service) { $script:msiRestopped++ }
+    for ($attempt=0; $attempt -lt 4; $attempt++) {
+        if (-not (ServerRunning) -and -not (MsiLauncherRunning) -and -not (FoundationRunning) -and @(OemProcesses).Count -eq 0) { return }
+        Start-Sleep -Milliseconds 150
+        if (FoundationRunning) { StopFoundation }
+        $script:msiRestopped += (StopMsiProcesses)
+    }
+    if ((ServerRunning) -or (MsiLauncherRunning) -or (FoundationRunning) -or @(OemProcesses).Count -gt 0) {
+        throw 'MSI Center M restarted and could not be stopped; select Scarlett again'
+    }
 }
 function RestoreMsi {
-    foreach ($task in $script:restartTasks) {
-        $current=Get-ScheduledTask -TaskName 'MSI_Center_M_Server' -TaskPath $task.TaskPath
-        if ($current.TaskName -ne 'MSI_Center_M_Server' -or $current.State -eq 'Disabled') { continue }
-        if ($current.State -ne 'Running' -and @(OemProcesses).Count -eq 0 -and -not (ThirdParty)) { Start-ScheduledTask -InputObject $current }
+    # Restore only what was running before selection. Startup settings were never changed.
+    $failures=@()
+    if ($script:restartService) {
+        try {
+            if ($script:serviceVerified -and -not (ThirdParty) -and -not (FoundationRunning)) {
+                Start-Service -Name $script:msiServiceName -ErrorAction Stop
+            }
+            $script:restartService=$false
+        } catch { $failures += $_.Exception.Message }
     }
-    $script:restartTasks=@()
+    $remaining=@()
+    foreach ($task in $script:restartTasks) {
+        try {
+            $current=Get-ScheduledTask -TaskName $task.TaskName -TaskPath $task.TaskPath -ErrorAction SilentlyContinue
+            if ($null -eq $current -or $current.TaskName -notin $script:msiTaskNames -or $current.State -eq 'Disabled') { continue }
+            if ($current.State -ne 'Running' -and -not (ThirdParty)) { Start-ScheduledTask -InputObject $current }
+        } catch { $remaining += $task; $failures += $_.Exception.Message }
+    }
+    $script:restartTasks=$remaining
+    if ($failures.Count) { throw ('Could not restore MSI: '+($failures -join '; ')) }
 }
 function Wmi([string]$method, [byte[]]$bytes) {
     $scope = [System.Management.ManagementScope]::new('\\.\root\wmi'); $scope.Connect()
@@ -190,22 +302,36 @@ function StartButtons {
     } catch { $script:buttonListening=$false }
 }
 function ButtonPoll {
-    if (-not $script:buttonListening) { return 'buttons unavailable' }
+    if (-not $script:buttonListening) {
+        $reply='buttons unavailable'
+        if ($script:msiRestopped -gt 0) { $reply+=' msi='+$script:msiRestopped; $script:msiRestopped=0 }
+        return $reply
+    }
     $count=0
+    $codes=@()
     foreach ($eventItem in @(Get-Event -SourceIdentifier $script:buttonSource -ErrorAction SilentlyContinue)) {
         try {
             $when=$eventItem.TimeGenerated
             $age=([DateTime]::Now - $when).TotalMilliseconds
-            if ($age -ge 0 -and $age -le 1000 -and
-                [uint32]$eventItem.SourceEventArgs.NewEvent['MSIEvt'] -eq 0x220029 -and
-                ($when - $script:lastButton).TotalMilliseconds -ge 120) {
-                $script:lastButton=$when
-                $count++
+            if ($age -ge 0 -and $age -le 1500) {
+                $code=[uint32]$eventItem.SourceEventArgs.NewEvent['MSIEvt']
+                $hex='0x'+$code.ToString('X6')
+                if ($codes.Count -lt 8 -and $hex -notin $codes) { $codes += $hex }
+                if ($code -eq 0x220029 -and ($when - $script:lastButton).TotalMilliseconds -ge 120) {
+                    $script:lastButton=$when
+                    $count++
+                }
             }
         } catch {} finally { Remove-Event -EventIdentifier $eventItem.EventIdentifier -ErrorAction SilentlyContinue }
     }
-    if ($count -gt 0 -and (Competing)) { return 'buttons 0' }
-    return ('buttons ' + [Math]::Min(2,$count))
+    if ($count -gt 0 -and (Competing)) { $count=0 }
+    $answer='buttons ' + [Math]::Min(2,$count)
+    if ($codes.Count) { $answer+=' codes='+($codes -join ',') }
+    if ($script:msiRestopped -gt 0) {
+        $answer+=' msi='+$script:msiRestopped
+        $script:msiRestopped=0
+    }
+    return $answer
 }
 function FanCustom([int[]]$speeds) {
     $minimum=@(58,70,74,76,78,80,84)
@@ -275,6 +401,7 @@ try {
             while (-not $waiting.AsyncWaitHandle.WaitOne(300)) {
                 if (-not (Get-Process -Id $parentId -ErrorAction SilentlyContinue) -or
                     (-not $initialised -and [DateTime]::UtcNow -gt $startupDeadline)) { $quit=$true; break }
+                if ($initialised) { MaintainMsi }
             }
             if ($quit) { break }
             $pipe.EndWaitForConnection($waiting)
@@ -285,6 +412,9 @@ try {
             $line=$reading.Result
             $answer='error invalid command'
             try {
+                if ($initialised -and $line -ne 'quit') {
+                    try { MaintainMsi } catch { $quit=$true; throw }
+                }
                 if ($line -eq 'quit') {
                     $quit=$true
                     try {
@@ -314,6 +444,7 @@ try {
                         $initialised=$true; StartButtons
                         $answer='ok recovery: ' + $recovery.Kind + ' (initial ' + $old[1] + '/' + $old[2] + ' W, restore mode ' + $recovery.Mode + ')'
                         if ($recovery.Kind -ne 'automatic') { $answer+=' ' + $recovery.Pl1 + '/' + $recovery.Pl2 + ' W' }
+                        $answer+='; MSI: stopped '+$msiStopped+' processes, '+$restartTasks.Count+' active tasks; Foundation originally running='+$restartService
                     } catch { $quit=$true; throw }
                 } elseif ($line -eq 'buttons') { $answer=ButtonPoll }
                 elseif (Competing) { $answer='error another hardware control app is running' }

@@ -35,7 +35,7 @@ jobs:
           if ($errors.Count) { $errors | Out-String | Write-Host; throw 'Claw helper syntax error' }
           # Execute ONLY the pure classifier and the restore function with mocked writes.
           # Never invoke the full elevated helper or any real hardware method on CI.
-          foreach ($name in @('ValidPowerPair','SelectRecovery','RestorePower')) {
+          foreach ($name in @('ValidPowerPair','SelectRecovery','RestorePower','IsMsiProcess','SuspendMsi','MaintainMsi','RestoreMsi')) {
             $def = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true)
             if (-not $def) { throw "Missing recovery function $name" }
             . ([scriptblock]::Create($def.Extent.Text))
@@ -66,6 +66,48 @@ jobs:
             if (-not $rejected) { throw 'Unexpected firmware state was accepted' }
           }
           Write-Host 'Recovery rules and mocked writes passed (including 0/12 W, mode 6)'
+          $desktop=Join-Path $env:ProgramFiles 'MSI\MSI Center M'
+          $packages=Join-Path $env:ProgramFiles 'WindowsApps'
+          if (-not (IsMsiProcess 'MSI_Center_M_Launcher' (Join-Path $desktop 'MSI_Center_M_Launcher.exe'))) { throw 'Valid EX launcher rejected' }
+          if (-not (IsMsiProcess 'MSIAPService' (Join-Path $desktop 'MSIAPService.exe'))) { throw 'Valid foundation executable rejected' }
+          if (-not (IsMsiProcess 'Gamebar_Widget' (Join-Path $packages '9426MICRO-STARINTERNATION.MSIQuickSettings_1.0.0.0_x64__kzh8wxbdkxb8p\Gamebar_Widget.exe'))) { throw 'Valid MSI widget rejected' }
+          if (IsMsiProcess 'Gamebar_Widget' (Join-Path $packages 'Unrelated.App_1.0.0.0_x64__abcdefghijklm\Gamebar_Widget.exe')) { throw 'Unrelated widget accepted' }
+          if (IsMsiProcess 'MSI_Center_M_Launcher' 'C:\Temp\MSI_Center_M_Launcher.exe') { throw 'Untrusted executable path accepted' }
+          if (IsMsiProcess 'OtherProgram' (Join-Path $desktop 'OtherProgram.exe')) { throw 'Unknown MSI process accepted' }
+          # Mock the entire session handoff: no actual scheduled task, service or process operations.
+          $script:msiTaskNames=@('MSI_Center_M_Server','MSI_Center_M_Updater')
+          $script:msiServiceName='MSI Foundation Service'
+          $script:restartTasks=@(); $script:restartService=$false; $script:serviceVerified=$false
+          $script:msiStopped=0; $script:msiRestopped=0; $script:nextMsiCheck=[DateTime]::MinValue
+          $script:serviceUp=$true; $script:serverUp=$true; $script:launcherUp=$true
+          $script:actions=@()
+          function ThirdParty { $false }
+          function ServerRunning { $script:serverUp }
+          function MsiLauncherRunning { $script:launcherUp }
+          function FoundationRunning { $script:serviceUp }
+          function OemProcesses { if ($script:launcherUp) { [pscustomobject]@{ ProcessName='MSI_Center_M_Launcher' } } }
+          function KnownMsiTasks {
+            [pscustomobject]@{ TaskName='MSI_Center_M_Server'; TaskPath='\'; State=if ($script:serverUp) {'Running'} else {'Ready'} }
+            [pscustomobject]@{ TaskName='MSI_Center_M_Updater'; TaskPath='\'; State='Ready' }
+          }
+          function StopFoundation { $script:actions+='stop foundation'; $script:serviceUp=$false; $script:serviceVerified=$true }
+          function Stop-ScheduledTask($InputObject) { $script:actions+='stop '+$InputObject.TaskName }
+          function StopMsiProcesses {
+            $count=[int]$script:launcherUp+[int]$script:serverUp
+            $script:launcherUp=$false; $script:serverUp=$false
+            return $count
+          }
+          function Get-ScheduledTask($TaskName,$TaskPath,$ErrorAction) { [pscustomobject]@{TaskName=$TaskName;TaskPath=$TaskPath;State='Ready'} }
+          function Start-Service($Name,$ErrorAction) { $script:actions+='start '+$Name; $script:serviceUp=$true }
+          function Start-ScheduledTask($InputObject) { $script:actions+='start '+$InputObject.TaskName }
+          SuspendMsi
+          if ($script:serverUp -or $script:launcherUp -or $script:serviceUp -or $script:msiStopped -ne 2 -or $script:restartTasks.Count -ne 1) { throw 'Initial suppression failed' }
+          $script:launcherUp=$true
+          MaintainMsi
+          if ($script:launcherUp -or $script:msiRestopped -ne 1) { throw 'Restarting launcher was not suppressed' }
+          RestoreMsi
+          if (-not $script:serviceUp -or $script:restartTasks.Count -ne 0 -or 'start MSI_Center_M_Server' -notin $script:actions -or 'start MSI_Center_M_Updater' -in $script:actions) { throw 'Previous running state was not restored' }
+          Write-Host 'MSI executable scope and mocked session suppression passed'
       - name: Prepare fork signing certificate
         shell: powershell
         env:
@@ -87,8 +129,8 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
       - uses: actions/upload-artifact@v4
         with:
-          name: Scarlett-Claw-EX-0.3.0.7-experimental-x64
-          path: dist/ScarlettSetup-0.3.0.7-x64.exe
+          name: Scarlett-Claw-EX-0.3.0.8-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.8-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
@@ -97,12 +139,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='v0.3.0.7'
-          asset='dist/ScarlettSetup-0.3.0.7-x64.exe'
+          tag='v0.3.0.8'
+          asset='dist/ScarlettSetup-0.3.0.8-x64.exe'
           test -s "$asset"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for changed binaries" >&2
             exit 1
           fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.7 Experimental' --notes 'Fixed the Claw EX takeover failure reported as Unsupported initial power state 0/12 W mode 6. Bounded retry, valid OEM saved pair recovery when available, otherwise documented automatic Endurance recovery instead of writing zero watts. Other invalid states remain rejected. Shows actual helper failure rather than incorrectly blaming UAC. XeSS FG override and all prior experimental features retained. Physical-device verification still required.'
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.8 Experimental' --notes 'MSI Center M handoff now stops the verified launcher, server, updater, Foundation service and MSI Quick Settings processes in the active session, watches for relaunches and restores original running tasks/service on handback. No uninstall or permanent startup changes. Logs raw firmware events and displays the last code to identify the other button. Existing Intel XeSS FG override and power recovery retained. Real Claw hardware verification required.'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url

@@ -7,16 +7,33 @@ namespace Scarlett.Tests
     public sealed class ClawExHandoffTests
     {
         [Fact]
-        public void HandoffOnlyStopsAndRestartsTheKnownSupervisor()
+        public void HandoffStopsTheMsiStackWithoutPermanentStartupChanges()
         {
             var script = ClawExScript.Text;
-            Assert.Contains("Get-ScheduledTask -TaskName 'MSI_Center_M_Server'", script);
+            Assert.Contains("@('MSI_Center_M_Server','MSI_Center_M_Updater')", script);
+            Assert.Contains("'MSI Foundation Service'", script);
+            Assert.Contains("MSI_Center_M_Launcher", script);
             Assert.Contains("Stop-ScheduledTask -InputObject $task", script);
             Assert.Contains("Start-ScheduledTask -InputObject $current", script);
+            Assert.Contains("Stop-Service -InputObject $service", script);
+            Assert.Contains("Start-Service -Name $script:msiServiceName", script);
+            Assert.Contains("IsMsiProcess", script);
+            Assert.Contains("if ($initialised) { MaintainMsi }", script);
+            Assert.Contains("try { MaintainMsi } catch { $quit=$true; throw }", script);
             Assert.DoesNotContain("Disable-ScheduledTask", script);
             Assert.DoesNotContain("Unregister-ScheduledTask", script);
-            Assert.DoesNotContain("Stop-Service", script);
+            Assert.DoesNotContain("Set-Service", script);
+            Assert.DoesNotContain("Remove-AppxPackage", script);
             Assert.Contains("finally { RestoreMsi }", script);
+        }
+
+        [Fact]
+        public void UnknownButtonCodesAreReadOnly()
+        {
+            var script=ClawExScript.Text;
+            Assert.Contains("$codes += $hex", script);
+            Assert.Contains("$code -eq 0x220029", script);
+            Assert.Contains("codes=", script);
         }
 
         [Fact]

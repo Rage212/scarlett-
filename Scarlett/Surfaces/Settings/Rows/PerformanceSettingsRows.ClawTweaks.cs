@@ -22,14 +22,20 @@ namespace Scarlett.Surfaces
             {
                 Label="Native hardware control",
                 Glyph="\uE945", Fact=true,
-                Detail="Scarlett controls the Claw directly. It does not install or launch Claw Tweaks. Choose Scarlett in Performance control; close or uninstall other hardware control tools first.",
+                Detail="Scarlett controls the Claw directly and pauses verified MSI Center M background components while the helper is active. It does not uninstall MSI Center M or use Claw Tweaks.",
                 Value=()=>ClawTweaksIntegration.BlocksNative?"Other controller installed":PowerService.ScarlettControl && ClawExBridge.Ready?"Active":"Select Scarlett",
             },
             new PadRow
             {
                 Label="MSI front button", Glyph="\uE765", Fact=true,
-                Detail="Listens for the measured MSI firmware button event. Which physical front button produces it must be checked on your Claw. Other button codes are ignored.",
+                Detail="Listens for the known MSI firmware button event. Press each physical MSI button separately to see which event is reported. Unknown codes are logged but do not trigger actions.",
                 Value=()=>ClawExFrontButton.Heard?"Detected":ClawExFrontButton.Listening?"Listening":PowerService.ScarlettControl?"Not detected":"Select Scarlett",
+            },
+            new PadRow
+            {
+                Label="Last MSI firmware event", Glyph="\uE765", Fact=true,
+                Detail="Press each physical front button separately, then check this value and the Recent log. Only the measured button is currently mapped.",
+                Value=()=>ClawExFrontButton.LastEvent??"None received",
             },
             ButtonRow(false),
             ButtonRow(true),

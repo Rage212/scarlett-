@@ -169,7 +169,7 @@ namespace Scarlett.Services.Devices
         internal static string? PollButtons()
         {
             if (!System.Threading.Monitor.TryEnter(Gate)) return null;
-            try { return Ready ? Call("buttons", 1) : null; }
+            try { return Ready ? Call("buttons", 10) : null; }
             finally { System.Threading.Monitor.Exit(Gate); }
         }
 
