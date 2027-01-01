@@ -43,7 +43,7 @@ namespace Scarlett.Services.Power
         internal static IPowerBackend? Backend => DetectedBackend.Value;
         private static readonly Lazy<IPowerBackend?> DetectedBackend = new(() =>
         {
-            IPowerBackend? found = (IPowerBackend?)AllyPower.Detect() ?? LegionPower.Detect();
+            IPowerBackend? found = (IPowerBackend?)AllyPower.Detect() ?? (IPowerBackend?)LegionPower.Detect() ?? ClawExPower.Detect();
             // Dynamic waits as long as this device takes to show a new limit in the frame rate.
             if (found != null) DynamicPower.DeviceResponseSeconds = found.FrameResponseSeconds;
             return found;
@@ -66,7 +66,7 @@ namespace Scarlett.Services.Power
         internal static bool IsKept(string id) => Kept.Contains(id) && !IsMakersId(id);
 
         private static bool IsMakersId(string id) =>
-            id is ControlSoftware.ArmouryCrate or ControlSoftware.LegionSpace || ControlApps.Current.Any(app => app.Id == id && app.Maker);
+            id is ControlSoftware.ArmouryCrate or ControlSoftware.LegionSpace or ControlSoftware.MsiCenterM || ControlApps.Current.Any(app => app.Id == id && app.Maker);
 
         /// <summary>
         /// Keep an app running beside whatever is in control, or stop keeping it: switches then leave it alone, and it
@@ -547,9 +547,9 @@ namespace Scarlett.Services.Power
             // Performance Log Users, and on the Allys without an Xbox button the power button permission), so whoever
             // takes device control is never asked again for those. It can't fail the handoff (see HandoffScript).
             string accessRun = FpsSetup.NewRun();
-            string access = scarlett ? Sleep.PowerButtonAccessService.HandoffScript(accessRun) : "";
+            string access = scarlett && Backend is not ClawExPower ? Sleep.PowerButtonAccessService.HandoffScript(accessRun) : "";
             // And the maker's software comes back by itself should Scarlett be uninstalled while it has the device.
-            string giveBack = MakerReturn.HandoffScript(scarlett, apps, owner);
+            string giveBack = Backend is ClawExPower ? "" : MakerReturn.HandoffScript(scarlett, apps, owner);
             string script = string.Join("\n", new[] { others, access, giveBack }.Where(part => part.Length > 0));
             bool makerOn = !scarlett && into.Maker;
             bool renews = scarlett && HelperNeedsRenewal;

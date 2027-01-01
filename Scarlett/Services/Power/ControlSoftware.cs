@@ -60,7 +60,7 @@ namespace Scarlett.Services.Power
     /// </summary>
     internal static class ControlSoftware
     {
-        public const string ArmouryCrate = "armoury-crate", LegionSpace = "legion-space";
+        public const string ArmouryCrate = "armoury-crate", LegionSpace = "legion-space", MsiCenterM = "msi-center-m";
         public const string GHelper = "g-helper", HandheldCompanion = "handheld-companion";
 
         /// <summary>

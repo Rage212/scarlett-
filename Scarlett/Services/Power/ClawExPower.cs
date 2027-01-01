@@ -1,0 +1,56 @@
+using Scarlett.Services.Devices;
+using System;
+using System.Threading.Tasks;
+
+namespace Scarlett.Services.Power
+{
+    // No manufacturer presets are invented. Scarlett's 13/17/25 W levels are custom sustained limits.
+    internal sealed class ClawExPower : IPowerBackend
+    {
+        internal static ClawExPower? Detect() => ClawExModel.Current ? new ClawExPower() : null;
+        public string DeviceName => ClawExModel.Name;
+        public string OemSoftware => "MSI Center M";
+        public int MinWatts => 8;
+        public int MaxWatts => 35;
+        public (string Name, int Watts)[] Presets => new[] { ("Silent",13), ("Performance",17), ("Turbo",25) };
+        public TimeSpan Enforce => TimeSpan.FromSeconds(15);
+        private volatile Task _pending = Task.CompletedTask;
+        private volatile bool _confirmed;
+        public bool Busy => !_pending.IsCompleted;
+        public bool WritePending => Busy;
+        public Task PendingWrite => _pending;
+        public bool LimitConfirmed => _confirmed && ClawExBridge.Ready;
+        public bool LimitUncertain => PowerService.ScarlettControl && !LimitConfirmed;
+        public bool LowerDarkLimit => false;
+        public double FrameResponseSeconds => 3;
+        public string? Unavailable() => null; // actual firmware probe must pass before taking control
+        public bool HelperOutdated => PowerService.ScarlettControl && !ClawExBridge.Ready;
+        public void Apply(BoostLimits limits, PowerSource source, bool changed, int floor, string? level)
+        {
+            if (Busy || !ClawExBridge.Ready || !PowerService.ScarlettControl) return;
+            var (pl1, pl2) = ClawExModel.Limits(limits.Steady, limits.Fast);
+            _confirmed = false;
+            _pending = Task.Run(() =>
+            {
+                _confirmed = ClawExBridge.Call($"power {pl1} {pl2}") == "ok";
+                DebugLogger.Log($"[Claw EX] {pl1}/{pl2} W: {(_confirmed ? "verified" : "not confirmed")}");
+            });
+        }
+        public void Restore() 
+        {
+            _confirmed = false;
+            if (ClawExBridge.Ready) _pending = Task.Run(() => ClawExBridge.Call("restore"));
+        }
+        public void ControlChanged() => _confirmed = false;
+        public void Woke() => _confirmed = false;
+        public Task<bool> SetOemSoftwareEnabledAsync(bool enabled, bool scarlett, string others, Action<string>? onStep = null)
+        {
+            // In this first integration, do not disable vendor services or scheduled tasks automatically.
+            if (!scarlett) return Task.Run(() => ClawExBridge.Stop());
+            return ClawExBridge.StartAsync();
+        }
+        public string? TakenBackReason() => ClawExBridge.OtherControlRunning ? "Another MSI/handheld control app is running"
+            : !ClawExBridge.Ready ? "MSI Claw EX session helper is not running; select Scarlett again" : null;
+        public bool OemSoftwareSwitchedOff() => false; // not altered by Scarlett
+    }
+}

@@ -23,6 +23,7 @@ namespace Scarlett.Services.Power
         private static volatile Snapshot? _last;
 
         private static bool Legion => PowerService.Backend is LegionPower;
+        private static bool Claw => PowerService.Backend is ClawExPower;
 
         /// <summary>The last look (the maker's software alone until the first one). Never blocks.</summary>
         public static ControlAppState[] Current => _last?.Apps ?? new[] { MakerUnknown() };
@@ -45,7 +46,7 @@ namespace Scarlett.Services.Power
             int? gHelperMode = null;
             try
             {
-                apps = Legion
+                apps = Claw ? new[] { ClawState(), HandheldCompanionState() } : Legion
                     ? new[] { LegionSpaceState(), HandheldCompanionState() }
                     : PowerService.Backend != null
                         ? new[] { ArmouryCrateState(), GHelperState(), HandheldCompanionState() }
@@ -69,7 +70,10 @@ namespace Scarlett.Services.Power
 
         private static string? _summary;
 
-        private static ControlAppState MakerUnknown() => Legion
+        private static ControlAppState ClawState() => new(ControlSoftware.MsiCenterM, "MSI Center M", true,
+            Devices.ClawExBridge.OtherControlRunning, Scripted: true, Maker: true);
+
+        private static ControlAppState MakerUnknown() => Claw ? ClawState() : Legion
             ? new(ControlSoftware.LegionSpace, "Legion Space", false, false, Scripted: true, Maker: true)
             : new(ControlSoftware.ArmouryCrate, "Armoury Crate", false, false, Scripted: true, Maker: true);
 

@@ -24,7 +24,7 @@ namespace Scarlett.Services.Devices
         {
             HandheldFamily.Ally => new AllyHandheld(ally!),
             HandheldFamily.LegionGo or HandheldFamily.LegionGoS => new LegionHandheld(legion!),
-            _ => GenericHandheld.Instance,
+            _ => ClawExModel.Current ? new ClawExHandheld() : GenericHandheld.Instance,
         };
 
         /// <summary>
@@ -41,7 +41,8 @@ namespace Scarlett.Services.Devices
         /// this is: an Ally's or a Legion Go's own controls are never an external controller.
         /// </summary>
         internal static bool IsBuiltInGamepad(ushort vendorId, ushort productId) =>
-            AllyController.IsBuiltInGamepad(vendorId, productId) || LegionButtons.IsBuiltInGamepad(vendorId, productId);
+            AllyController.IsBuiltInGamepad(vendorId, productId) || LegionButtons.IsBuiltInGamepad(vendorId, productId)
+            || (ClawExModel.Current && vendorId == 0x0DB0 && productId == 0x1901);
     }
 
     /// <summary>

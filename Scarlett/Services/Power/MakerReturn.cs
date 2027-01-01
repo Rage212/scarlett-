@@ -24,7 +24,7 @@ namespace Scarlett.Services.Power
 
         /// <summary>Scarlett has the device from the maker's software, but an older version took it, without the task.</summary>
         internal static bool TaskMissing =>
-            PowerService.Supported && MakerReturnScripts.Missing(PowerService.ScarlettControl, PowerService.ControlStatus.Owner, Registered);
+            PowerService.Backend is not ClawExPower && PowerService.Supported && MakerReturnScripts.Missing(PowerService.ScarlettControl, PowerService.ControlStatus.Owner, Registered);
 
         /// <summary>The task is registered (or that can't be told). Read without admin rights, as LegionSpace.HelperInstalled.</summary>
         private static bool Registered

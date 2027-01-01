@@ -208,3 +208,7 @@ Xbox, Windows and Game Bar are trademarks of Microsoft. ROG and Armoury Crate ar
 Steam is a trademark of Valve. Epic Games Store is a trademark of Epic Games. PlayStation, DualSense and the
 PlayStation button shapes are trademarks of Sony Interactive Entertainment. Scarlett is an independent
 project and is not affiliated with, endorsed by, or sponsored by any of these companies.
+
+## MSI Claw EX experimental backend
+
+The WMI and HID protocol facts used here are documented by [ClawConfigurator](https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfbafe94a584425f1185a616d0e329c42/docs/hardware-notes.md), MIT (Stev3FrencH). The implementation is Scarlett-specific. The HID transport uses [HidSharp 2.1.0](https://www.nuget.org/packages/HidSharp/2.1.0), Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>).

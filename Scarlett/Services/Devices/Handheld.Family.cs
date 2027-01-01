@@ -3,7 +3,7 @@ using Scarlett.Services.Power;
 namespace Scarlett.Services.Devices
 {
     /// <summary>The kinds of handheld Scarlett tells apart. Generic: any other PC, or a handheld it doesn't know.</summary>
-    internal enum HandheldFamily { Generic, Ally, LegionGo, LegionGoS }
+    internal enum HandheldFamily { Generic, Ally, LegionGo, LegionGoS, ClawEx }
 
     // Which family the detected models make: kept apart from Handheld.cs, which builds the capabilities (and so needs
     // the hardware code), so the tests can check it on its own.
