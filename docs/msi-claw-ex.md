@@ -9,7 +9,7 @@ Base: upstream Scarlett 0.3.0 (f1f5d238). This branch is not a hardware-validate
 - Two-fan automatic / high cooling control, retaining firmware ceiling and never lowering duties.
 - 60/80/100% charge limits; CPU temperature read-back.
 - Stick and ABXY lighting: static, breathing, cycle and rainbow via the vendor HID configuration slice. Changes are RAM-only and verified by rereading the lighting block.
-- Standard Scarlett launcher, game library and normal XInput navigation. No override of the MSI controller, BIOS, drivers or sleep routines.
+- Standard Scarlett launcher, game library and normal XInput navigation. No override of the MSI controller, BIOS or drivers.
 
 ## How to test the experimental branch
 
@@ -37,4 +37,8 @@ Protocol facts: https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfba
 - To return to native Scarlett device control, use Claw Tweaks' own uninstall/restore procedures, restart Windows, and select Scarlett in Performance. The upstream software is independently distributed and licensed AGPLv3: https://github.com/enterTheVoidCode/ClawTweaks . No upstream source or branding assets were copied.
 - Test installer, MSI hide/restore, button shortcut, QAM in games/Xbox mode, and rollback on actual hardware before considering the integration stable.
 
-Build version: 0.3.0.3 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
+Build version: 0.3.0.4 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
+
+## Enhanced Sleep (0.3.0.4)
+
+Experimental power button support for detected CG3EM/MS-1T91 only. Toggle Settings → Sleep → Enhanced sleep off and on, approve the existing trace setup if requested, and sign out/in if prompted. Put the device to sleep and wake it with the physical button. Wait two seconds after waking, then press again within 30 seconds. A real readable button event confirms trace ownership; otherwise the daemon restores Windows' previous power button action. The button source is stored separately from Ally/Legion. The Windows trace permissions, existing daemon watchdog and plan restore guard remain in use. Scarlett's own Sleep action is available independently. Dark-screen download mode is intentionally disabled on Claw, and controller restart is still unsupported. This has not been verified on physical Claw hardware.

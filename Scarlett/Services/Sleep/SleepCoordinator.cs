@@ -324,7 +324,8 @@ namespace Scarlett.Services.Sleep
             // downloads are paused for the sleep as when download mode is skipped with a second press, and resumed on wake.
             var jobStates = DownloadManager.WorkStates.Select(state => state.ToString()).ToList();
             // Only with Scarlett's power button: a press of it is the way out of the dark screen.
-            bool download = !hibernate && PowerButtonService.CanOwnButton
+            // Claw's dark-screen wake path is not validated on hardware yet; keep ordinary enhanced sleep.
+            bool download = !hibernate && PowerButtonService.CanOwnButton && !ClawExModel.Current
                 && SleepModeDecision.IsDownloadMode(jobStates, SettingsStore.Data.DownloadMode, PowerService.Source == PowerSource.Plugged);
             bool pauseDownloads = !download && SleepModeDecision.IsDownloadMode(jobStates);
             // The in-game menu closes first, as for its own Sleep: it holds the game frozen itself, which would keep it so

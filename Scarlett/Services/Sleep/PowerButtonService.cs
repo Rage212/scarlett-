@@ -113,7 +113,7 @@ namespace Scarlett.Services.Sleep
         {
             get
             {
-                try { return _stateFolder is { } folder && File.Exists(Path.Combine(folder, PowerButtonProtocol.SourceFileName)); }
+                try { return _stateFolder is { } folder && File.Exists(Path.Combine(folder, PowerButtonProtocol.SourceFileNameFor(ClawExModel.Current))); }
                 catch { return false; }
             }
         }

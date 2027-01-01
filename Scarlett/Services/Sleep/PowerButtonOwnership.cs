@@ -101,7 +101,9 @@ namespace Scarlett.Services.Sleep
 
         public enum HidEdge { Down, Up, LongHold }
 
-        private readonly bool _trusted, _ignoreHid;
+        private readonly bool _trusted, _ignoreHid, _verifyTrace;
+        private const long TrialMs = 30_000;
+        private long _trialExpires;
         private readonly List<OwnershipAction> _out = new();
         private PowerButtonSource _heard;
         private TraceFailure _traceFailure = TraceFailure.NotStarted;
@@ -116,10 +118,11 @@ namespace Scarlett.Services.Sleep
         /// <param name="trusted">The model's button is known to be a HID button (an Xbox Ally).</param>
         /// <param name="ignoreHid">Developer override: act as an untrusted model and never use raw input.</param>
         /// <param name="saved">The source a previous run heard the button through.</param>
-        public PowerButtonOwnership(bool trusted, bool ignoreHid, PowerButtonSource saved)
+        public PowerButtonOwnership(bool trusted, bool ignoreHid, PowerButtonSource saved, bool verifyTrace = false)
         {
             _trusted = trusted && !ignoreHid;
             _ignoreHid = ignoreHid;
+            _verifyTrace = verifyTrace;
             _heard = ignoreHid && saved == PowerButtonSource.Hid ? PowerButtonSource.None : saved;
         }
 
@@ -134,7 +137,7 @@ namespace Scarlett.Services.Sleep
         public PowerButtonDaemonState State => Owner switch
         {
             PowerButtonSource.Hid => PowerButtonDaemonState.Hid,
-            PowerButtonSource.Trace => PowerButtonDaemonState.Trace,
+            PowerButtonSource.Trace => _trialExpires != 0 ? PowerButtonDaemonState.Listening : PowerButtonDaemonState.Trace,
             _ when TraceRunning => PowerButtonDaemonState.Listening,
             _ => _traceFailure == TraceFailure.AccessDenied ? PowerButtonDaemonState.NoAccess : PowerButtonDaemonState.Failed,
         };
@@ -191,6 +194,7 @@ namespace Scarlett.Services.Sleep
             {
                 // Can't happen through the daemon (a start is only tried while no trace runs), but the rule holds regardless.
                 Owner = PowerButtonSource.None;
+                _trialExpires = 0;
                 _takenAtMs = long.MaxValue;
                 Emit(OwnershipCommand.RestorePlans, text: "the power button trace failed");
             }
@@ -212,6 +216,7 @@ namespace Scarlett.Services.Sleep
             if (Owner == PowerButtonSource.Trace)
             {
                 Owner = PowerButtonSource.None;
+                _trialExpires = 0;
                 _takenAtMs = long.MaxValue;
                 Log("lost the trace while it had the button: giving the button back to Windows");
                 Emit(OwnershipCommand.RestorePlans, text: "the power button trace stopped");
@@ -267,6 +272,7 @@ namespace Scarlett.Services.Sleep
                         Emit(OwnershipCommand.SaveHeard, (long)PowerButtonSource.Hid);
                         StopTraceIfRunning();
                         Owner = PowerButtonSource.Hid;
+                        _trialExpires = 0;
                         if (nowMs - _lastTracePressMs < SamePressMs)
                         {
                             _swallowHidUp = true;
@@ -301,6 +307,16 @@ namespace Scarlett.Services.Sleep
         {
             _out.Clear();
             if (reason != 1 || !TraceRunning || Owner != PowerButtonSource.None || _traceUnusable) return Result();
+            if (_verifyTrace)
+            {
+                // 506/507 alone do not prove the 555 event needed once the Windows plan says Do nothing.
+                // Only try after a button wake; if no usable press arrives in 30 seconds, restore the plan.
+                if (eventId != 507) return Result();
+                Log("button wake observed: trying trace ownership for 30 seconds; press again to confirm");
+                _trialExpires = nowMs + TrialMs;
+                Own(PowerButtonSource.Trace, nowMs);
+                return Result();
+            }
             _loggedTrace = true;
             Log($"heard the button through the trace (event {eventId}: Windows {(eventId == StandbyEnterId ? "slept" : "woke")} by the power button); taking the button through the trace");
             _heard = PowerButtonSource.Trace;
@@ -317,6 +333,7 @@ namespace Scarlett.Services.Sleep
         {
             _out.Clear();
             if (Owner != PowerButtonSource.Trace || !TraceRunning) return Result();
+            if (_trialExpires != 0 && nowMs >= _trialExpires) { GiveUpTrace("the Claw trace verification expired"); return Result(); }
             if (powerAction is not uint action)
             {
                 GiveUpTrace();
@@ -337,6 +354,13 @@ namespace Scarlett.Services.Sleep
                 Log($"trace press ignored: {why}");
                 return Result();
             }
+            if (_trialExpires != 0)
+            {
+                _trialExpires = 0;
+                _heard = PowerButtonSource.Trace;
+                Log("verified a usable power button press; keeping trace ownership");
+                Emit(OwnershipCommand.SaveHeard, (long)PowerButtonSource.Trace);
+            }
             if (!_loggedTrace) Log("first press through the trace");
             _loggedTrace = true;
             _lastTracePressMs = nowMs;
@@ -346,21 +370,33 @@ namespace Scarlett.Services.Sleep
             return Result();
         }
 
+        /// <summary>Bounded trial for an unverified Claw power button; called by the daemon heartbeat.</summary>
+        public IReadOnlyList<OwnershipAction> CheckTrial(long nowMs)
+        {
+            _out.Clear();
+            if (_trialExpires != 0 && nowMs >= _trialExpires)
+            {
+                GiveUpTrace("no usable power button press arrived during the 30-second Claw trial");
+            }
+            return Result();
+        }
+
         // ── Helpers ───────────────────────────────────────────────────────
 
         /// <summary>
         /// A press came through the trace but its power action couldn't be read, so no press can be told apart: give
         /// the button back to Windows, forget the saved source (a restart would take it again), and stop using the trace.
         /// </summary>
-        private void GiveUpTrace()
+        private void GiveUpTrace(string why = "a power button press came through the trace without a readable power action")
         {
             Owner = PowerButtonSource.None;
+            _trialExpires = 0;
             _takenAtMs = long.MaxValue;
             _traceUnusable = true;
             _traceFailure = TraceFailure.Other;
-            Log("a power button press came through the trace without a readable power action: giving the button back to Windows, " +
+            Log(why + ": giving the button back to Windows, " +
                 "forgetting the trace as the source, and not using the trace again until the daemon restarts");
-            Emit(OwnershipCommand.RestorePlans, text: "a power button press through the trace couldn't be read");
+            Emit(OwnershipCommand.RestorePlans, text: why);
             StopTraceIfRunning();
             _heard = PowerButtonSource.None;
             Emit(OwnershipCommand.SaveHeard, (long)PowerButtonSource.None);

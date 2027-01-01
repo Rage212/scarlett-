@@ -30,6 +30,53 @@ namespace Scarlett.Tests
             return o;
         }
 
+        private static PowerButtonOwnership ClawTrial()
+        {
+            var o = new PowerButtonOwnership(false, false, PowerButtonSource.None, verifyTrace: true);
+            o.Start(0);
+            o.TraceStarted(10);
+            return o;
+        }
+
+        [Fact]
+        public void ClawTraceRequiresWakeAndThenAUsablePressBeforeSaving()
+        {
+            var o = ClawTrial();
+            Assert.Empty(Commands(o.TraceStandby(506, 1, 100)));
+            Assert.Empty(Commands(o.TraceStandby(507, 12, 200)));
+            Assert.Equal(new[] { TakePlans }, Commands(o.TraceStandby(507, 1, 5000)));
+            Assert.Equal(PowerButtonDaemonState.Listening, o.State);
+            o.Guard.OnResume(5000);
+            Assert.Empty(Commands(o.TracePress(0, 5100, 5200)));
+            Assert.Empty(Commands(o.TracePress(1, 8000, 8050)));
+            Assert.Equal(new[] { SaveHeard, ForwardDown, ForwardRelease }, Commands(o.TracePress(0, 9000, 9080)));
+            Assert.Equal(PowerButtonDaemonState.Trace, o.State);
+            Assert.Empty(Commands(o.CheckTrial(40000)));
+        }
+
+        [Fact]
+        public void ClawTraceTrialRestoresWindowsWhenNoPressArrives()
+        {
+            var o = ClawTrial();
+            o.TraceStandby(507, 1, 5000);
+            Assert.Empty(Commands(o.CheckTrial(34999)));
+            Assert.Equal(new[] { RestorePlans, StopTrace, SaveHeard }, Commands(o.CheckTrial(35000)));
+            Assert.Equal(PowerButtonSource.None, o.Owner);
+            Assert.Equal(PowerButtonDaemonState.Failed, o.State);
+            Assert.Empty(Commands(o.Recheck()));
+        }
+
+        [Fact]
+        public void ClawTrialNeverHandlesALateOrUnreadablePress()
+        {
+            var o = ClawTrial();
+            o.TraceStandby(507, 1, 5000);
+            Assert.Equal(new[] { RestorePlans, StopTrace, SaveHeard }, Commands(o.TracePress(0, 34900, 35000)));
+            o = ClawTrial();
+            o.TraceStandby(507, 1, 5000);
+            Assert.Equal(new[] { RestorePlans, StopTrace, SaveHeard }, Commands(o.TracePress(null, 9000, 9100)));
+        }
+
         [Fact]
         public void TrustedModelTakesTheButtonAtStartThroughHidOnly()
         {

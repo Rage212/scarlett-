@@ -44,6 +44,7 @@ namespace Scarlett.Services.Sleep
         /// kernel's power events). Later starts take the button through that source; without it the daemon listens first.
         /// </summary>
         public const string SourceFileName = "power-button-source";
+        public static string SourceFileNameFor(bool clawEx) => clawEx ? "power-button-source-claw-ex" : SourceFileName;
 
         /// <summary>
         /// In the state folder, rewritten by the daemon whenever its state changes: one word, <c>hid</c>, <c>trace</c>,

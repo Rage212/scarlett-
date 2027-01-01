@@ -15,7 +15,7 @@ namespace Scarlett.Services.Devices
         public IGraphicsMemory? GraphicsMemory => null;
         public ISensorReadings? Sensors { get; } = new ClawExSensors();
         public IControllerPower? ControllerPower => null;
-        public IPowerButton? PowerButton => null;
+        public IPowerButton? PowerButton { get; } = new ClawExPowerButton();
         public IStickLighting? Lighting { get; } = new ClawExLighting();
         public IPowerLight? PowerLight => null;
         public IControllerConfig? ControllerConfig => null;
@@ -79,5 +79,21 @@ namespace Scarlett.Services.Devices
         }
         public int? GpuTemperature => null;
         public int? FanRpm => null;
+    }
+}
+
+namespace Scarlett.Services.Devices
+{
+    // An untrusted power-event source: let the daemon verify it before keeping control of the button.
+    internal sealed class ClawExPowerButton : IPowerButton
+    {
+        public bool CanRun => true;
+        public bool? HasXboxButton => null;
+        public bool NeedsTraceFamily => true;
+        public double HintInset => 0.12;
+        public HintSide HintEdgeSide => HintSide.Left;
+        public string? NoteKey => "EnhancedSleepExperimentalNote";
+        public string NeedsApprovalKey => "EnhancedSleepNeedsApprovalHandheld";
+        public string SetUpDescriptionKey => "SetUpEnhancedSleepDescriptionHandheld";
     }
 }

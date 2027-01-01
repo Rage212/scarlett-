@@ -79,7 +79,7 @@ namespace Scarlett.Surfaces
                 .. EnhancedSleepAccessRows(),
                 new() { Label = L10n.Get("DownloadMode"), Glyph = "", Indent = true,
                     Detail = L10n.Get("DownloadModeDescription"),
-                    Blocked = () => d.EnhancedSleep ? null : L10n.Format("UsedWhen0IsOn", L10n.Get("EnhancedSleep")),
+                    Blocked = () => Services.Devices.ClawExModel.Current ? L10n.Get("EnhancedSleepExperimentalNote") : d.EnhancedSleep ? null : L10n.Format("UsedWhen0IsOn", L10n.Get("EnhancedSleep")),
                     Options = new[] { L10n.Get("DownloadModeOn"), L10n.Get("DownloadModeOnlyOnCharger"), L10n.Get("DownloadModeOff") },
                     Selected = () => Array.IndexOf(SleepModeDecision.DownloadModes, SleepModeDecision.DownloadModeFor(d.DownloadMode)),
                     Choose = i => { d.DownloadMode = SleepModeDecision.DownloadModes[i]; SettingsStore.Save(); DownloadModeChosen(); } },

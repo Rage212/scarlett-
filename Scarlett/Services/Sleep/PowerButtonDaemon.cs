@@ -1,4 +1,5 @@
 using Scarlett.Services.Power;
+using Scarlett.Services.Devices;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -322,6 +323,7 @@ namespace Scarlett.Services.Sleep
             if (id == TimerHeartbeat)
             {
                 _watchdog?.Beat(Environment.TickCount64);
+                if (ClawExModel.Current && !_quitting) Execute(_owner.CheckTrial(NowMs()));
                 return; // repeating
             }
             KillTimer(_hwnd, id);
@@ -364,11 +366,12 @@ namespace Scarlett.Services.Sleep
             AllyModel? model = null;
             try { model = AllyModel.Current; }
             catch (Exception ex) { PowerButtonLog.Log($"model check failed: {ex.Message}"); }
-            bool trusted = PowerButtonOwnership.IsTrusted(model?.HasXboxButton, traceOverride);
+            bool clawEx = ClawExModel.Current;
+            bool trusted = !clawEx && PowerButtonOwnership.IsTrusted(model?.HasXboxButton, traceOverride);
             var saved = PowerButtonSource.None;
             try
             {
-                string path = Path.Combine(stateFolder, PowerButtonProtocol.SourceFileName);
+                string path = Path.Combine(stateFolder, PowerButtonProtocol.SourceFileNameFor(ClawExModel.Current));
                 if (File.Exists(path)) saved = PowerButtonOwnership.ParseSource(File.ReadAllText(path));
             }
             catch (Exception ex) { PowerButtonLog.Log($"couldn't read the saved source: {ex.Message}"); }
@@ -377,7 +380,7 @@ namespace Scarlett.Services.Sleep
                 $"; saved source: {(saved == PowerButtonSource.None ? "none" : PowerButtonOwnership.SourceWord(saved))}");
             if (traceOverride)
                 PowerButtonLog.Log($"developer override {PowerButtonProtocol.SourceOverrideVariable}=trace is active: treated as an untrusted model, raw input is ignored, the trace only");
-            return new PowerButtonOwnership(trusted, traceOverride, saved);
+            return new PowerButtonOwnership(trusted, traceOverride, saved, verifyTrace: clawEx);
         }
 
         /// <summary>
@@ -522,8 +525,8 @@ namespace Scarlett.Services.Sleep
         {
             try
             {
-                if (source == PowerButtonSource.None) File.Delete(Path.Combine(_args.StateFolder, PowerButtonProtocol.SourceFileName));
-                else WriteSmallFile(PowerButtonProtocol.SourceFileName, PowerButtonOwnership.SourceWord(source));
+                if (source == PowerButtonSource.None) File.Delete(Path.Combine(_args.StateFolder, PowerButtonProtocol.SourceFileNameFor(ClawExModel.Current)));
+                else WriteSmallFile(PowerButtonProtocol.SourceFileNameFor(ClawExModel.Current), PowerButtonOwnership.SourceWord(source));
             }
             catch (Exception ex) { PowerButtonLog.Log($"couldn't save the source: {ex.Message}"); }
         }
