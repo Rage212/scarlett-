@@ -32,7 +32,7 @@ Protocol facts: https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfba
 
 The former external Claw Tweaks installer/open integration has been removed. If you used it previously, restore/uninstall that app through its own uninstaller and restart Windows. Scarlett will refuse to compete with a detected third-party device controller.
 
-Build version: 0.3.0.22 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
+Build version: 0.3.0.23 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
 
 ## Enhanced Sleep (0.3.0.4)
 
@@ -82,6 +82,10 @@ Settings → Performance → MSI Claw device controls now has separate Single pr
 ## 0.3.0.10 — Claw EX startup recovery
 
 The owner reported a second mode 6 startup reading, 35/12 W, preventing the front-button listener from starting. Only this exact additional C6 reading follows the existing 0/12 recovery path after the retries. Both readings remain invalid for writes. After a power change, the helper restores validated MSI manual limits for the starting power source or selects automatic Endurance mode if unavailable. The latter can change the original mode. No power write is required to probe. Hardware confirmation remains necessary.
+
+## 0.3.0.23
+
+Up from the top of a tab or its search bar reaches the combined Liquid Glass status button. A opens quick settings. Up and Down choose a row, A selects, B dismisses. Down or B from the header returns to content.
 
 ## 0.3.0.22
 

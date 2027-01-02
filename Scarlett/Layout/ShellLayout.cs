@@ -12,6 +12,35 @@ namespace Scarlett.Layout
     {
         public const string Surface = "shell";
 
+        // The combined status button replaces Power as the entry from content.
+        // Keep the original graph for other themes and preserve each tab's own moves.
+        public static FocusGraph HeaderFocus(LayoutPlan plan, bool combined, Func<string, bool> showing,
+            Func<string, FocusRect?>? bounds = null)
+        {
+            if (!combined) return FocusGraph.FromPlan(plan, showing: showing, bounds: bounds);
+            string? settings = null;
+            foreach (var part in plan.Regions)
+                if (part.Name == Settings) settings = part.Id;
+            if (settings == null) return FocusGraph.FromPlan(plan, showing: showing, bounds: bounds);
+
+            var regions = new List<FocusRegion>();
+            foreach (var part in plan.Regions)
+            {
+                if (part.Id == null || part.Name == Power) continue;
+                if (part.Name != Content)
+                {
+                    regions.Add(new FocusRegion(part.Id, part.Name, part.Moves));
+                    continue;
+                }
+                var moves = new Dictionary<string, IReadOnlyList<MoveTarget>>(part.Moves)
+                {
+                    [FocusManager.Up] = new[] { new MoveTarget(settings) }
+                };
+                regions.Add(new FocusRegion(part.Id, part.Name, moves));
+            }
+            return new FocusGraph(regions, plan.FocusStart, plan.FocusEnter, showing, spatial: plan.FocusSpatial, bounds: bounds);
+        }
+
         public const string Backdrop = "shell.backdrop", Content = "shell.content", Profile = "shell.profile", Downloads = "shell.downloads",
             Settings = "shell.settings", Power = "shell.power";
 

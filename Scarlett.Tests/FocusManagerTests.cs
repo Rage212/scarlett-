@@ -19,6 +19,23 @@ namespace Scarlett.Tests
     {
         // ── The layouts and the states ───────────────────────────────────────
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void CombinedHeaderIsReachableAndReturnsToContent(bool fallback)
+        {
+            var plan = fallback ? ShellLayout.LastResort() : DefaultShell();
+            var focus = new FocusManager(ShellLayout.HeaderFocus(plan, true, id => id != "power" && id != "downloads"));
+            focus.Show(ScreenRegions.Plain);
+            Assert.Equal("settings", Go(focus, OnScreen("main"), PadButton.Up));
+            Assert.Equal("stay", Go(focus, OnHeader("settings"), PadButton.Right));
+            Assert.Equal("main", Go(focus, OnHeader("settings"), PadButton.Down));
+            Assert.Equal("main", Go(focus, OnHeader("settings"), PadButton.B));
+            focus.Show(LibraryGraph(true));
+            Assert.Equal("search", Go(focus, OnScreen("main"), PadButton.Up));
+            Assert.Equal("settings", Go(focus, OnScreen("search"), PadButton.Up));
+        }
+
         internal static LayoutPlan DefaultShell()
         {
             var package = new FolderPackageFiles(LayoutCatalogTests.DefaultPackageFolder());

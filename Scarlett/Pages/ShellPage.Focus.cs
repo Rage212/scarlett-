@@ -43,7 +43,7 @@ namespace Scarlett.Pages
             foreach (var region in plan.Regions)
                 if (region.Id != null && region.Name != null && _shellParts.TryGetValue(region.Name, out var element)) _frameParts[region.Id] = element;
             // Where a region is on screen is asked only for a spatial move, which only a frame that says "spatial" makes.
-            var frame = FocusGraph.FromPlan(plan, showing: id => !_frameParts.TryGetValue(id, out var element) || element.Visibility == Visibility.Visible,
+            var frame = ShellLayout.HeaderFocus(plan, _headerControls.Count != 0, showing: id => !_frameParts.TryGetValue(id, out var element) || element.Visibility == Visibility.Visible,
                 bounds: id => _frameParts.TryGetValue(id, out var element) ? LayoutBounds.Of(element) : null);
             if (_focus == null) _focus = new FocusManager(frame);
             else _focus.Reframe(frame);
