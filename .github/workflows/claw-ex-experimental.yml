@@ -35,7 +35,7 @@ jobs:
           if ($errors.Count) { $errors | Out-String | Write-Host; throw 'Claw helper syntax error' }
           # Execute ONLY the pure classifier and the restore function with mocked writes.
           # Never invoke the full elevated helper or any real hardware method on CI.
-          foreach ($name in @('ValidPowerPair','SelectRecovery','RestorePower','IsMsiProcess','SuspendMsi','MaintainMsi','RestoreMsi','ButtonPoll')) {
+          foreach ($name in @('ValidPowerPair','Test-ClawRecoveryReading','SelectRecovery','RestorePower','IsMsiProcess','SuspendMsi','MaintainMsi','RestoreMsi','ButtonPoll')) {
             $def = $ast.Find({param($node) $node -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true)
             if (-not $def) { throw "Missing recovery function $name" }
             . ([scriptblock]::Create($def.Extent.Text))
@@ -59,13 +59,25 @@ jobs:
           $script:recovery=SelectRecovery 13 15 0xC1
           RestorePower
           if ($script:ops.Count -ne 2 -or $script:ops[0] -ne 'limits 13/15' -or $script:ops[1] -ne 'mode 1') { throw 'Valid firmware snapshot not restored' }
-          $bad=@(@{P1=0;P2=13;M=0xC6},@{P1=0;P2=12;M=0xC1},@{P1=17;P2=19;M=0xD6},@{P1=36;P2=45;M=0xC6})
+          if (ValidPowerPair 35 12) { throw 'Inverted power pair accepted for writing' }
+          $script:ops=@(); $script:wrotePower=$true
+          $script:recovery=SelectRecovery 35 12 0xC6 35 12
+          RestorePower
+          if ($script:recovery.Kind -ne 'automatic' -or ($script:ops -join ',') -ne 'mode 2') { throw 'Unsafe 35/12 fallback' }
+          $script:ops=@(); $script:wrotePower=$false
+          $script:recovery=SelectRecovery 35 12 0xC6 17 19
+          RestorePower
+          if ($script:ops.Count) { throw 'Probe-only handback changed power' }
+          $script:wrotePower=$true
+          RestorePower
+          if ($script:recovery.Kind -ne 'saved' -or ($script:ops -join ',') -ne 'limits 17/19,mode 6') { throw '35/12 saved recovery failed' }
+          $bad=@(@{P1=35;P2=12;M=0xC1},@{P1=35;P2=13;M=0xC6},@{P1=34;P2=12;M=0xC6},@{P1=0;P2=13;M=0xC6},@{P1=0;P2=12;M=0xC1},@{P1=17;P2=19;M=0xD6},@{P1=36;P2=45;M=0xC6})
           foreach ($case in $bad) {
             $rejected=$false
             try { $null=SelectRecovery $case.P1 $case.P2 $case.M } catch { $rejected=$true }
             if (-not $rejected) { throw 'Unexpected firmware state was accepted' }
           }
-          Write-Host 'Recovery rules and mocked writes passed (including 0/12 W, mode 6)'
+          Write-Host 'Recovery rules and mocked writes passed (including 35/12 and 0/12 W, mode 6)'
           $desktop=Join-Path $env:ProgramFiles 'MSI\MSI Center M'
           $packages=Join-Path $env:ProgramFiles 'WindowsApps'
           if (-not (IsMsiProcess 'MSI_Center_M_Launcher' (Join-Path $desktop 'MSI_Center_M_Launcher.exe'))) { throw 'Valid EX launcher rejected' }
@@ -149,8 +161,8 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
       - uses: actions/upload-artifact@v4
         with:
-          name: Scarlett-Claw-EX-0.3.0.9-experimental-x64
-          path: dist/ScarlettSetup-0.3.0.9-x64.exe
+          name: Scarlett-Claw-EX-0.3.0.10-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.10-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
@@ -159,12 +171,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='v0.3.0.9'
-          asset='dist/ScarlettSetup-0.3.0.9-x64.exe'
+          tag='v0.3.0.10'
+          asset='dist/ScarlettSetup-0.3.0.10-x64.exe'
           test -s "$asset"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for changed binaries" >&2
             exit 1
           fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.9 Experimental' --notes 'Separate native MSI Center and Quick Settings button mappings on Claw EX, with independent single/double presses, full Scarlett/Windows action choices and custom keyboard combinations. Reads the documented Quick Settings firmware event id 0x58, retains the measured MSI Center event 0x220029 and previous MSI button choices. MSI suppression, recovery, and Intel XeSS FG overrides retained. Actual second-button event and Windows shortcut behavior require a physical Claw test.'
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.10 Experimental' --notes 'Claw EX: handle the observed 35/12 W mode 6 startup failure. Never replay this pair. After a power change, restore validated MSI saved limits if available or use automatic Endurance mode. Retains both front-button mappings and XeSS options. Physical testing required.'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url

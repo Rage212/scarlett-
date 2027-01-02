@@ -200,6 +200,10 @@ function GetData([string]$method,[int]$sub) {
 function ValidPowerPair([int]$pl1,[int]$pl2) {
     return ($pl1 -ge 8 -and $pl1 -le 35 -and $pl2 -ge ($pl1+2) -and $pl2 -le 45)
 }
+function Test-ClawRecoveryReading([int]$pl1,[int]$pl2,[int]$modeByte) {
+    # Observed CG3EM startup reads only. Neither is a valid pair to write.
+    return ($modeByte -eq 0xC6 -and $pl2 -eq 12 -and $pl1 -in @(0,35))
+}
 function SelectRecovery([int]$pl1,[int]$pl2,[int]$modeByte,[int]$savedPl1=-1,[int]$savedPl2=-1) {
     $mode=$modeByte -band 15
     if (($modeByte -band 0xF0) -ne 0xC0 -or $mode -notin @(1,2,6)) {
@@ -208,9 +212,7 @@ function SelectRecovery([int]$pl1,[int]$pl2,[int]$modeByte,[int]$savedPl1=-1,[in
     if (ValidPowerPair $pl1 $pl2) {
         return [pscustomobject]@{ Kind='snapshot'; Pl1=$pl1; Pl2=$pl2; Mode=$mode }
     }
-    # Exact read observed on the CG3EM in a failed Scarlett handoff. Its meaning is unknown;
-    # it is not a writable limit. Do not generalise this exception to other invalid packets.
-    if ($pl1 -ne 0 -or $pl2 -ne 12 -or $mode -ne 6) {
+    if (-not (Test-ClawRecoveryReading $pl1 $pl2 $modeByte)) {
         throw ('Unsupported initial power state: ' + $pl1 + '/' + $pl2 + ' W, mode ' + $mode)
     }
     if (ValidPowerPair $savedPl1 $savedPl2) {
@@ -435,7 +437,7 @@ try {
                             $oldAp = GetData 'Get_AP' 0
                         }
                         $saved=$null
-                        if ($old[1] -eq 0 -and $old[2] -eq 12 -and $oldAp[3] -eq 0xC6) { $saved=GetSavedPowerPair }
+                        if (Test-ClawRecoveryReading $old[1] $old[2] $oldAp[3]) { $saved=GetSavedPowerPair }
                         if ($null -eq $saved) { $recovery=SelectRecovery $old[1] $old[2] $oldAp[3] }
                         else { $recovery=SelectRecovery $old[1] $old[2] $oldAp[3] $saved.Pl1 $saved.Pl2 }
                         if (Competing) { throw 'Another hardware control app resumed during the probe' }
