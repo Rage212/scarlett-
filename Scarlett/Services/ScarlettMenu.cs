@@ -59,6 +59,12 @@ namespace Scarlett.Services
     /// </summary>
     internal static class ScarlettMenu
     {
+        internal static bool NeedsGameFrame(MenuPresentation presentation, bool glass) =>
+            glass || presentation == MenuPresentation.InScarlett;
+
+        internal static bool CoverFocusChange(bool glass, bool inShell, bool takesFocus) =>
+            glass && (inShell || takesFocus);
+
         /// <summary>The saved value for the top bar (the default).</summary>
         public const string TopBarValue = "top";
         /// <summary>The saved value for the side rail.</summary>

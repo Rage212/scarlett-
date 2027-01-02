@@ -8,6 +8,23 @@ namespace Scarlett.Tests
     public class ScarlettMenuTests
     {
         [Fact]
+        public void GlassKeepsTheGameBehindKeyboardAndShellFocusChanges()
+        {
+            foreach (bool freeze in new[] { false, true })
+            foreach (bool keyboard in new[] { false, true })
+            foreach (bool exclusive in new[] { false, true })
+            {
+                var host = ScarlettMenu.Presentation(freeze, exclusive, keyboard);
+                bool shell = host == MenuPresentation.InScarlett;
+                bool takesFocus = host == MenuPresentation.OverRunningGame;
+                Assert.True(ScarlettMenu.NeedsGameFrame(host, true));
+                Assert.Equal(exclusive, ScarlettMenu.NeedsGameFrame(host, false));
+                Assert.Equal(exclusive || keyboard || !freeze, ScarlettMenu.CoverFocusChange(true, shell, takesFocus));
+                Assert.False(ScarlettMenu.CoverFocusChange(false, shell, takesFocus));
+            }
+        }
+
+        [Fact]
         public void OverAGameTheMenuHasEveryTabAndOpensOnTheGame()
         {
             Assert.Equal(new[] { MenuTab.Game, MenuTab.Performance, MenuTab.Achievements, MenuTab.Controller, MenuTab.System }, GameMenuEntries.TabsIn(GameMenuViewModel.OverGameContext));

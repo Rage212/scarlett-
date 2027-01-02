@@ -2254,6 +2254,7 @@ namespace Scarlett
                 bool overlay = OverlayService.Showing;
                 if (overlay) OverlayService.HideForMenu(true);
                 bool pauseOn = SettingsStore.Data.InGameMenuPause;
+                bool glass = Scarlett.Theming.LiquidGlass.Enabled;
                 var choice = BehindScarlett.For(game);
                 MenuBackdrop? backdrop;
                 MenuPresentation presentation;
@@ -2268,16 +2269,17 @@ namespace Scarlett
                     var pause = BehindScarlettRules.OnMenu(choice, pauseOn, canFreeze, Services.MouseControls.GameControlsService.KeepsEscBack(game.Key));
                     bool freeze = pause == MenuPause.Freeze;
                     var shown = ScarlettMenu.Presentation(freeze, GameSession.ExclusiveFullScreen(), preferKeyboard);
-                    // Over the game, in a window of its own, the game itself shows through the menu: nothing is copied.
+                    // Prepare the glass frame while the game still owns the display.
                     // Scarlett's window covers the game, so the copy that goes behind the menu there is taken now, before
                     // anything else is on screen (the game's pause screen after Escape).
                     MenuBackdrop? copy = null;
-                    if (shown == MenuPresentation.InScarlett)
+                    if (ScarlettMenu.NeedsGameFrame(shown, glass))
                     {
                         if (overlay) System.Threading.Thread.Sleep(50); // the overlay's thread hides it, then a frame is drawn without it
-                        copy = MenuBackdrop.Capture(hwnd);
+                        if (GameSession.IsForeground(hwnd)) copy = MenuBackdrop.Capture(hwnd);
+                        if (glass) copy?.Blur(MenuBackdrop.GlassRadius);
                     }
-                    if (pause != MenuPause.Esc) return (false, freeze, copy, shown);
+                    if (pause != MenuPause.Esc || !GameSession.IsForeground(hwnd)) return (false, freeze, copy, shown);
                     GameSession.TapKey(GameSession.VkEscape);
                     return (true, false, copy, shown);
                 });

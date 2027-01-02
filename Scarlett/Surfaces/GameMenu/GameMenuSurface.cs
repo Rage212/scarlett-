@@ -489,7 +489,7 @@ namespace Scarlett.Surfaces
         // edge (behind the text column) and the bottom edge (the footer). In the menu's own window the game itself shows
         // through it, unblurred. Only the copy behind the menu in Scarlett's window is blurred: the radius is in pixels of
         // the half-size copy (MenuBackdrop), so about twice that on screen; three box passes make it close to a Gaussian.
-        private static int MenuBlurRadius => LiquidGlass.Enabled ? 16 : Effects.MenuBlurRadius;
+        private static int MenuBlurRadius => LiquidGlass.Enabled ? MenuBackdrop.GlassRadius : Effects.MenuBlurRadius;
         private const byte MenuGameDarken = 0x80;   // ≈ 50 % over everything
         private const byte MenuTextShade = 0x73;    // ≈ 45 % more at the left edge, a third of that midway, none past three quarters
         private const byte MenuFooterShade = 0x80;  // ≈ 50 % more at the bottom edge, fading out a third of the way up
@@ -582,7 +582,8 @@ namespace Scarlett.Surfaces
                 _menuSeeThrough = presentation != MenuPresentation.InScarlett; // Preserve focus and pause behaviour even with a frosted frame.
                 if (LiquidGlass.Enabled && _menuCapture == null && GameSession.IsForeground(hwnd))
                     _menuCapture = MenuBackdrop.Capture(hwnd);
-                BuildGameMenu();
+                // The first presented frame must already cover the launcher.
+                BuildGameMenu(shown: LiquidGlass.Enabled);
                 if (presentation == MenuPresentation.InScarlett || !TryShowMenuOverGame(hwnd, takeFocus: presentation == MenuPresentation.OverRunningGame))
                 {
                     CopyGameForShell(hwnd);
@@ -739,18 +740,7 @@ namespace Scarlett.Surfaces
 
                 _menuFocusConfirmed = false;
                 _menuSteppedBack = false;
-                // Asked for plainly first: TakeForeground taps Alt to be allowed the focus, and that tap reaches the game
-                // in front, so it is kept for when Windows refuses the plain request.
-                LaunchMonitor.BringToFront(window.Handle);
-                bool front = GameSession.IsForeground(window.Handle) || App.TakeForeground(window.Handle, keepOnTop: true);
-                GameMenuOverlay.Focus(FocusState.Programmatic);
-                if (!_menuForegroundWatched)
-                {
-                    ForegroundMonitor.Changed += OnMenuForegroundChanged;
-                    _menuForegroundWatched = true;
-                }
-                DebugLogger.Log($"[GameMenu] its window took the focus at once: {front}, {MenuElapsed}");
-                _ = CheckMenuFocusAsync(_menuOpenId, front);
+                if (!LiquidGlass.Enabled) FocusGameOverlay(window);
                 return true;
             }
             catch (Exception ex)
@@ -761,6 +751,22 @@ namespace Scarlett.Surfaces
         }
 
         /// <summary>Keys pressed in a menu window of its own drive the menu (in Scarlett's window the shell has them already).</summary>
+        private void FocusGameOverlay(GameSurfaceWindow window)
+        {
+            // Asked for plainly first: TakeForeground taps Alt to be allowed the focus, and that tap reaches the game
+            // in front, so it is kept for when Windows refuses the plain request.
+            LaunchMonitor.BringToFront(window.Handle);
+            bool front = GameSession.IsForeground(window.Handle) || App.TakeForeground(window.Handle, keepOnTop: true);
+            GameMenuOverlay.Focus(FocusState.Programmatic);
+            if (!_menuForegroundWatched)
+            {
+                ForegroundMonitor.Changed += OnMenuForegroundChanged;
+                _menuForegroundWatched = true;
+            }
+            DebugLogger.Log($"[GameMenu] its window took the focus at once: {front}, {MenuElapsed}");
+            _ = CheckMenuFocusAsync(_menuOpenId, front);
+        }
+
         private void WireMenuKeys()
         {
             if (_menuKeysWired) return;
@@ -829,6 +835,18 @@ namespace Scarlett.Surfaces
             if (!_menuInShell)
             {
                 bool visible = OverlayReady();
+                if (visible && _menuTakesFocus && LiquidGlass.Enabled && _menuFocusWindow is { } focus)
+                {
+                    // Wait for the topmost, non-activated window to paint before the game loses focus.
+                    await DrawnOnceAsync(visuals, 90);
+                    if (_menuVisuals != visuals || _menuResuming || !_menuOpen || _menuInShell) return;
+                    try { FocusGameOverlay(focus); }
+                    catch (Exception ex)
+                    {
+                        DebugLogger.Log("[GameMenu] overlay activation failed: " + ex.Message);
+                        visible = false;
+                    }
+                }
                 DebugLogger.Log($"[GameMenu] native overlay visible={visible} width={visuals.ActualWidth:0}, {MenuElapsed}");
                 // Over a running game nothing is frozen here (unless the menu froze it as it does in Scarlett's window,
                 // below); over a frozen one the game freezes now, under the menu's window.
@@ -885,6 +903,12 @@ namespace Scarlett.Surfaces
                 return;
             }
             DebugLogger.Log("[GameMenu] its window could not take the focus: falling back to Scarlett's window");
+            if (LiquidGlass.Enabled && _menuBackdrop?.Source != null)
+            {
+                // Reuse the already prepared game, without hiding to take another screenshot.
+                ShowMenuInShell();
+                return;
+            }
             // The menu is on screen over the game: it goes first, so the copy for Scarlett's window is the game alone.
             window.Hide();
             var gameWindow = _menuHwnd;
@@ -1010,13 +1034,33 @@ namespace Scarlett.Surfaces
 
         private void ShowMenuInShell()
         {
-            HandFocusFromMenuWindow(App.MainHwnd);
+            bool glass = LiquidGlass.Enabled;
+            if (!glass) HandFocusFromMenuWindow(App.MainHwnd);
             ClearMenuWindows();
             StopMenuFocusWatch();
             _menuInShell = true;
             RefreshPresentation();
             GameMenuOverlay.Background = Paint(Palette.Background);
             Root.Children.Add(GameMenuOverlay);
+            if (glass && _menuVisuals is { } menu)
+            {
+                _ = ActivateCoveredShellAsync(menu, _menuOpenId);
+                return;
+            }
+            FocusShellMenu();
+        }
+
+        private async Task ActivateCoveredShellAsync(Grid menu, int opening)
+        {
+            await DrawnOnceAsync(menu, 100);
+            if (opening != _menuOpenId || !_menuOpen || !_menuInShell || _menuResuming || menu != _menuVisuals) return;
+            FocusShellMenu();
+            if (_menuAllowFreeze && MenuOwnsFocus) _menuFreeze ??= GameSession.TryFreezeWindow(_menuHwnd);
+            RefreshMenuPauseStatus();
+        }
+
+        private void FocusShellMenu()
+        {
             LaunchMonitor.BringToFront(App.MainHwnd);
             if (!GameSession.IsForeground(App.MainHwnd)) App.ForceForeground();
             GameMenuOverlay.Focus(FocusState.Programmatic);
@@ -1256,7 +1300,16 @@ namespace Scarlett.Surfaces
                 var hwnd = _menuHwnd;
                 bool press = unpause && _menuPaused;
                 bool ranOn = _menuFreeze == null && (_menuInShell || _menuTakesFocus); // it kept running, without the focus
-                if (unpause && _menuVisuals != null)
+                int opening = _menuOpenId;
+                bool covered = ScarlettMenu.CoverFocusChange(LiquidGlass.Enabled, _menuInShell, _menuTakesFocus);
+                if (covered && unpause)
+                {
+                    var held = System.Diagnostics.Stopwatch.StartNew();
+                    while (_menuOpen && opening == _menuOpenId && held.ElapsedMilliseconds < LetGoMs && QuickButtonsDown())
+                        await Task.Delay(QuickMenu.HandBackPollMs);
+                    if (!_menuOpen || opening != _menuOpenId) return;
+                }
+                if (unpause && !covered && _menuVisuals != null)
                 {
                     if (_menuVisuals.OpacityTransition is { } fade) fade.Duration = MenuFade;
                     _menuVisuals.Opacity = 0;
@@ -1292,6 +1345,15 @@ namespace Scarlett.Surfaces
                 {
                     ThawMenuGame();
                     LaunchMonitor.BringToFront(hwnd);
+                    if (covered)
+                    {
+                        var wait = System.Diagnostics.Stopwatch.StartNew();
+                        while (opening == _menuOpenId && _menuOpen && !GameSession.IsForeground(hwnd) && wait.ElapsedMilliseconds < 220)
+                            await Task.Delay(8);
+                        // Let Windows present the game before removing the glass window.
+                        if (GameSession.IsForeground(hwnd)) await Task.Delay(34);
+                        if (!_menuOpen || opening != _menuOpenId) return;
+                    }
                 }
                 HideGameMenu();
                 if (hwnd == IntPtr.Zero) return;
@@ -2735,6 +2797,8 @@ namespace Scarlett.Surfaces
             // ready; without a copy, the clip recorder's last frame; without that either, the darkening alone. Rebuilt in
             // place, the blurred copy already made.
             var keep = _menuBackdropReuse;
+            if (keep == null && previewHost == null && LiquidGlass.Enabled && _menuCapture is { IsBlurred: true } prepared)
+                keep = FrameBitmap(prepared);
             var backdrop = new Image { Stretch = Stretch.UniformToFill, Source = keep, Opacity = keep != null ? 1 : 0, OpacityTransition = new ScalarTransition { Duration = MenuFade } };
             _menuBackdrop = backdrop;
             visuals.Children.Add(backdrop);
@@ -3036,6 +3100,15 @@ namespace Scarlett.Surfaces
         internal static bool GameMenuRailLayout => ScarlettMenu.LayoutFor(SettingsStore.Data.GameMenuLayout) == MenuLayout.SideRail;
 
         /// <summary>Blur a copy of the game off the UI thread, then fade it in behind the menu if the menu is still the same.</summary>
+        private static WriteableBitmap FrameBitmap(MenuBackdrop frame)
+        {
+            var bitmap = new WriteableBitmap(frame.Width, frame.Height);
+            using (var buffer = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(bitmap.PixelBuffer))
+                buffer.Write(frame.Pixels, 0, frame.Pixels.Length);
+            bitmap.Invalidate();
+            return bitmap;
+        }
+
         private async Task ShowBackdropAsync(Image target, MenuBackdrop frame, int radius)
         {
             try
@@ -3043,11 +3116,7 @@ namespace Scarlett.Surfaces
                 var started = System.Diagnostics.Stopwatch.StartNew();
                 await Task.Run(() => frame.Blur(radius));
                 if (!ReferenceEquals(target, _menuBackdrop)) return; // closed (or rebuilt) meanwhile
-                var bitmap = new WriteableBitmap(frame.Width, frame.Height);
-                using (var buffer = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(bitmap.PixelBuffer))
-                    buffer.Write(frame.Pixels, 0, frame.Pixels.Length);
-                bitmap.Invalidate();
-                target.Source = bitmap;
+                target.Source = FrameBitmap(frame);
                 if (target.Tag is Border frost) frost.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, 100));
                 target.Opacity = 1;
                 DebugLogger.Log($"[GameMenu] backdrop {frame.Width}x{frame.Height}, blur {radius}, ready in {started.ElapsedMilliseconds} ms, {MenuElapsed}");

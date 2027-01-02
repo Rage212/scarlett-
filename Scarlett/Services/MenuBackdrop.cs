@@ -12,6 +12,8 @@ namespace Scarlett.Services
     {
         /// <summary>The copy is never wider than this, whatever the screen (a 4K TV would otherwise cost 8 MB).</summary>
         private const int MaxWidth = 1280;
+        internal const int GlassRadius = 16;
+        internal bool IsBlurred => _blurred;
 
         public int Width { get; }
         public int Height { get; }
