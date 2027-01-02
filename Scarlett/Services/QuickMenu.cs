@@ -40,6 +40,17 @@ namespace Scarlett.Services
     /// </summary>
     internal static class QuickMenu
     {
+        public static int SidebarX(int left, int width, int pixels, bool right) =>
+            right ? left + Math.Max(0, width - pixels) : left;
+
+        public static float SlideOffset(double distance, bool right) => (float)(right ? distance : -distance);
+
+        public static int SliderColumn(bool right) => right ? 1 : 0;
+        public static int SliderDirection(bool right) => right ? 1 : -1;
+
+        public static int ClearRight(int x, int left, int right, int width, int margin, int sidebar) =>
+            sidebar > 0 ? Math.Max(left, Math.Min(x, right - sidebar - margin - width)) : x;
+
         /// <summary>
         /// The tab it opens on (unless Settings → In game → Open on the last tab is on): the Game tab, with the cursor on Resume, so A is back in the game and Home,
         /// Suspend, Close game and Switch to are a press away; Command Center is one tab to the right. The one place to change it (a context without it opens on its first tab: GameMenuViewModel.TabToOpen).

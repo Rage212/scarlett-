@@ -128,12 +128,13 @@ namespace Scarlett.Services
         private static volatile int _sidebarWidth;
 
         /// <summary>
-        /// The quick menu's sidebar covers the left <paramref name="pixels"/> of the screen (0: it closed). The overlay
-        /// stays up beside it: one that would sit under it moves just right of it until it closes.
+        /// The quick menu's sidebar covers the outer <paramref name="pixels"/> of the screen (0: it closed). The overlay
+        /// stays up beside it: one that would sit under it moves clear of it until it closes.
         /// </summary>
-        public static void SetSidebarInset(int pixels)
+        public static void SetSidebarInset(int pixels, bool right = false)
         {
             pixels = Math.Max(0, pixels);
+            if (right) pixels = -pixels; // Store side and size together so the renderer reads one snapshot.
             if (_sidebarWidth == pixels) return;
             _sidebarWidth = pixels;
             Changed();
@@ -802,7 +803,9 @@ namespace Scarlett.Services
                 "top" => work.Left + (work.Right - work.Left - bmp.Width) / 2,
                 _ => work.Right - bmp.Width - margin,
             };
-            x = QuickMenu.OverlayX(x, work.Left, margin, _sidebarWidth);
+            int inset = _sidebarWidth;
+            x = inset < 0 ? QuickMenu.ClearRight(x, work.Left, work.Right, bmp.Width, margin, -inset)
+                          : QuickMenu.OverlayX(x, work.Left, margin, inset);
             int y = pos.StartsWith("bottom") ? work.Bottom - bmp.Height - margin : work.Top + margin;
             if (_statusStrip is { } strip)
                 y = QuickStatus.OverlayY(x, y, bmp.Width, bmp.Height, strip.X, strip.Y, strip.Width, strip.Height, margin);

@@ -327,7 +327,7 @@ namespace Scarlett.Surfaces
             && !(_homeMenuClosing != null && _homeMenuClosing == _menuVisuals)
             && _levelHost != null && !_levelsAside;
 
-        /// <summary>Left from the menu's left-hand column: the cursor goes onto the slider level with it.</summary>
+        /// <summary>Outward from the menu's outer column: the cursor goes onto the slider level with it.</summary>
         private void EnterLevels()
         {
             if (!LevelsTakeInput || _levelViews.Count == 0) return;
@@ -353,7 +353,8 @@ namespace Scarlett.Surfaces
                 case PadButton.Up or PadButton.Down:
                     if (!_levels.Move(b == PadButton.Down ? 1 : -1)) return;
                     break;
-                case PadButton.Right:
+                case PadButton.Right when TowardLevels < 0:
+                case PadButton.Left when TowardLevels > 0:
                     _levels.Leave();
                     break;
                 case PadButton.A when _levels.At is { } at && _menuState is { } st && LevelOf(st, at) != null:

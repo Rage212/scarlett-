@@ -205,9 +205,9 @@ namespace Scarlett.Surfaces
                 TakeBackLeavingWindow(window);
                 // The sidebar is built away to the left and transparent, so the window's first frame shows nothing of it.
                 window.Content = GameMenuOverlay;
-                var bounds = window.ShowSidebar(target, QuickWindowWidth);
+                var bounds = window.ShowSidebar(target, QuickWindowWidth, SidebarRight);
                 phases += $", shown {MenuElapsed}";
-                OverlayService.SetSidebarInset(bounds.Width);
+                OverlayService.SetSidebarInset(bounds.Width, SidebarRight);
                 SlideQuickSidebarIn(generation);
                 // Asked for plainly first: TakeForeground taps Alt to be allowed the focus, and that tap reaches the game
                 // or app in front, so it is kept for when Windows refuses the plain request.
@@ -473,7 +473,7 @@ namespace Scarlett.Surfaces
         {
             _quickStatus ??= new QuickStatusStrip(DispatcherQueue, Palette.Alpha(Palette.Surface, SidebarQuickAlpha),
                 Palette.LightAt(Theming.Opacity.Subtle), Shape.CornerXXL, QuickCardMargin);
-            return _quickStatus.Show(target, SidebarSlide);
+            return _quickStatus.Show(target, SidebarSlide, SidebarRight);
         }
 
         /// <summary>
@@ -538,7 +538,7 @@ namespace Scarlett.Surfaces
             if (_boardPanel is { } edit)
             {
                 SidebarMotion(edit, SidebarLeave, fade: true);
-                SidebarAway(edit, edit.Width + edit.Margin.Left, fade: true);
+                SidebarAway(edit, edit.Width + (SidebarRight ? edit.Margin.Right : edit.Margin.Left), fade: true);
             }
             _ = LeaveQuickMenuAsync(leaving);
         }
@@ -687,8 +687,8 @@ namespace Scarlett.Surfaces
                     if (_menuSidebar != null) _menuSidebar.Width = CardWidth;
                     FitMenuList();
                 }
-                var bounds = _quickWindow.ShowSidebar(_menuHwnd, QuickWindowWidth);
-                OverlayService.SetSidebarInset(bounds.Width);
+                var bounds = _quickWindow.ShowSidebar(_menuHwnd, QuickWindowWidth, SidebarRight);
+                OverlayService.SetSidebarInset(bounds.Width, SidebarRight);
                 _quickStatus?.Place();
                 DebugLogger.Log($"[QuickMenu] placed again: {bounds.Width}x{bounds.Height} px at {bounds.X},{bounds.Y}");
             }

@@ -65,14 +65,16 @@ namespace Scarlett.Controls
         }
 
         /// <summary>On screen, or fading out.</summary>
+        private bool _sidebarRight;
         public bool Showing { get; private set; }
 
         /// <summary>
         /// Show it at the top right of the display <paramref name="over"/> is on, fading in over <paramref name="fadeIn"/>
         /// once it has its size. False when it couldn't be shown (logged): Quick access opens without it.
         /// </summary>
-        public bool Show(IntPtr over, TimeSpan fadeIn)
+        public bool Show(IntPtr over, TimeSpan fadeIn, bool sidebarRight = false)
         {
+            _sidebarRight = sidebarRight;
             int generation = ++_generation;
             _over = over;
             _fadeIn = fadeIn;
@@ -85,7 +87,7 @@ namespace Scarlett.Controls
                 ReadBattery();
                 if (_lastNetwork is { } known) ShowNetwork(known);
                 ReadNetwork();
-                _window.ShowPopup(over, StartWidth, StartHeight, AchievementPopupLook.TopRight, _margin, _margin);
+                _window.ShowPopup(over, StartWidth, StartHeight, _sidebarRight ? AchievementPopupLook.TopLeft : AchievementPopupLook.TopRight, _margin, _margin);
                 Showing = true;
                 _ticks = 0;
                 _timer.Start();
@@ -222,7 +224,7 @@ namespace Scarlett.Controls
             if (width <= 0 || height <= 0) return;
             try
             {
-                _window.ShowPopup(_over, width, height, AchievementPopupLook.TopRight, _margin, _margin);
+                _window.ShowPopup(_over, width, height, _sidebarRight ? AchievementPopupLook.TopLeft : AchievementPopupLook.TopRight, _margin, _margin);
                 var bounds = _window.Bounds;
                 OverlayService.SetStatusStrip(bounds.X, bounds.Y, bounds.Width, bounds.Height);
             }

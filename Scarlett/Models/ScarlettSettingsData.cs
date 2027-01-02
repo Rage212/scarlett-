@@ -622,6 +622,9 @@ namespace Scarlett.Models
         /// <summary>Settings → In game → Open on the last tab: Quick access opens on the tab used last rather than the Game tab.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool QuickAccessOpensLastTab { get; set; }
+        // Unset follows the device default. Preserve an explicit choice of either edge.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public bool? QuickAccessRight { get; set; }
         /// <summary>
         /// What the device buttons do (the Ally's Command Center / Armoury Crate / Library, the Legion Go's Legion L and
         /// R): press, hold and secondary function per map (see <see cref="Scarlett.Services.DeviceButtons"/>).

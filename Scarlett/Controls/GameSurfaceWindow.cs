@@ -209,13 +209,14 @@ namespace Scarlett.Controls
         /// and <paramref name="width"/> design units wide (converted as <see cref="ShowPopup"/> does), topmost. It is only
         /// shown here, not activated: the caller takes the foreground for it. Returns where it went, in physical pixels.
         /// </summary>
-        public RectInt32 ShowSidebar(IntPtr targetWindow, double width)
+        public RectInt32 ShowSidebar(IntPtr targetWindow, double width, bool right = false)
         {
             var (display, pixels, basis) = Measure(targetWindow);
             _host.ScaleBasis = basis;
             _host.ScaleWindow = targetWindow;
             _host.InvalidateMeasure();
-            var bounds = new RectInt32(display.X, display.Y, QuickMenu.SidebarPixels(width, pixels, display.Width), display.Height);
+            int sidebar = QuickMenu.SidebarPixels(width, pixels, display.Width);
+            var bounds = new RectInt32(QuickMenu.SidebarX(display.X, display.Width, sidebar, right), display.Y, sidebar, display.Height);
             Bounds = bounds;
             SetWindowPos(_hwnd, TopmostWindow, bounds.X, bounds.Y, bounds.Width, bounds.Height, NoActivateFlag);
             _source.SiteBridge.MoveAndResize(new RectInt32(0, 0, bounds.Width, bounds.Height));

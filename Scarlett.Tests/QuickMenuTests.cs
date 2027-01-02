@@ -124,6 +124,23 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void BothEdgesKeepControlsOutsideAndSlideAwayFromTheMenu()
+        {
+            Assert.Equal(-1920, QuickMenu.SidebarX(-1920, 1920, 600, false));
+            Assert.Equal(-600, QuickMenu.SidebarX(-1920, 1920, 600, true));
+            Assert.Equal(1320, QuickMenu.SidebarX(0, 1920, 600, true));
+            Assert.Equal(100, QuickMenu.SidebarX(100, 800, 800, true));
+            Assert.Equal(-430f, QuickMenu.SlideOffset(430, false));
+            Assert.Equal(430f, QuickMenu.SlideOffset(430, true));
+            Assert.Equal(0, QuickMenu.SliderColumn(false));
+            Assert.Equal(1, QuickMenu.SliderColumn(true));
+            Assert.Equal(1, QuickMenu.SliderDirection(true));
+            Assert.Equal(-1, QuickMenu.SliderDirection(false));
+            Assert.Equal(1108, QuickMenu.ClearRight(1700, 0, 1920, 200, 12, 600));
+            Assert.Equal(12, QuickMenu.ClearRight(12, 0, 1920, 200, 12, 600));
+        }
+
+        [Fact]
         public void TheOverlayMovesClearOfTheSidebarOnlyWhenItWouldBeUnderIt()
         {
             // Top left at 12 px: moves to just right of a 600 px sidebar, with the same 12 px gap.

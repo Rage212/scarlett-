@@ -757,7 +757,7 @@ namespace Scarlett.Surfaces
                 if (_boardPanel?.Parent is Panel old) old.Children.Remove(_boardPanel);
                 var panel = new Border
                 {
-                    HorizontalAlignment = HorizontalAlignment.Left, Background = card.Background, BorderBrush = card.BorderBrush,
+                    HorizontalAlignment = SidebarAlignment, Background = card.Background, BorderBrush = card.BorderBrush,
                     BorderThickness = card.BorderThickness, CornerRadius = card.CornerRadius,
                 };
                 if (fresh)
@@ -867,7 +867,9 @@ namespace Scarlett.Surfaces
         {
             if (_boardPanel == null) return;
             _boardPanel.Width = _menuSidebarWidth;
-            _boardPanel.Margin = new Thickness(2 * QuickCardMargin + CardWidth, QuickCardMargin, QuickCardMargin, QuickCardMargin);
+            _boardPanel.Margin = SidebarRight
+                ? new Thickness(QuickCardMargin, QuickCardMargin, 2 * QuickCardMargin + CardWidth, QuickCardMargin)
+                : new Thickness(2 * QuickCardMargin + CardWidth, QuickCardMargin, QuickCardMargin, QuickCardMargin);
             if (_boardPanelList != null) _boardPanelList.Width = MenuListWidth;
         }
 
@@ -889,8 +891,8 @@ namespace Scarlett.Surfaces
             if (!QuickOpen || _quickWindow is not { } window) return;
             try
             {
-                var bounds = window.ShowSidebar(_menuHwnd, QuickWindowWidth);
-                OverlayService.SetSidebarInset(bounds.Width);
+                var bounds = window.ShowSidebar(_menuHwnd, QuickWindowWidth, SidebarRight);
+                OverlayService.SetSidebarInset(bounds.Width, SidebarRight);
             }
             catch (Exception ex) { DebugLogger.Log($"[QuickMenu] could not fit its window to the edit panel: {ex.Message}"); }
         }

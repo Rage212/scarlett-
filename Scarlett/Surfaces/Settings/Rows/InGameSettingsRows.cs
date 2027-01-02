@@ -81,6 +81,11 @@ namespace Scarlett.Surfaces
             bool pcXboxButton = PcXboxButton;
             List<PadRow> rows =
             [
+                new() { Label = "Overlay position", Glyph = "\uE700",
+                    Detail = "Quick access opens on this side, with brightness and volume at the outside edge.",
+                    Options = new[] { "Left", "Right" },
+                    Selected = () => (d.QuickAccessRight ?? ClawExModel.Current) ? 1 : 0,
+                    Choose = i => { d.QuickAccessRight = i == 1; Saved(nameof(d.QuickAccessRight)); } },
                 new() { Label = L10n.Get("QuickAccessReplacesGameBar"), Glyph = "\uE700",
                     Detail = L10n.Get(pcXboxButton ? "QuickAccessReplacesGameBarLivingRoomDescription" : "QuickAccessReplacesGameBarDescription"),
                     Note = () => systemButton is { Free: false } ? SystemButtonNote(systemButton)

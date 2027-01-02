@@ -1766,7 +1766,7 @@ namespace Scarlett.Surfaces
             if (_menuItems.Count == 0)
             {
                 // Not while a tab's rows are still coming: the press would land on the sliders and stay there.
-                if (b == PadButton.Left && !_menuRowsComing) EnterLevels();
+                if (b == (TowardLevels > 0 ? PadButton.Right : PadButton.Left) && !_menuRowsComing) EnterLevels();
                 return;
             }
             var cur = _menuItems[Math.Clamp(_model.Cursor, 0, _menuItems.Count - 1)];
@@ -1794,7 +1794,7 @@ namespace Scarlett.Surfaces
                         return;
                     }
                     long move = FrameProbe.Stamp();
-                    if (!MoveSpatial(dir, 0) && dir < 0) EnterLevels(); // nothing further left: the sliders there
+                    if (!MoveSpatial(dir, 0) && dir == TowardLevels) EnterLevels();
                     FrameProbe.AddWorkSince("menu:move", move);
                     return;
                 }
@@ -3102,6 +3102,9 @@ namespace Scarlett.Surfaces
         /// <summary>Where the menu's panel starts from the left: the card's margin.</summary>
         private double SidebarLeft => _menuCard ? QuickCardMargin : 0;
         /// <summary>How far left the panel goes to be out of sight: its width and what it sits in from the edge.</summary>
+        private static bool SidebarRight => SettingsStore.Data.QuickAccessRight ?? ClawExModel.Current;
+        private static HorizontalAlignment SidebarAlignment => SidebarRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        private int TowardLevels => QuickMenu.SliderDirection(_menuCard && SidebarRight);
         private double SidebarTravel => CardWidth + SidebarLeft;
         /// <summary>
         /// The width of Quick access's window, in design units: the card and its margin on both sides; while Command
@@ -3177,15 +3180,18 @@ namespace Scarlett.Surfaces
             // The sliders are the card's own, beside what the theme's layout arranges.
             _levelHost = NewLevelHost(22, 18);
             var card = new Grid();
-            card.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            int sliderColumn = QuickMenu.SliderColumn(SidebarRight);
             card.ColumnDefinitions.Add(new ColumnDefinition());
+            card.ColumnDefinitions.Add(new ColumnDefinition());
+            card.ColumnDefinitions[sliderColumn].Width = GridLength.Auto;
+            Grid.SetColumn(_levelHost, sliderColumn);
             card.Children.Add(_levelHost);
-            Grid.SetColumn(layout, 1);
+            Grid.SetColumn(layout, 1 - sliderColumn);
             card.Children.Add(layout);
 
             _menuSidebar = new Border
             {
-                Width = CardWidth, HorizontalAlignment = HorizontalAlignment.Left,
+                Width = CardWidth, HorizontalAlignment = SidebarAlignment,
                 Background = Paint(Palette.Alpha(Palette.Surface, SidebarQuickAlpha)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Subtle)),
                 BorderThickness = new Thickness(1), Margin = new Thickness(QuickCardMargin), CornerRadius = Shape.CornerXXL,
                 Child = card,
@@ -3211,7 +3217,7 @@ namespace Scarlett.Surfaces
         /// </summary>
         private static void SidebarAway(UIElement panel, double width, bool fade)
         {
-            panel.Translation = new System.Numerics.Vector3(-(float)width, 0, 0);
+            panel.Translation = new System.Numerics.Vector3(QuickMenu.SlideOffset(width, SidebarRight), 0, 0);
             if (fade) panel.Opacity = 0;
         }
 
@@ -3417,7 +3423,7 @@ namespace Scarlett.Surfaces
             if (_menuSidebar == null) return new Grid { Background = Paint(Palette.ShadeAt(Theming.Opacity.Scrim)) };
             var scrim = new Grid
             {
-                Background = Paint(Palette.ShadeAt(Theming.Opacity.Scrim)), Width = CardWidth, HorizontalAlignment = HorizontalAlignment.Left,
+                Background = Paint(Palette.ShadeAt(Theming.Opacity.Scrim)), Width = CardWidth, HorizontalAlignment = SidebarAlignment,
                 Margin = _menuSidebar.Margin, CornerRadius = _menuSidebar.CornerRadius,
             };
             if (_boardPanel is not { } panel) return scrim;
@@ -3425,16 +3431,17 @@ namespace Scarlett.Surfaces
             // (PlaceOverMenu) lands where it does without the panel.
             var card = new Border
             {
-                Background = scrim.Background, Width = CardWidth, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = _menuSidebar.CornerRadius,
+                Background = scrim.Background, Width = CardWidth, HorizontalAlignment = SidebarAlignment, CornerRadius = _menuSidebar.CornerRadius,
             };
             var beside = new Border
             {
-                Background = scrim.Background, Width = panel.Width, HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = panel.CornerRadius,
-                Margin = new Thickness(panel.Margin.Left - _menuSidebar.Margin.Left, 0, 0, 0),
+                Background = scrim.Background, Width = panel.Width, HorizontalAlignment = SidebarAlignment, CornerRadius = panel.CornerRadius,
+                Margin = SidebarRight ? new Thickness(0, 0, CardWidth + QuickCardMargin, 0)
+                                      : new Thickness(CardWidth + QuickCardMargin, 0, 0, 0),
             };
             return new Grid
             {
-                Width = panel.Margin.Left - _menuSidebar.Margin.Left + panel.Width, HorizontalAlignment = HorizontalAlignment.Left,
+                Width = CardWidth + QuickCardMargin + panel.Width, HorizontalAlignment = SidebarAlignment,
                 Margin = _menuSidebar.Margin, Children = { card, beside },
             };
         }
@@ -3445,8 +3452,9 @@ namespace Scarlett.Surfaces
             if (_menuSidebar != null)
             {
                 box.Width = _menuSidebarWidth - 2 * SidebarInset;
-                box.HorizontalAlignment = HorizontalAlignment.Left;
-                box.Margin = new Thickness(LevelsWidth + SidebarInset, 0, 0, 0); // from the scrim's edge, which is the panel's
+                box.HorizontalAlignment = SidebarAlignment;
+                box.Margin = SidebarRight ? new Thickness(0, 0, LevelsWidth + SidebarInset, 0)
+                                          : new Thickness(LevelsWidth + SidebarInset, 0, 0, 0); // from the scrim's edge, which is the panel's
             }
             else
             {

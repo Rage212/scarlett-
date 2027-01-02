@@ -149,7 +149,7 @@ namespace Scarlett.Surfaces
         private string CardFrameKey(double width)
         {
             var key = new StringBuilder();
-            key.Append(width.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(LevelsWidth).Append('|').Append(_menuCard);
+            key.Append(width.ToString("R", CultureInfo.InvariantCulture)).Append(',').Append(LevelsWidth).Append('|').Append(_menuCard).Append('|').Append(SidebarRight);
             // The strip in the player's order, hidden tabs left out: an arrangement changed in Settings builds the card anew.
             foreach (var tab in _model.Strip) key.Append(',').Append(tab);
             key.Append('|').Append(Argb(Palette.Surface)).Append(',').Append(Argb(Palette.Text)).Append(',').Append(Argb(Palette.TextTertiary))
@@ -222,7 +222,7 @@ namespace Scarlett.Surfaces
         private bool FrameIsCurrent(ref CardFrame? kept, double width, double opacity)
         {
             if (kept is not { } card || card.Epoch != Volatile.Read(ref _homeCardEpoch)) return false;
-            float away = -(float)(LevelsWidth + card.Width + SidebarLeft);
+            float away = QuickMenu.SlideOffset(LevelsWidth + card.Width + SidebarLeft, SidebarRight);
             if (card.Key == CardFrameKey(width) && card.Sidebar.Translation == new System.Numerics.Vector3(away, 0, 0) && card.Sidebar.Opacity == opacity) return true;
             kept = null;
             return false;
