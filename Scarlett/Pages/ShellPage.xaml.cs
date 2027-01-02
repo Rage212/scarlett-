@@ -89,7 +89,8 @@ namespace Scarlett.Pages
         {
             bool above = frame?.Root.DescendantsAndSelf().Any(n => n.Type == ShellLayout.Tabs && n.DotAbove) == true;
             TabDotHost.VerticalAlignment = above ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-            TabDotHost.Margin = above ? new Thickness(0, -TabDot.Size, 0, 0) : new Thickness(0, 0, 0, -TabDot.Size);
+            // Glass keeps the dot within the button padding, clear of the capsule rim.
+            TabDotHost.Margin = LiquidGlass.Enabled ? new Thickness(0) : above ? new Thickness(0, -TabDot.Size, 0, 0) : new Thickness(0, 0, 0, -TabDot.Size);
         }
 
         /// <summary>
@@ -349,7 +350,16 @@ namespace Scarlett.Pages
                 var icon = TabIconWithBadge(tab.Value);
                 icon.Opacity = 0.55;
                 icon.OpacityTransition = new ScalarTransition { Duration = Motion.Normal };
-                var button = new Border { Background = Palette.Paint(Palette.Clear), Padding = new Thickness(8, 6, 8, 6), Child = icon };
+                // Measure the complete glyph before fitting unusually large theme fonts.
+                // Normal-size tabs keep their native size and the button stays full height.
+                FrameworkElement content = icon;
+                if (LiquidGlass.Enabled)
+                    content = new Viewbox
+                    {
+                        Child = icon, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.DownOnly,
+                        VerticalAlignment = VerticalAlignment.Center
+                    };
+                var button = new Border { Background = Palette.Paint(Palette.Clear), Padding = new Thickness(8, 6, 8, 6), Child = content };
                 Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, tab.Value.Label);
                 int index = _tabButtons.Count;
                 button.Tapped += (_, _) => ShowTab(_tabs[index].Value.Surface);

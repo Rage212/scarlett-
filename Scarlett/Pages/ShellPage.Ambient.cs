@@ -31,8 +31,9 @@ namespace Scarlett.Pages
             HeaderTabs.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
             HeaderTabs.BorderBrush = LiquidGlass.Edge(Palette.FocusRingBrush);
             HeaderTabs.BorderThickness = new Thickness(1);
-            // The indicator hangs six pixels beyond the icon host. Reserve space on both edges.
-            HeaderTabs.Padding = new Thickness(14, 11, 14, 11);
+            // 56 minus two 1px borders and 5px insets gives a 44px touch target.
+            // Each button reserves 6px above and below its icon for the active dot.
+            HeaderTabs.Padding = new Thickness(14, 5, 14, 5);
             HeaderSettings.Width = double.NaN;
             HeaderSettings.Padding = new Thickness(16, 0, 16, 0);
             HeaderSettings.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
