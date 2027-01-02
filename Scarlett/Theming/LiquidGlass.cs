@@ -59,7 +59,7 @@ namespace Scarlett.Theming
         internal static Brush Edge(Brush original) => Enabled ? Rim() : original;
 
         // Only the rim catches moving light. Share one brush across the window's edges
-        // so adding rows does not cost another pair of continuous animations per row.
+        // so a short glint on entry does not need a separate animation per row.
         [ThreadStatic] private static WeakReference<ReflectionBrush>? _rim;
         private static ReflectionBrush Rim()
         {
@@ -67,6 +67,11 @@ namespace Scarlett.Theming
             var brush = new ReflectionBrush();
             _rim = new WeakReference<ReflectionBrush>(brush);
             return brush;
+        }
+
+        internal static void Glint()
+        {
+            if (_rim != null && _rim.TryGetTarget(out var brush)) brush.Glint();
         }
 
         private sealed class ReflectionBrush : XamlCompositionBrushBase
@@ -93,19 +98,28 @@ namespace Scarlett.Theming
                     light.StartPoint = new Vector2(.05f, .12f);
                     light.EndPoint = new Vector2(.95f, .88f);
                     CompositionBrush = light;
-                    if (Motion.Reduced) return;
+                    Glint();
+                }
+                catch (Exception ex) { DebugLogger.Log("[Glass] Rim fallback: " + ex.Message); }
+            }
+
+            internal void Glint()
+            {
+                if (Motion.Reduced || CompositionBrush is not CompositionLinearGradientBrush light) return;
+                try
+                {
+                    var c = light.Compositor;
                     void Drift(string property, Vector2 from, Vector2 to)
                     {
                         var animation = c.CreateVector2KeyFrameAnimation();
                         animation.InsertKeyFrame(0, from);
                         animation.InsertKeyFrame(.5f, to);
                         animation.InsertKeyFrame(1, from);
-                        animation.Duration = TimeSpan.FromSeconds(14);
-                        animation.IterationBehavior = AnimationIterationBehavior.Forever;
+                        animation.Duration = TimeSpan.FromSeconds(2.4);
                         light.StartAnimation(property, animation);
                     }
-                    Drift("StartPoint", light.StartPoint, new Vector2(.33f, -.12f));
-                    Drift("EndPoint", light.EndPoint, new Vector2(.67f, 1.12f));
+                    Drift("StartPoint", new Vector2(.05f, .12f), new Vector2(.33f, -.12f));
+                    Drift("EndPoint", new Vector2(.95f, .88f), new Vector2(.67f, 1.12f));
                 }
                 catch (Exception ex) { DebugLogger.Log("[Glass] Rim fallback: " + ex.Message); }
             }

@@ -125,6 +125,7 @@ namespace Scarlett.Pages
                 [ShellLayout.Blades] = TabBladesHost,
             };
             // Every screen gets its layouts' tv variant on a living-room PC; the profile is read once, here.
+            if (LiquidGlass.Enabled) BuildHeaderMenu();
             var shell = _shellArranged = ShellArrangement.Arrange(ShellFrame, _shellParts, _shellSmart,
                 DeviceProfile.IsLivingRoom ? LayoutDevice.LivingRoom : LayoutDevice.Handheld);
             MakeFocus(shell.Layout?.Plan);
@@ -830,7 +831,8 @@ namespace Scarlett.Pages
             {
                 _glassGame = null;
                 ++_glassGeneration;
-                if (launcher) UpdateAmbient();
+                if (launcher) { UpdateAmbient(); LiquidGlass.Glint(); }
+                else HeaderFlyout.Visibility = Visibility.Collapsed;
             }
             if (launcher && !_clock.IsEnabled) { UpdateStatus(); _clock.Start(); }
             else if (!launcher) _clock.Stop();
@@ -901,7 +903,8 @@ namespace Scarlett.Pages
             // The panels, the game page, its media viewer and the game menu are on the surface stack, over the tab: the panels
             // have the controller while one is open, otherwise the screen on top (the menu, while it is open: nothing opens
             // over it but panels).
-            if (_surfaces.Covered) { _surfaces.Route(b); return; }
+            if (_surfaces.Covered) { HeaderFlyout.Visibility = Visibility.Collapsed; _surfaces.Route(b); return; }
+            if (HeaderFlyout.Visibility == Visibility.Visible) { HeaderMenuInput(b); return; }
             if (TypingInput(b)) return;
             if (CatalogSearchInput(b)) return;
             if (LayoutRegionInput(b)) return;
@@ -1283,7 +1286,145 @@ namespace Scarlett.Pages
         private void PrevTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchTab(-1);
         private void NextTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchTab(+1);
         private void OptionsButton_Tapped(object sender, TappedRoutedEventArgs e) => _gameOptions.OpenOptions();
-        private void Settings_Tapped(object sender, TappedRoutedEventArgs e) => OpenSettings();
+        private readonly string[] _headerLabels = { "WiFi", "Bluetooth", "AirplaneMode", "Settings", "Power" };
+        private readonly List<(Border Row, TextBlock Value)> _headerControls = new();
+        private int _headerIndex;
+        private bool _headerWorking;
+
+        private void BuildHeaderMenu()
+        {
+            // The renderer owns these layout slots. Move the live indicators into the single settings target.
+            ShellFrame.Children.Remove(BatteryPanel);
+            ShellFrame.Children.Remove(ClockText);
+            _shellSmart[ShellLayout.Status] = new Border { Visibility = Visibility.Collapsed };
+            _shellSmart[ShellLayout.Clock] = new Border { Visibility = Visibility.Collapsed };
+            var gear = HeaderSettings.Child;
+            HeaderSettings.Child = null;
+            BatteryPanel.Spacing = 9;
+            ClockText.VerticalAlignment = VerticalAlignment.Center;
+            var strip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+            strip.Children.Add(BatteryPanel);
+            strip.Children.Add(ClockText);
+            strip.Children.Add(new Border { Width = 1, Height = 20, Background = Palette.PaintAlpha(Palette.Text, 70) });
+            strip.Children.Add(gear);
+            strip.Children.Add(new FontIcon { Glyph = "\uE70D", FontSize = 12 });
+            HeaderSettings.Child = strip;
+            HeaderTitle.Text = L10n.Get("QuickSettings");
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(HeaderSettings, HeaderTitle.Text);
+            string[] glyphs = { "\uE701", "\uE702", "\uE709", "\uE713", "\uE7E8" };
+            for (int i = 0; i < _headerLabels.Length; ++i)
+            {
+                int index = i;
+                var label = new TextBlock { Text = L10n.Get(_headerLabels[i]), VerticalAlignment = VerticalAlignment.Center };
+                var value = new TextBlock { HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+                var line = new Grid { ColumnSpacing = 12 };
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                Grid.SetColumn(label, 1);
+                Grid.SetColumn(value, 2);
+                label.TextTrimming = TextTrimming.CharacterEllipsis;
+                line.Children.Add(new FontIcon { Glyph = glyphs[i], FontSize = 18 });
+                line.Children.Add(label);
+                line.Children.Add(value);
+                var row = new Border { Child = line, Height = 50, CornerRadius = new CornerRadius(14),
+                    Padding = new Thickness(12, 0, 12, 0), BorderThickness = new Thickness(2) };
+                row.Tapped += (_, e) => { e.Handled = true; _headerIndex = index; ActivateHeaderRow(); };
+                _headerControls.Add((row, value));
+                HeaderRows.Children.Add(row);
+            }
+        }
+
+        private async void OpenHeaderMenu()
+        {
+            if (_headerControls.Count == 0) { OpenSettings(); return; }
+            LiquidGlass.Glint();
+            HeaderCard.Background ??= LiquidGlass.Frost(Palette.Paint(Palette.Surface));
+            HeaderCard.BorderBrush ??= LiquidGlass.Edge(RingBrush);
+            _headerIndex = 3; // A second press still opens full Settings.
+            HeaderError.Visibility = Visibility.Collapsed;
+            HeaderFlyout.Visibility = Visibility.Visible;
+            if (_headerWorking) { UpdateHeaderRows(); return; }
+            _headerWorking = true;
+            UpdateHeaderRows();
+            try { await Connections.RefreshAsync(); }
+            catch (Exception ex) { DebugLogger.Log("[Header] " + ex.Message); }
+            finally { _headerWorking = false; UpdateHeaderRows(); }
+        }
+
+        private void DismissHeaderFlyout(object sender, TappedRoutedEventArgs e)
+        {
+            e.Handled = true;
+            HeaderFlyout.Visibility = Visibility.Collapsed;
+        }
+
+        private static bool? HeaderRadio(int index) => index switch
+        {
+            0 => Connections.Status.WiFi,
+            1 => Connections.Status.Bluetooth,
+            2 when Connections.Status.RadiosKnown => Connections.Status.AirplaneMode,
+            _ => null
+        };
+
+        private void UpdateHeaderRows()
+        {
+            if (HeaderFlyout.Visibility != Visibility.Visible) return;
+            for (int i = 0; i < _headerControls.Count; ++i)
+            {
+                var (row, value) = _headerControls[i];
+                row.BorderBrush = i == _headerIndex ? RingBrush : NoRing;
+                row.Background = Palette.PaintAlpha(Palette.OverlayLight, (byte)(i == _headerIndex ? 52 : 16));
+                value.Text = i >= 3 ? "›" : _headerWorking ? "…" :
+                    HeaderRadio(i) is bool on ? L10n.Get(on ? "On" : "Off") : L10n.Get("Unavailable");
+            }
+        }
+
+        private void HeaderMenuInput(PadButton b)
+        {
+            switch (b)
+            {
+                case PadButton.Up: _headerIndex = Math.Max(0, _headerIndex - 1); break;
+                case PadButton.Down: _headerIndex = Math.Min(_headerControls.Count - 1, _headerIndex + 1); break;
+                case PadButton.A: ActivateHeaderRow(); return;
+                case PadButton.B: HeaderFlyout.Visibility = Visibility.Collapsed; return;
+            }
+            UpdateHeaderRows();
+        }
+
+        private async void ActivateHeaderRow()
+        {
+            int i = _headerIndex;
+            if (i >= 3)
+            {
+                HeaderFlyout.Visibility = Visibility.Collapsed;
+                if (i == 3) OpenSettings();
+                else OpenHomeMenu(MenuTab.System);
+                return;
+            }
+            if (_headerWorking || HeaderRadio(i) is not bool on) return;
+            _headerWorking = true;
+            HeaderError.Visibility = Visibility.Collapsed;
+            UpdateHeaderRows();
+            bool ok = false;
+            try
+            {
+                ok = i == 2 ? await Connections.SetAirplaneModeAsync(!on)
+                    : await Connections.SetAsync(i == 0 ? ConnectionRadio.WiFi : ConnectionRadio.Bluetooth, !on);
+            }
+            catch (Exception ex) { DebugLogger.Log("[Header] " + ex.Message); }
+            finally
+            {
+                _headerWorking = false;
+                if (!ok && HeaderFlyout.Visibility == Visibility.Visible)
+                {
+                    HeaderError.Text = L10n.Format("CouldntChange0", L10n.Get(_headerLabels[i]));
+                    HeaderError.Visibility = Visibility.Visible;
+                }
+                UpdateHeaderRows();
+            }
+        }
+
+        private void Settings_Tapped(object sender, TappedRoutedEventArgs e) => OpenHeaderMenu();
         private void Power_Tapped(object sender, TappedRoutedEventArgs e) => OpenHomeMenu(MenuTab.System);
         private void Scrim_Tapped(object sender, TappedRoutedEventArgs e)
         {

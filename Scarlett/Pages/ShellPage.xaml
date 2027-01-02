@@ -327,9 +327,21 @@
             </Grid>
 
             <!-- ── Header ──────────────────────────────────────────────── -->
-            <!-- shell.profile: the avatar and the name -->
+            <!-- shell.profile: transparent Scarlett mark -->
             <StackPanel x:Name="HeaderProfile" Orientation="Horizontal" Spacing="10">
-                <Image Width="32" Height="32" Stretch="Uniform" Source="ms-appx:///Assets/StoreLogo.png" AutomationProperties.Name="Scarlett" VerticalAlignment="Center"/>
+                <Canvas Width="17" Height="29" AutomationProperties.Name="Scarlett" VerticalAlignment="Center">
+                    <Rectangle Canvas.Left="0" Canvas.Top="0" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="6" Canvas.Top="0" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="12" Canvas.Top="0" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="0" Canvas.Top="6" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="0" Canvas.Top="12" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="6" Canvas.Top="12" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="12" Canvas.Top="12" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="12" Canvas.Top="18" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="0" Canvas.Top="24" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="6" Canvas.Top="24" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                    <Rectangle Canvas.Left="12" Canvas.Top="24" Width="5" Height="5" RadiusX="1.25" RadiusY="1.25" Fill="White"/>
+                </Canvas>
             </StackPanel>
             <!-- tabStrip: LB, the tabs' icons and RB -->
             <StackPanel x:Name="HeaderTabs" Orientation="Horizontal" Spacing="22">
@@ -564,6 +576,17 @@
         </Grid>
 
         <!-- ── Panels (options, system, settings, pickers) ─────────── -->
+        <Grid x:Name="HeaderFlyout" Visibility="Collapsed">
+            <Grid Background="Transparent" Tapped="DismissHeaderFlyout"/>
+            <Border x:Name="HeaderCard" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,72,36,0"
+                    Width="324" CornerRadius="24" BorderThickness="1" Padding="12">
+                <StackPanel Spacing="5">
+                    <TextBlock x:Name="HeaderTitle" Margin="12,5,8,7" FontWeight="SemiBold" FontSize="18"/>
+                    <StackPanel x:Name="HeaderRows" Spacing="4"/>
+                    <TextBlock x:Name="HeaderError" Visibility="Collapsed" Margin="12,4" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
         <Grid x:Name="Scrim" Background="{x:Bind t:Palette.PaintAlpha(t:Palette.Shade, 153)}" Opacity="0" IsHitTestVisible="False" Tapped="Scrim_Tapped"/>
         <Grid x:Name="PanelHost"/>
 

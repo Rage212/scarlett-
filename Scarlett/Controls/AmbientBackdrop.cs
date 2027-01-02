@@ -79,7 +79,7 @@ namespace Scarlett.Controls
             _drift = new Storyboard();
             void Float(Image image, double sign)
             {
-                var pose = new CompositeTransform { ScaleX = 1.32, ScaleY = 1.32 };
+                var pose = new CompositeTransform { ScaleX = 1.18, ScaleY = 1.18 };
                 image.RenderTransformOrigin = new Windows.Foundation.Point(.5, .5);
                 image.RenderTransform = pose;
                 void Animate(string property, double range, double seconds)
@@ -96,7 +96,7 @@ namespace Scarlett.Controls
                 }
                 Animate("TranslateX", 55 * sign, 11);
                 Animate("TranslateY", -32 * sign, 8);
-                Animate("Rotation", 4 * sign, 15);
+
             }
             Float(_a, 1);
             Float(_b, -1);

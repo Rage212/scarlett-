@@ -174,6 +174,7 @@ namespace Scarlett.Pages
                 {
                     // The header's button opens what it stands for; the cursor goes back to where the tab starts first.
                     var target = _frameParts.GetValueOrDefault(at.Region);
+                    if (target == HeaderSettings && _glassActionEdge != null) { OpenHeaderMenu(); return true; }
                     if (_focus.Start is { } start) CursorTo(start);
                     if (target == DownloadIndicator) ShowDownloads();
                     else if (target == HeaderSettings) OpenSettings();
