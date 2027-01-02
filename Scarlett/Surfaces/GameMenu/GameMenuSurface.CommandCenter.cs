@@ -152,7 +152,7 @@ namespace Scarlett.Surfaces
         /// <summary>One of the board's tiles, by its ID, at its size (null: an ID nothing draws).</summary>
         private MenuItem? AddBoardTile(BoardTile tile, Action<FrameworkElement, int> place)
         {
-            if (tile.Id == GameMenuViewModel.PowerTile) return tile.Wide ? PowerSliderTile(place) : PowerTile(place, span: 1);
+            if (tile.Id == GameMenuViewModel.PowerTile) return tile.Wide && !ClawExModel.Current ? PowerSliderTile(place) : PowerTile(place, span: tile.Wide ? 2 : 1);
             return QuickTileSpecFor(tile.Id) is { } spec ? AddQuickTile(spec, tile.Wide, place) : null;
         }
 

@@ -14,6 +14,7 @@ using Scarlett.Plugins;
 using Scarlett.Services;
 using Scarlett.Services.Library;
 using Scarlett.Services.Power;
+using Scarlett.Services.Devices;
 using Scarlett.Services.Sleep;
 using Scarlett.Services.WindowsUpdates;
 using Scarlett.Surfaces.Themes;
@@ -2528,6 +2529,11 @@ namespace Scarlett.Surfaces
                 ShowToast(PowerService.OemInControlText("ArmouryCrateControlSwitchScarlettPerformance2"));
                 return;
             }
+            if(ClawExModel.Current)
+            {
+                PickClawWatts(Math.Max(10,ClawExNativeRules.Step(MenuWatts(st),dir)));
+                return;
+            }
             // At an end of the levels under Dynamic or Battery life the press still counts: the level itself, back in Manual.
             string mode = MenuMode(st);
             if ((NextQuickMode(mode, dir) ?? (MenuWay(st) != PowerWays.ManualId ? mode : null)) is not { } id) return;
@@ -4022,8 +4028,52 @@ namespace Scarlett.Surfaces
         /// limit in force takes the marks' row. The card's Wide Power tile has the watts as a slider under the mode
         /// (PowerSliderTile).
         /// </summary>
+        private void PickClawWatts(int w)
+        {
+            if(!PowerService.ScarlettControl || !ClawExBridge.Ready) { ShowToast("Select Scarlett in Performance first"); return; }
+            if(ClawExBridge.Endurance) { ShowToast("Turn off Endurance first"); return; }
+            MenuSetWatts(w,true);
+            ApplyMenuState();
+        }
+
+        private async void ToggleClawEndurance()
+        {
+            if(!await ClawExBridge.ToggleEnduranceAsync()) ShowToast("Endurance mode was not confirmed");
+            if(_menuState!=null) ApplyMenuState();
+        }
+
+        private void OpenClawControls()
+        {
+            if(_menuState is not { } st) return;
+            if(!PowerService.ScarlettControl || !ClawExBridge.Ready) { ShowToast("Select Scarlett in Performance first"); return; }
+            var choices=new List<(string Label,bool Current,Action Pick)>
+            {
+                (ClawExBridge.Endurance?"Turn off Endurance":"Turn on Endurance",ClawExBridge.Endurance,ToggleClawEndurance)
+            };
+            if(!ClawExBridge.Endurance)
+                foreach(int w in ClawExNativeRules.Watts)
+                    choices.Add(($"{w} W",MenuWay(st)==PowerWays.ManualId && MenuWatts(st)==w,()=>PickClawWatts(w)));
+            choices.Add(("XeSS frame generation override",false,MenuPickXeSS));
+            choices.Add(("Switch to gamepad",false,async ()=>{ if(!await ClawExControllerMode.SetAsync(1)) ShowToast("Gamepad mode was not confirmed"); }));
+            choices.Add(("Switch to mouse (use touch to return)",false,async ()=>{ if(!await ClawExControllerMode.SetAsync(4)) ShowToast("Mouse mode was not confirmed"); }));
+            OpenPicker("MSI Claw",choices);
+        }
+
         private MenuItem PowerTile(Action<FrameworkElement, int> place, int span)
         {
+            if(ClawExModel.Current)
+            {
+                var caption=new TextBlock { FontSize=TypeRamp.Body,HorizontalAlignment=HorizontalAlignment.Center,Text="MSI Claw  ›" };
+                var value=new TextBlock { FontSize=TypeRamp.TitleSmall,FontWeight=TypeRamp.Bold,HorizontalAlignment=HorizontalAlignment.Center };
+                var box=new Border { CornerRadius=Shape.CornerXL,Background=TileFill,Child=new StackPanel { VerticalAlignment=VerticalAlignment.Center,Spacing=4,Children={caption,value} } };
+                place(box,span);
+                var tile=AddItem(box,1,0,OpenClawControls,null,st=>
+                    value.Text=!PowerService.ScarlettControl?"MSI Center M":ClawExBridge.Endurance?"Endurance":
+                        MenuWay(st)!=PowerWays.ManualId?MenuModeLabel(st):MenuWatts(st)>0?$"{MenuWatts(st)} W":L10n.Get("NotSet"));
+                tile.Tile=true;
+                tile.Idle=Paint(MenuTileEdge);
+                return tile;
+            }
             var head = PowerTileHead();
             var view = new MenuTileView { Sub = new TextBlock(), Holdable = true };
             view.Value = new TextBlock { FontSize = TypeRamp.TitleSmall, FontWeight = TypeRamp.Bold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
@@ -5019,7 +5069,15 @@ namespace Scarlett.Surfaces
                             if (hasGame)
                                 Row(body, RowKind.Switch, L10n.Get("GamePreset"), st => OnOff(MenuPresetOn(st)), null, _ => MenuToggleGamePreset(), L10n.Format("GamePresetDescription0", MenuPresetGameName(St())), on: MenuPresetOn);
                             // Windows isn't offered here: a setting saved with it shows no choice lit, and the value says so.
-                            Segments(body, L10n.Get("OperatingMode"), MenuModeChoices.Select(x => L10n.Get(x.Key)).ToArray(),
+                            if(ClawExModel.Current)
+                            {
+                                Row(body,RowKind.Switch,"Endurance mode",_=>OnOff(ClawExBridge.Endurance),null,_=>ToggleClawEndurance(),
+                                    "Use automatic firmware power until switched off or Scarlett exits.",on:_=>ClawExBridge.Endurance);
+                                Segments(body,"Power preset",ClawExNativeRules.Watts.Select(w=>$"{w} W").ToArray(),
+                                    st=>ClawExBridge.Endurance || MenuWay(st)!=PowerWays.ManualId?-1:Array.IndexOf(ClawExNativeRules.Watts,MenuWatts(st)),
+                                    i=>PickClawWatts(ClawExNativeRules.Watts[i]),st=>ClawExBridge.Endurance?"Endurance":PowerService.Describe(MenuWatts(st)));
+                            }
+                            else Segments(body, L10n.Get("OperatingMode"), MenuModeChoices.Select(x => L10n.Get(x.Key)).ToArray(),
                                 // In Dynamic or Battery life no level is lit; picking one sets it, back in Manual.
                                 st => MenuWay(st) != PowerWays.ManualId ? -1 : Array.FindIndex(MenuModeChoices, x => x.Id == MenuMode(st)),
                                 i =>

@@ -231,14 +231,7 @@ namespace Scarlett
             // The back buttons the controller sends as controller buttons follow the same map context as their presses.
             BackButtonRemapApplier.Start(DispatcherQueue, DeviceButtonContext);
             AllyButtons.Start();
-            ClawExFrontButton.Start(function => DispatcherQueue.TryEnqueue(() =>
-            {
-                if (_shuttingDown || !PowerService.ScarlettControl || !ClawExBridge.Ready ||
-                    DeviceProfile.IsLivingRoom || !SettingsStore.Data.OnboardingCompleted ||
-                    Services.Sleep.SleepCoordinator.Active || UpdatePageControl.IsShowing) return;
-                PointerHider.ControllerUsed();
-                RunDeviceFunction(function, respectQuickAccess: false);
-            }));
+            ClawExFrontButton.Start((function,quick) => DispatcherQueue.TryEnqueue(() => RunClawPress(function,quick)));
             Services.Sleep.SleepCoordinator.Init(DispatcherQueue);
             // After the sleep's start-up check, which leaves the built-in controls alone while they are held off for another controller.
             ExternalControllerSwitch.Start(DispatcherQueue, text => ShellPageControl.ShowShellToast(text));
@@ -1383,6 +1376,71 @@ namespace Scarlett
             if (held) Controls.SliderMotion.Click(0.6, 70); // felt in the grips the moment the hold counts
             PointerHider.ControllerUsed(); // the menu opened with the controller shows no mouse pointer
             RunDeviceFunction(run);
+        }
+
+        private bool ClawPressAllowed() => !_shuttingDown && PowerService.ScarlettControl && ClawExBridge.Ready &&
+            !DeviceProfile.IsLivingRoom && SettingsStore.Data.OnboardingCompleted &&
+            !Services.Sleep.SleepCoordinator.Active && !UpdatePageControl.IsShowing;
+
+        private bool ClawBarVisible()
+        {
+            if(GameBarInFront(LaunchMonitor.Foreground)) return true;
+            try { return global::Windows.Gaming.UI.GameBar.IsInputRedirected; }
+            catch(Exception) { return false; }
+        }
+
+        private async void RunClawPress(DeviceFunction function,bool quick)
+        {
+            if(!ClawPressAllowed()) return;
+            try
+            {
+                PointerHider.ControllerUsed();
+                if(quick)
+                {
+                    // The physical key can also reach Windows. Let that launch settle.
+                    for(int i=0;i<6 && !ClawBarVisible();i++) await Task.Delay(40);
+                    if(!ClawPressAllowed()) return;
+                    if(ClawExNativeRules.WantsBar(function))
+                    {
+                        if(ClawBarVisible())
+                        {
+                            if(function.Action==DeviceButtons.Widget) SendWidgetLink();
+                            return;
+                        }
+                    }
+                    else if(ClawBarVisible())
+                    {
+                        if(!_widgetPressBusy) CloseGameBar();
+                        await Task.Delay(WidgetPress.CloseSettleMs+100);
+                        if(!ClawPressAllowed()) return;
+                    }
+                }
+                if(function.Action=="endurance")
+                {
+                    bool ok=await ClawExBridge.ToggleEnduranceAsync();
+                    if(!_shuttingDown) ShellPageControl.ShowShellToast(!ok?"Endurance change failed":ClawExBridge.Endurance?"Endurance on":"Profile power restored");
+                }
+                else if(function.Action is "gamepad" or "mouse")
+                {
+                    if(!await ClawExControllerMode.SetAsync((byte)(function.Action=="gamepad"?1:4)) && !_shuttingDown)
+                        ShellPageControl.ShowShellToast("Controller mode was not confirmed");
+                }
+                else if(!function.IsNothing)
+                {
+                    int shortcut=ClawExNativeRules.Shortcut(function.Action);
+                    RunDeviceFunction(shortcut==0?function:DeviceFunction.Keyboard(shortcut),respectQuickAccess:false);
+                }
+                if(quick && !ClawExNativeRules.WantsBar(function))
+                {
+                    for(int i=0;i<15;i++)
+                    {
+                        await Task.Delay(60);
+                        if(!ClawPressAllowed()) return;
+                        if(!_widgetPressBusy && ClawBarVisible()) { CloseGameBarAfterSwipe(); break; }
+                    }
+                }
+            }
+            catch(Exception e) { DebugLogger.Log("[Claw EX] button action: "+e.Message); }
         }
 
         private void RunDeviceFunction(DeviceFunction function, bool respectQuickAccess = true)

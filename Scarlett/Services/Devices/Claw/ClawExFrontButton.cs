@@ -27,7 +27,7 @@ namespace Scarlett.Services.Devices
                 twice,quick);
         }
 
-        internal static void Start(Action<DeviceFunction> run)
+        internal static void Start(Action<DeviceFunction,bool> run)
         {
             if (!ClawExModel.Current || _stop!=null) return;
             _stop=new CancellationTokenSource();
@@ -46,7 +46,7 @@ namespace Scarlett.Services.Devices
                 {
                     var function=Function(isQuick,twice);
                     DebugLogger.Log("[Claw EX] "+(isQuick?"Quick Settings":"MSI Center")+" "+(twice?"double":"single")+": "+(function.IsKey?"key shortcut":function.Action));
-                    if (!function.IsNothing) run(function);
+                    if (isQuick || !function.IsNothing) run(function,isQuick);
                 }
                 try
                 {

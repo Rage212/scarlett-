@@ -15,7 +15,25 @@ namespace Scarlett.Services.Devices
         private static readonly object Gate = new();
         private static string? _pipe;
         private static Process? _process;
-        private static volatile bool _ready;
+        private static volatile bool _ready, _endurance;
+        internal static bool Endurance => Ready && _endurance;
+
+        internal static async Task<bool> ToggleEnduranceAsync()
+        {
+            bool ok=await Task.Run(() =>
+            {
+                lock(Gate)
+                {
+                    if(!Ready || !Power.PowerService.ScarlettControl) return false;
+                    bool next=!_endurance;
+                    if(Call(next?"endurance on":"endurance off")!="ok") return false;
+                    _endurance=next;
+                    return true;
+                }
+            });
+            if(ok && !Endurance) Power.PowerService.Reapply();
+            return ok;
+        }
         private static volatile string? _lastFailure;
         internal static string? LastFailure => _lastFailure;
         private static bool Fail(string message)
@@ -104,6 +122,7 @@ namespace Scarlett.Services.Devices
                         if (answer == "ok" || answer?.StartsWith("ok recovery:", StringComparison.Ordinal) == true)
                         {
                             if (answer != "ok") DebugLogger.Log("[Claw EX] " + answer);
+                            _endurance=false;
                             _ready = true;
                             return true;
                         }

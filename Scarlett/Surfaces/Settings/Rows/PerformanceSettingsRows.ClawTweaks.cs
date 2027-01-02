@@ -19,9 +19,13 @@ namespace Scarlett.Surfaces
         private bool _clawModeBusy;
         private static readonly string[] ClawButtonLabels=
         {
-            "Scarlett menu", "Scarlett Quick access", "Scarlett Game Bar widget", "Scarlett library",
+            "Toggle Scarlett menu", "Toggle Scarlett overlay (Quick access)", "Scarlett Game Bar widget", "Scarlett library",
             "Xbox Game Bar", "Task view", "Touch keyboard", "Screenshot", "Record last moments",
-            "Task Manager", "Toggle desktop controls", "Nothing"
+            "Task Manager", "Toggle desktop controls", "Nothing",
+            "Toggle Endurance mode", "Switch to gamepad", "Switch to desktop / mouse",
+            "Mute / unmute", "Volume up", "Volume down", "Play / pause", "Next track", "Previous track",
+            "Switch app", "Show desktop", "File Explorer", "Windows Settings", "Notifications",
+            "Windows Quick Settings", "Snipping Tool", "Emoji panel", "Clipboard history", "Windows Search"
         };
 
         private PadRow[] ClawNativeRows() => ClawExModel.Current ?
@@ -34,6 +38,20 @@ namespace Scarlett.Surfaces
                 Detail="Scarlett controls the Claw directly and pauses verified MSI Center M background components while the helper is active. It does not uninstall MSI Center M or use Claw Tweaks.",
                 Value=()=>ClawTweaksIntegration.BlocksNative?"Other controller installed":PowerService.ScarlettControl && ClawExBridge.Ready?"Active":"Select Scarlett",
             },
+            new PadRow
+            {
+                Label="Endurance mode", Glyph="\uE945",
+                Detail="Use firmware power control for this session. Switch off to return to your profile. Without a manual target, automatic control may continue.",
+                Value=()=>ClawExBridge.Endurance?"On":"Off",
+                Blocked=()=>NeedsPerformanceControl()??(!ClawExBridge.Ready?"Select Scarlett":null),
+                Invoke=async () =>
+                {
+                    if(!await ClawExBridge.ToggleEnduranceAsync()) Host.ShowToast("Endurance mode was not confirmed.",NoticeKind.Error);
+                    Settings.Refresh();
+                },
+            },
+            ClawWattsRow(PowerSource.Battery),
+            ClawWattsRow(PowerSource.Plugged),
             new PadRow
             {
                 Label="Last MSI firmware event", Glyph="\uE765", Fact=true,
@@ -79,6 +97,22 @@ namespace Scarlett.Surfaces
                 Invoke=()=>SetClawMode(4),
             },
         ] : [];
+
+        private PadRow ClawWattsRow(PowerSource source) => new()
+        {
+            Label=source==PowerSource.Battery?"Battery power preset":"Plugged-in power preset",
+            Detail="Choose 10, 15, 20, 25, 30 or 35 W for the default profile. Game profiles take priority.",
+            Value=()=>PowerService.Describe(PowerService.DefaultWatts(source)),
+            Blocked=()=>ClawExBridge.Endurance?"Turn off Endurance first":NeedsPerformanceControl(),
+            Adjust=dir=>
+            {
+                int w=Math.Max(10,ClawExNativeRules.Step(PowerService.DefaultWatts(source),dir));
+                PowerService.SetManual(null,source,true);
+                PowerService.RememberManual(null,source,w);
+                PowerService.SetDefaultWatts(source,w);
+                Settings.Refresh();
+            }
+        };
 
         private static string ButtonStatus(bool quick) =>
             (quick ? ClawExFrontButton.HeardQuick : ClawExFrontButton.HeardMsi) ? "Detected"

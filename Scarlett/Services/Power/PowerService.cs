@@ -948,12 +948,13 @@ namespace Scarlett.Services.Power
             if (watts <= 0) return L10n.Get("NotSet");
             // A device with power levels of its own names them by Scarlett's levels: its maker's modes aren't what they are.
             if (LevelWatts.Device != null) return (LevelWatts.LevelAt(watts, source ?? PowerSource.Battery) ?? LevelWatts.LevelAt(watts, source ?? PowerSource.Plugged)) is { } level ? $"{L10n.Get(LevelWatts.NameKey(level))} · {watts} W" : $"{watts} W";
+            if (Backend is ClawExPower) return $"{watts} W";
             foreach (var (name, w) in Presets) if (w == watts) return $"{PresetName(name)} · {w} W";
             return $"{watts} W";
         }
 
         /// <summary>Step through 0 (not set), then this model's range (<see cref="MinWatts"/>…<see cref="MaxWatts"/>).</summary>
-        public static int Step(int watts, int dir) => PowerLimitRules.Step(watts, dir, MinWatts, MaxWatts);
+        public static int Step(int watts, int dir) => Backend is ClawExPower ? Devices.ClawExNativeRules.Step(watts, dir) : PowerLimitRules.Step(watts, dir, MinWatts, MaxWatts);
 
         /// <summary>
         /// Why a limit, or a way of choosing one, can't be set now, in words: another app controls performance, and Scarlett

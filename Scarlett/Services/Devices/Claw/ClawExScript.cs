@@ -366,7 +366,7 @@ function FanCustom([int[]]$speeds) {
 }
 $initialised=$false
 $startupDeadline=[DateTime]::UtcNow.AddSeconds(45)
-$wrotePower=$false; $wroteFan=$false
+$endurance=$false; $wrotePower=$false; $wroteFan=$false
 $recovery=$null
 function RestorePower {
     if (-not $script:wrotePower) { return }
@@ -449,6 +449,17 @@ try {
                 } elseif ($line -eq 'buttons') { $answer=ButtonPoll }
                 elseif (Competing) { $answer='error another hardware control app is running' }
                 elseif ($line -eq 'ping') { $answer='ok' }
+                elseif ($line -eq 'endurance on') {
+                    $wrotePower=$true
+                    try { Mode 2; $endurance=$true; $answer='ok' }
+                    catch { RestorePower; throw }
+                }
+                elseif ($line -eq 'endurance off') {
+                    if ($endurance) { RestorePower; $endurance=$false }
+                    $answer='ok'
+                }
+                elseif ($endurance -and $line -eq 'restore') { $answer='ok' }
+                elseif ($endurance -and $line -like 'power *') { $answer='error Endurance active' }
                 elseif ($line -eq 'restore') {
                     RestorePower
                     $answer='ok'

@@ -10,6 +10,23 @@ namespace Scarlett.Tests
     public sealed class ClawExNativeRulesTests
     {
         [Fact]
+        public void ClawStepsAndMappings()
+        {
+            Assert.Equal(new[]{10,15,20,25,30,35},ClawExNativeRules.Watts);
+            Assert.Equal(15,ClawExNativeRules.Step(13,1));
+            Assert.Equal(15,ClawExNativeRules.Step(17,-1));
+            Assert.Equal(35,ClawExNativeRules.Step(35,1));
+            Assert.Equal(0,ClawExNativeRules.Step(10,-1));
+            Assert.True(ClawExNativeRules.WantsBar(DeviceFunction.Of("gamebar")));
+            Assert.True(ClawExNativeRules.WantsBar(DeviceFunction.Keyboard(KeyCombo.Pack(0x47,win:true))));
+            Assert.False(ClawExNativeRules.WantsBar(DeviceFunction.Of("quickmenu")));
+            Assert.Equal(ClawExNativeRules.ButtonActions.Length,ClawExNativeRules.ButtonActions.Distinct().Count());
+            Assert.Equal(0xad,ClawExNativeRules.Shortcut("mute"));
+            Assert.Contains("endurance on",ClawExScript.Text);
+            Assert.Contains("endurance off",ClawExScript.Text);
+        }
+
+        [Fact]
         public void CurveNeverDropsBelowFactoryOrFallsWithTemperature()
         {
             Assert.Equal(new[] {58,70,74,76,78,80,84},ClawExNativeRules.Fit(new[]{0,0,0,0,0,0,0}));

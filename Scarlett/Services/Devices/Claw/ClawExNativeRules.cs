@@ -12,12 +12,34 @@ namespace Scarlett.Services.Devices
     // Pure model rules; the same minimums are independently enforced by the privileged helper.
     internal static class ClawExNativeRules
     {
+        internal static readonly int[] Watts = { 10,15,20,25,30,35 };
+        internal static int Step(int watts,int direction) => direction > 0
+            ? Watts.FirstOrDefault(w => w>watts,35)
+            : Watts.LastOrDefault(w => w<watts,0);
+
+        internal static bool WantsBar(DeviceFunction f) =>
+            f.Action is "gamebar" or "widget" || f.Key == KeyCombo.Pack(0x47,win:true);
+
+        internal static int Shortcut(string? id) => id switch
+        {
+            "mute"=>0xad, "volup"=>0xaf, "voldown"=>0xae, "play"=>0xb3, "next"=>0xb0, "previous"=>0xb1,
+            "switchapp"=>KeyCombo.Pack(9,alt:true), "showdesktop"=>KeyCombo.Pack(0x44,win:true),
+            "explorer"=>KeyCombo.Pack(0x45,win:true), "settings"=>KeyCombo.Pack(0x49,win:true),
+            "notifications"=>KeyCombo.Pack(0x4e,win:true), "quicksettings"=>KeyCombo.Pack(0x41,win:true),
+            "snip"=>KeyCombo.Pack(0x53,shift:true,win:true), "emoji"=>KeyCombo.Pack(0xbe,win:true),
+            "clipboard"=>KeyCombo.Pack(0x56,win:true), "search"=>KeyCombo.Pack(0x53,win:true),
+            _=>0
+        };
+
         internal static readonly int[] Temperatures = { 40, 47, 50, 57, 64, 71, 78 };
         internal static readonly int[] Minimum = { 58, 70, 74, 76, 78, 80, 84 };
         internal static readonly string[] ButtonActions =
         {
             "menu", "quickmenu", "widget", "library", "gamebar", "taskview",
-            "keyboard", "screenshot", "record", "taskmgr", "desktop", "none"
+            "keyboard", "screenshot", "record", "taskmgr", "desktop", "none",
+            "endurance", "gamepad", "mouse", "mute", "volup", "voldown",
+            "play", "next", "previous", "switchapp", "showdesktop", "explorer",
+            "settings", "notifications", "quicksettings", "snip", "emoji", "clipboard", "search"
         };
         internal static string Action(string? value, bool twice = false, bool quick = false) =>
             ButtonActions.Contains(value) ? value! : twice ? "none" : quick ? "quickmenu" : "menu";

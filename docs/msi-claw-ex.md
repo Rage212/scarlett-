@@ -5,7 +5,7 @@ Base: upstream Scarlett 0.3.0 (f1f5d238). This branch is not a hardware-validate
 ## What's implemented
 
 - Exact MSI CG3EM / MS-1T91 detection and experimental setup option.
-- PL1 8–35 W, PL2 10–45 W, minimum PL1 + 2 W. Scarlett's Manual/13/17/25 W limits and game presets use the MSI_ACPI backend.
+- PL1 8–35 W, PL2 10–45 W, minimum PL1 + 2 W. Scarlett's 10/15/20/25/30/35 W limits and game presets use the MSI_ACPI backend.
 - Two-fan automatic / high cooling control, retaining firmware ceiling and never lowering duties.
 - 60/80/100% charge limits; CPU temperature read-back.
 - Stick and ABXY lighting: static, breathing, cycle and rainbow via the vendor HID configuration slice. Changes are RAM-only and verified by rereading the lighting block.
@@ -17,7 +17,7 @@ Base: upstream Scarlett 0.3.0 (f1f5d238). This branch is not a hardware-validate
 2. Keep MSI Center M available for rollback. Set it to Manual at a known manufacturer-supported limit (e.g. 17 W / 19 W).
 3. Close any ClawConfigurator, ClawTweaks, Handheld Companion or other program writing the same hardware. Scarlett now stops known MSI Center M supervising tasks, the verified Foundation service, launcher, server and widget processes when you approve the handoff. It leaves all task registrations and service startup settings intact so normal startup can recover after a forced stop or reboot.
 4. In Scarlett choose Scarlett performance control and approve the session helper UAC prompt. If the probe fails, no power command will run. If the app restarts, choose control again to restart the helper.
-5. Test 13 W and 17 W under load first, confirm readings in an independent tool, then test charge and fan auto/high. Check read-back and sleep/wake. A logged request is not proof of a hardware result.
+5. Test 10 W and 15 W under load first, confirm readings in an independent tool, then test charge and fan auto/high. Check read-back and sleep/wake. A logged request is not proof of a hardware result.
 6. Give control back to MSI Center M or close Scarlett; the helper restarts the tasks and Foundation service that were running before selection. Verify factory behavior. The helper tries to restore captured power and auto cooling at handoff or normal parent exit; on forced termination/reboot, use MSI Center M to verify/reset.
 
 The firmware helper accepts only fixed validated operations over a per-session local pipe. It uses native MSI_ACPI WMI (Get/Set_SlaveBattery; Get/Set_AP; Get/Set_Fan; Get_Temperature). Device identity and competing programs are checked; no raw registers, firmware flashing, persistent privileged service or broad BIOS writes.
@@ -32,7 +32,7 @@ Protocol facts: https://github.com/Stev3FrencH/ClawConfigurator/blob/fdb2e3acfba
 
 The former external Claw Tweaks installer/open integration has been removed. If you used it previously, restore/uninstall that app through its own uninstaller and restart Windows. Scarlett will refuse to compete with a detected third-party device controller.
 
-Build version: 0.3.0.10 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
+Build version: 0.3.0.11 (fork experimental). Install this build once from the fork's release page, then choose Experimental under Settings → Updates and about. Both channels check Rage212/scarlett- (Stable only offers non-prereleases; none are planned yet). The original 0.3.0.1 updater checks upstream and cannot see this release. Each experimental installer may need one Windows approval for its signing certificate if a persistent fork signing certificate has not been set up.
 
 ## Enhanced Sleep (0.3.0.4)
 
@@ -82,3 +82,9 @@ Settings → Performance → MSI Claw device controls now has separate Single pr
 ## 0.3.0.10 — Claw EX startup recovery
 
 The owner reported a second mode 6 startup reading, 35/12 W, preventing the front-button listener from starting. Only this exact additional C6 reading follows the existing 0/12 recovery path after the retries. Both readings remain invalid for writes. After a power change, the helper restores validated MSI manual limits for the starting power source or selects automatic Endurance mode if unavailable. The latter can change the original mode. No power write is required to probe. Hardware confirmation remains necessary.
+
+## 0.3.0.11
+
+Open the Power tile (MSI Claw) for profile watts, Endurance, XeSS FG and controller mode. Endurance pauses manual writes for this helper session. Turning it off restores the recovery state and reapplies the active profile. A profile without a target can leave automatic control in effect.
+
+Test each physical button with different single and double actions under Performance. Check Quick access alone over Home and a game, then map Game Bar explicitly. The quick button checks for an overlapping system launch and may briefly show Game Bar before closing it. Test desktop Win+G separately.
