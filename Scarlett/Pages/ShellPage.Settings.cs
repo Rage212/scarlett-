@@ -175,9 +175,6 @@ namespace Scarlett.Pages
                 case nameof(ScarlettSettingsData.StartGamesWithA):
                     UpdateFooter();
                     break;
-                case nameof(ScarlettSettingsData.ProfileName):
-                    ApplyProfileName();
-                    break;
                 case nameof(ScarlettSettingsData.UpdateNotify):
                     UpdateUpdateDot();
                     break;

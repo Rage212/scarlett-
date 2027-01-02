@@ -361,7 +361,6 @@ namespace Scarlett.Pages
             MakeBlades();
             ApplyVisibleTabs();
 
-            ApplyProfileName();
             // Look for new versions while Scarlett stays open (GitHub is asked at most every 6 hours).
             _updateTimer = DispatcherQueue.CreateTimer();
             _updateTimer.Interval = TimeSpan.FromHours(1);
@@ -576,14 +575,6 @@ namespace Scarlett.Pages
         /// <summary>Scarlett's update is downloading or its Setup starting: no theme preview or theme change begins (ShellRebuildBlock.Updating).</summary>
         private bool _installingUpdate;
         private readonly Microsoft.UI.Dispatching.DispatcherQueueTimer _updateTimer;
-
-        /// <summary>The name at the top of Home: your own (Settings → Accounts) or the Windows account name.</summary>
-        private void ApplyProfileName()
-        {
-            var user = SettingsStore.Data.ProfileName ?? Environment.UserName;
-            UserText.Text = user;
-            AvatarText.Text = user.Length > 0 ? user[..1].ToUpperInvariant() : "?";
-        }
 
         /// <summary>The dot on Settings while a new version or a newer driver is out (unless update messages are off).</summary>
         private void UpdateUpdateDot() =>

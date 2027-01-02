@@ -329,10 +329,7 @@
             <!-- ── Header ──────────────────────────────────────────────── -->
             <!-- shell.profile: the avatar and the name -->
             <StackPanel x:Name="HeaderProfile" Orientation="Horizontal" Spacing="10">
-                <Border Width="34" Height="34" CornerRadius="{x:Bind t:Shape.PillCorner(34)}" BorderBrush="{StaticResource GlyphStroke}" BorderThickness="1.5">
-                    <TextBlock x:Name="AvatarText" FontWeight="{x:Bind t:TypeRamp.SemiBold}" FontSize="{x:Bind t:TypeRamp.Body}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                </Border>
-                <TextBlock x:Name="UserText" FontSize="{x:Bind t:TypeRamp.Body}" FontWeight="{x:Bind t:TypeRamp.SemiBold}" VerticalAlignment="Center"/>
+                <Image Width="32" Height="32" Stretch="Uniform" Source="ms-appx:///Assets/StoreLogo.png" AutomationProperties.Name="Scarlett" VerticalAlignment="Center"/>
             </StackPanel>
             <!-- tabStrip: LB, the tabs' icons and RB -->
             <StackPanel x:Name="HeaderTabs" Orientation="Horizontal" Spacing="22">

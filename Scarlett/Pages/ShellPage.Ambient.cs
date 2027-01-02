@@ -15,11 +15,14 @@ namespace Scarlett.Pages
         {
             AmbientBackdrop.OpacityTransition = new ScalarTransition { Duration = Motion.Slow };
             if (!LiquidGlass.Enabled) return;
-            // Keep text, controller hints and all click targets in the normal layout.
+            const double headerHeight = 44;
+            HeaderProfile.Width = headerHeight;
+            DownloadIndicator.Height = headerHeight;
+            DownloadIndicator.CornerRadius = new CornerRadius(headerHeight / 2);
             foreach (var band in new[] { HeaderTabs, HeaderProfile, BatteryPanel })
             {
                 band.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
-                band.MinHeight = 44;
+                band.Height = headerHeight;
                 band.VerticalAlignment = VerticalAlignment.Center;
                 band.SizeChanged += (_, e) =>
                 {
@@ -28,17 +31,17 @@ namespace Scarlett.Pages
                     if (radius > 0 && band.CornerRadius.TopLeft != radius)
                         band.CornerRadius = new CornerRadius(radius);
                 };
-                band.CornerRadius = new CornerRadius(22);
+                band.CornerRadius = new CornerRadius(headerHeight / 2);
                 band.BorderBrush = LiquidGlass.Edge(Palette.FocusRingBrush);
                 band.BorderThickness = new Thickness(1);
-                band.Padding = new Thickness(14, 7, 14, 7);
+                band.Padding = band == HeaderProfile ? new Thickness(5) : new Thickness(14, 5, 14, 5);
             }
             _glassActionEdge = LiquidGlass.Edge(Palette.FocusRingBrush);
             foreach (var action in new[] { HeaderSettings, HeaderPower })
             {
-                action.Width = action.Height = 44;
+                action.Width = action.Height = headerHeight;
                 action.VerticalAlignment = VerticalAlignment.Center;
-                action.CornerRadius = new CornerRadius(22);
+                action.CornerRadius = new CornerRadius(headerHeight / 2);
                 action.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
                 action.BorderBrush = _glassActionEdge;
                 action.BorderThickness = new Thickness(1);
