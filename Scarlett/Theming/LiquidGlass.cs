@@ -15,6 +15,15 @@ namespace Scarlett.Theming
     internal static class LiquidGlass
     {
         internal static bool Enabled => SettingsStore.Data?.LiquidGlass == true;
+        // The in-app acrylic samples the XAML scene and supplies an opaque fallback if transparency is disabled.
+        internal static Brush Frost(Brush original, bool header = false) => !Enabled ? original : new AcrylicBrush
+        {
+            TintColor = Palette.SurfaceSunken,
+            TintOpacity = header ? .23 : .43,
+            TintLuminosityOpacity = header ? .26 : .48,
+            FallbackColor = Palette.Alpha(Palette.SurfaceSunken, 255),
+        };
+
         internal static Brush Panel(Brush original) => Enabled ? new LensBrush() : original;
         internal static Brush Film(Brush original, bool lit = false) => Enabled ? (lit ? Gradient(99, 46, 64) : Gradient(52, 13, 25)) : original;
         internal static Brush Edge(Brush original) => Enabled ? Gradient(185, 30, 104) : original;

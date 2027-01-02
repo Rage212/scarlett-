@@ -45,6 +45,15 @@ namespace Scarlett.Services
 
         public static float SlideOffset(double distance, bool right) => (float)(right ? distance : -distance);
 
+        // Crop only the card region on the chosen monitor, excluding the transparent outer margin.
+        internal static (int X, int Width) GlassStrip(int width, int card, int margin, bool right)
+        {
+            width = Math.Max(1, width);
+            margin = Math.Clamp(margin, 0, (width-1)/2);
+            card = Math.Clamp(card, 1, width-2*margin);
+            return (right ? width-margin-card : margin, card);
+        }
+
         public static int SliderColumn(bool right) => right ? 1 : 0;
         public static int SliderDirection(bool right) => right ? 1 : -1;
 

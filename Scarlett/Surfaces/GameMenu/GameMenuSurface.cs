@@ -489,12 +489,12 @@ namespace Scarlett.Surfaces
         // edge (behind the text column) and the bottom edge (the footer). In the menu's own window the game itself shows
         // through it, unblurred. Only the copy behind the menu in Scarlett's window is blurred: the radius is in pixels of
         // the half-size copy (MenuBackdrop), so about twice that on screen; three box passes make it close to a Gaussian.
-        private static int MenuBlurRadius => Effects.MenuBlurRadius;
+        private static int MenuBlurRadius => LiquidGlass.Enabled ? 16 : Effects.MenuBlurRadius;
         private const byte MenuGameDarken = 0x80;   // ≈ 50 % over everything
         private const byte MenuTextShade = 0x73;    // ≈ 45 % more at the left edge, a third of that midway, none past three quarters
         private const byte MenuFooterShade = 0x80;  // ≈ 50 % more at the bottom edge, fading out a third of the way up
         /// <summary>The recorded frame used when no copy could be taken is a quarter size already: it needs less blur.</summary>
-        private static int MenuRecordedBlurRadius => Effects.MenuRecordedBlurRadius;
+        private static int MenuRecordedBlurRadius => LiquidGlass.Enabled ? 8 : Effects.MenuRecordedBlurRadius;
 
         // The full-screen menu's surfaces, to tune on the device: dark and translucent, so text on them reads whatever the
         // game shows, with a faint light edge so a card still reads as one; the game shows around them. (The sidebar over
@@ -508,6 +508,7 @@ namespace Scarlett.Surfaces
         private static Color MenuTileEdge => Palette.LightAt(Theming.Opacity.Subtle);
         /// <summary>The top bar's band and the side rail.</summary>
         private static Color MenuBand => Palette.Alpha(Palette.Background, 0xC7);
+        private static Brush MenuRailFill => LiquidGlass.Enabled ? Paint(Palette.LightAt(12)) : Paint(MenuBand);
         /// <summary>Secondary text (was #A3ABA6) and captions (was #8F9892), a little brighter on the darker surfaces.</summary>
         private static Color MenuMuted => Palette.TextSecondary;
         private static Color MenuFaint => Palette.TextTertiary;
@@ -578,7 +579,9 @@ namespace Scarlett.Surfaces
                     _ => "in Scarlett's window (exclusive full screen)",
                 };
                 DebugLogger.Log($"[GameMenu] {g.Name}: {how}, {MenuElapsed}");
-                _menuSeeThrough = presentation != MenuPresentation.InScarlett; // before the menu is built: it leaves the backdrop empty
+                _menuSeeThrough = presentation != MenuPresentation.InScarlett; // Preserve focus and pause behaviour even with a frosted frame.
+                if (LiquidGlass.Enabled && _menuCapture == null && GameSession.IsForeground(hwnd))
+                    _menuCapture = MenuBackdrop.Capture(hwnd);
                 BuildGameMenu();
                 if (presentation == MenuPresentation.InScarlett || !TryShowMenuOverGame(hwnd, takeFocus: presentation == MenuPresentation.OverRunningGame))
                 {
@@ -956,6 +959,7 @@ namespace Scarlett.Surfaces
         {
             if (!_menuSeeThrough) return;
             _menuSeeThrough = false;
+            if (LiquidGlass.Enabled && _menuCapture != null) return;
             if (GameSession.IsForeground(gameWindow) && MenuBackdrop.Capture(gameWindow) is { } copy) ShowGameCopy(copy);
             else if (_menuGame != null && _menuBackdrop is { Source: null } target
                 && ClipRecorder.LatestBlurred(PowerService.GameProcessIds(_menuGame), MenuRecordedBlurRadius) is { } recorded)
@@ -2738,11 +2742,18 @@ namespace Scarlett.Surfaces
             {
                 if (previewHost != null) _ = ShowPreviewBackdropAsync(backdrop);
                 else if (_menuCapture is { } capture) _ = ShowBackdropAsync(backdrop, capture, MenuBlurRadius);
-                else if (_menuSeeThrough) { } // the game itself shows through (a copy comes only if the menu moves to Scarlett's window)
+                else if (_menuSeeThrough && !LiquidGlass.Enabled) { } // the game itself shows through (a copy comes only if the menu moves to Scarlett's window)
                 else if (_menuGame != null && ClipRecorder.LatestBlurred(PowerService.GameProcessIds(_menuGame), MenuRecordedBlurRadius) is { } recorded)
                     _ = ShowBackdropAsync(backdrop, new MenuBackdrop(ClipRecorder.Width, ClipRecorder.Height, recorded), 0);
             }
-            visuals.Children.Add(new Border { Background = Paint(Palette.Alpha(Palette.Background, MenuGameDarken)) });
+            var darken = new Border { Background = Paint(Palette.Alpha(Palette.Background, MenuGameDarken)) };
+            if (LiquidGlass.Enabled)
+            {
+                // Keep lettering behind the menu subdued even if capture is blocked.
+                darken.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, keep == null ? 208 : 100));
+                backdrop.Tag = darken;
+            }
+            visuals.Children.Add(darken);
             visuals.Children.Add(new Border
             {
                 Background = new LinearGradientBrush
@@ -2779,7 +2790,7 @@ namespace Scarlett.Surfaces
             var bar = new Grid { Height = TopBarHeight };
 
             // A dark band behind the bar, as the side rail has, so the tabs, the status and the time read over any game.
-            bar.Children.Add(new Border { Background = LiquidGlass.Panel(Paint(MenuBand)), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(0, 0, 0, 1) });
+            bar.Children.Add(new Border { Background = MenuRailFill, BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(0, 0, 0, 1) });
             var top = new Grid { Padding = new Thickness(MenuPad, 0, MenuPad, 0) };
             top.ColumnDefinitions.Add(new ColumnDefinition());
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -2840,7 +2851,7 @@ namespace Scarlett.Surfaces
             page.ColumnDefinitions.Add(new ColumnDefinition());
             page.RowDefinitions.Add(new RowDefinition());
             page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(FooterHeight) });
-            _levelHost = NewLevelHost(16, 14, Paint(MenuBand));
+            _levelHost = NewLevelHost(16, 14, LiquidGlass.Enabled ? null : Paint(MenuBand));
             Grid.SetRowSpan(_levelHost, 2);
             page.Children.Add(_levelHost);
             _menuBody = new Grid();
@@ -2916,11 +2927,11 @@ namespace Scarlett.Surfaces
             railGrid.Children.Add(_menuStatus);
             layout.Children.Add(new Border
             {
-                Background = LiquidGlass.Panel(Paint(MenuBand)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Fill)), BorderThickness = new Thickness(0, 0, 1, 0),
+                Background = MenuRailFill, BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Fill)), BorderThickness = new Thickness(0, 0, 1, 0),
                 Child = railGrid,
             });
             // The sliders' column, beside the rail and on the same band.
-            _levelHost = NewLevelHost(24, 14, Paint(MenuBand));
+            _levelHost = NewLevelHost(24, 14, LiquidGlass.Enabled ? null : Paint(MenuBand));
             Grid.SetColumn(_levelHost, 1);
             layout.Children.Add(_levelHost);
 
@@ -3037,6 +3048,7 @@ namespace Scarlett.Surfaces
                     buffer.Write(frame.Pixels, 0, frame.Pixels.Length);
                 bitmap.Invalidate();
                 target.Source = bitmap;
+                if (target.Tag is Border frost) frost.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, 100));
                 target.Opacity = 1;
                 DebugLogger.Log($"[GameMenu] backdrop {frame.Width}x{frame.Height}, blur {radius}, ready in {started.ElapsedMilliseconds} ms, {MenuElapsed}");
             }
@@ -3193,7 +3205,7 @@ namespace Scarlett.Surfaces
             _menuSidebar = new Border
             {
                 Width = CardWidth, HorizontalAlignment = SidebarAlignment,
-                Background = LiquidGlass.Panel(Paint(Palette.Alpha(Palette.Surface, SidebarQuickAlpha))), BorderBrush = LiquidGlass.Edge(Paint(Palette.LightAt(Theming.Opacity.Subtle))),
+                Background = LiquidGlass.Frost(Paint(Palette.Alpha(Palette.Surface, SidebarQuickAlpha))), BorderBrush = LiquidGlass.Edge(Paint(Palette.LightAt(Theming.Opacity.Subtle))),
                 BorderThickness = new Thickness(1), Margin = new Thickness(QuickCardMargin), CornerRadius = Shape.CornerXXL,
                 Child = card,
             };

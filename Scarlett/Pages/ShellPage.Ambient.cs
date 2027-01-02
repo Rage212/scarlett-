@@ -18,11 +18,20 @@ namespace Scarlett.Pages
             // Keep text, controller hints and all click targets in the normal layout.
             foreach (var band in new[] { HeaderTabs, HeaderProfile, BatteryPanel })
             {
-                band.Background = LiquidGlass.Panel(Palette.Paint(Palette.Surface));
-                band.CornerRadius = new CornerRadius(36);
+                band.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
+                band.MinHeight = 44;
+                band.VerticalAlignment = VerticalAlignment.Center;
+                band.SizeChanged += (_, e) =>
+                {
+                    var size = e.NewSize;
+                    double radius = Math.Min(size.Width, size.Height) * .5;
+                    if (radius > 0 && band.CornerRadius.TopLeft != radius)
+                        band.CornerRadius = new CornerRadius(radius);
+                };
+                band.CornerRadius = new CornerRadius(22);
                 band.BorderBrush = LiquidGlass.Edge(Palette.FocusRingBrush);
                 band.BorderThickness = new Thickness(1);
-                band.Padding = new Thickness(12, 5, 12, 5);
+                band.Padding = new Thickness(14, 7, 14, 7);
             }
             foreach (var button in new[] { OptionsButton, PresetButton, LibRailIndicator, StoreSearchFrame, HeroSourcePill, DownloadIndicator, GpBack })
                 if (button.Background != null) button.Background = LiquidGlass.Film(button.Background, true);

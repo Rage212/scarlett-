@@ -39,7 +39,7 @@ namespace Scarlett.Controls
             void Pool(Color colour, double x, double y, double seconds)
             {
                 var pose = new CompositeTransform { ScaleX = .95, ScaleY = .76 };
-                var pool = new Border { Background = Glow(colour), Opacity = .39, RenderTransform = pose,
+                var pool = new Border { Background = Glow(colour), Opacity = .16, RenderTransform = pose,
                     RenderTransformOrigin = new Windows.Foundation.Point(.5,.5) };
                 field.Children.Add(pool);
                 void Float(string property, double distance, double time)

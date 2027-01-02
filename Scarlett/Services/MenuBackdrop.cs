@@ -30,7 +30,9 @@ namespace Scarlett.Services
         /// Copy the screen the window is on, at half size, the way ClipRecorder grabs its frames (GDI, so it works for
         /// the same games). Null when it can't. Any thread; a few milliseconds.
         /// </summary>
-        public static MenuBackdrop? Capture(IntPtr window)
+        public static MenuBackdrop? Capture(IntPtr window) => CaptureRegion(window, 0, 0, false);
+
+        internal static MenuBackdrop? CaptureRegion(IntPtr window, int card, int margin, bool right)
         {
             try
             {
@@ -42,6 +44,13 @@ namespace Scarlett.Services
                     x = info.Left; y = info.Top; sw = info.Right - info.Left; sh = info.Bottom - info.Top;
                 }
                 if (sw <= 0 || sh <= 0) return null;
+                if (card > 0)
+                {
+                    var strip = QuickMenu.GlassStrip(sw, card, margin, right);
+                    x += strip.X;
+                    sw = strip.Width;
+                    if (margin > 0 && margin < sh/2) { y += margin; sh -= 2*margin; }
+                }
                 int w = Math.Min(MaxWidth, Math.Max(1, sw / 2)), h = Math.Max(1, (int)Math.Round((double)sh * w / sw));
                 IntPtr screen = GetDC(IntPtr.Zero), mem = CreateCompatibleDC(screen), bmp = CreateCompatibleBitmap(screen, w, h);
                 var pixels = new byte[w * h * 4];

@@ -1,6 +1,8 @@
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Imaging;
 using Scarlett.Controls;
 using Scarlett.Models;
 using Scarlett.Services;
@@ -132,6 +134,7 @@ namespace Scarlett.Surfaces
         /// </summary>
         public bool OpenQuickMenu(IntPtr target, Game? game)
         {
+            double glassScale = 0;
             if (_menuOpen || _tourMenuShowing) return false;
             // A panel left open in Scarlett's window (Settings) stays as it is: the card is opened over it
             // (OpenOverPanels), so it has the presses ahead of it until it closes.
@@ -141,6 +144,7 @@ namespace Scarlett.Surfaces
                 var (display, pixelsPerUnit, _) = GameSurfaceWindow.Measure(target);
                 _menuRoom = pixelsPerUnit > 0 ? display.Width / pixelsPerUnit : 0;
                 _menuSidebarWidth = QuickMenu.SidebarWidth(pixelsPerUnit > 0 ? display.Width / pixelsPerUnit : double.NaN, SidebarMinWidth, SidebarMaxWidth);
+                glassScale = pixelsPerUnit;
                 if (_quickWindow == null)
                 {
                     _quickWindow = new GameSurfaceWindow(activating: true);
@@ -194,10 +198,19 @@ namespace Scarlett.Surfaces
             GameControllerMapping.MenuContextChanged();
             try
             {
+                // Take a single game strip before either of our windows enters the picture.
+                var glass = LiquidGlass.Enabled && game != null && glassScale > 0 && GameSession.IsForeground(target)
+                    ? MenuBackdrop.CaptureRegion(target, Math.Max(1,(int)Math.Round(CardWidth * glassScale)),
+                        (int)Math.Round(QuickCardMargin * glassScale), SidebarRight) : null;
                 // Before the card is built: its foot leaves out the clock and battery the strip shows.
                 _quickStatusShown = ShowQuickStatus(target);
                 string phases = $"status {MenuElapsed}";
                 BuildGameMenu(shown: true);
+                if (LiquidGlass.Enabled && _menuSidebar is { } pane)
+                {
+                    pane.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, 221));
+                    if (glass != null) _ = FrostCardAsync(glass, pane, generation);
+                }
                 phases += $", built {MenuElapsed}";
                 // The full menu's windows may still hold the overlay from the last time over a game.
                 ClearMenuWindows();
@@ -482,6 +495,7 @@ namespace Scarlett.Surfaces
         /// </summary>
         private void ReleaseQuickMenu()
         {
+            if (LiquidGlass.Enabled) _quickCard = null; // never cache the previous game's image
             _quickGeneration++;
             _quickFocused = false;
             _quickWithoutFocus = false;
@@ -812,6 +826,27 @@ namespace Scarlett.Surfaces
         /// The quick menu's frame: the card, in its own window beside the game or app. The one last built is put back when
         /// it would come out the same (PutBackQuickCard); otherwise it is built, and kept.
         /// </summary>
+        private async Task FrostCardAsync(MenuBackdrop frame, Border pane, int generation)
+        {
+            try
+            {
+                await Task.Run(() =>
+                {
+                    frame.Blur(15);
+                    var px = frame.Pixels;
+                    for (int i=0; i<px.Length; i+=4)
+                        for (int c=0; c<3; c++) px[i+c] = (byte)(10 + px[i+c]*59/100);
+                });
+                if (generation != _quickGeneration || !QuickOpen || pane != _menuSidebar) return;
+                var bitmap = new WriteableBitmap(frame.Width,frame.Height);
+                using (var stream = System.Runtime.InteropServices.WindowsRuntime.WindowsRuntimeBufferExtensions.AsStream(bitmap.PixelBuffer))
+                    stream.Write(frame.Pixels,0,frame.Pixels.Length);
+                bitmap.Invalidate();
+                pane.Background = new ImageBrush { ImageSource = bitmap, Stretch = Stretch.Fill };
+            }
+            catch (Exception ex) { DebugLogger.Log("[Glass] Quick access blur: " + ex.Message); }
+        }
+
         private void BuildQuickSidebar(Grid visuals)
         {
             if (PutBackQuickCard(visuals)) return;

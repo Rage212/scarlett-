@@ -124,6 +124,15 @@ namespace Scarlett.Tests
         }
 
         [Fact]
+        public void GlassUsesOnlyTheChosenEdgeInsideTheWindowMargin()
+        {
+            Assert.Equal((12, 600), QuickMenu.GlassStrip(1920,600,12,false));
+            Assert.Equal((1308, 600), QuickMenu.GlassStrip(1920,600,12,true));
+            Assert.Equal((12, 476), QuickMenu.GlassStrip(500,600,12,true));
+            Assert.Equal((0, 1), QuickMenu.GlassStrip(1,0,12,true));
+        }
+
+        [Fact]
         public void BothEdgesKeepControlsOutsideAndSlideAwayFromTheMenu()
         {
             Assert.Equal(-1920, QuickMenu.SidebarX(-1920, 1920, 600, false));

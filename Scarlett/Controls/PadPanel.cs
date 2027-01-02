@@ -61,7 +61,7 @@ namespace Scarlett.Controls
         {
             List = new PadList(settingsRows);
             Side = side;
-            Background = LiquidGlass.Panel(_ground);
+            Background = LiquidGlass.Frost(_ground);
             Padding = side == PanelSide.Full ? new Thickness(120, 56, 120, 32) : new Thickness(24, 40, 24, 28);
             if (side != PanelSide.Full)
             {
