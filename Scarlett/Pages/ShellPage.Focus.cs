@@ -125,11 +125,22 @@ namespace Scarlett.Pages
                 if (tab.Value.Surface == from || tab.Value.Surface == to) tab.Value.Surface.RefreshFocus();
         }
 
+        private Brush? _glassActionEdge;
+
         private void RefreshFrameRings()
         {
             var at = _focus.Cursor;
             foreach (var (id, element) in _frameParts)
-                if (element is Border button) button.BorderBrush = at.InFrame && at.Region == id ? RingBrush : NoRing;
+            {
+                if (element is not Border button) continue;
+                bool focused = at.InFrame && at.Region == id;
+                if (_glassActionEdge != null && (button == HeaderSettings || button == HeaderPower))
+                {
+                    button.BorderThickness = new Thickness(focused ? 2 : 1);
+                    button.BorderBrush = focused ? RingBrush : _glassActionEdge;
+                }
+                else button.BorderBrush = focused ? RingBrush : NoRing;
+            }
         }
 
         /// <summary>

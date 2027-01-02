@@ -1064,10 +1064,10 @@ namespace Scarlett.Surfaces
                     ? () => ArtworkService.StoreArtAsync(owned.CoverUrl, e.MatchName, ArtKind.Cover, $"store_{owned.Source}_{owned.Id}_cover") : null,
             },
             LibraryViewModel.RecentUnlocksTag => new CoverItem { Title = L10n.Get("RecentUnlocks"), Icon = "", Tag = tile.Tag },
-            LibraryViewModel.AddAppTag => new CoverItem { Title = L10n.Get("AddAnApp"), Icon = "", Tag = tile.Tag },
-            LibraryViewModel.AddEmulatedTag => new CoverItem { Title = L10n.Get("AddEmulatedGames"), Icon = "", Tag = tile.Tag },
+            LibraryViewModel.AddAppTag => new CoverItem { FrostedAction = true, Title = L10n.Get("AddAnApp"), Icon = "", Tag = tile.Tag },
+            LibraryViewModel.AddEmulatedTag => new CoverItem { FrostedAction = true, Title = L10n.Get("AddEmulatedGames"), Icon = "", Tag = tile.Tag },
             LibraryViewModel.RemotePlayTag => new CoverItem { Title = L10n.Get("XboxRemotePlay"), Icon = "\uE7FC" /* Game */, Tag = tile.Tag },
-            _ => new CoverItem { Title = L10n.Get("AddAGame"), Icon = "", Tag = tile.Tag },
+            _ => new CoverItem { FrostedAction = true, Title = L10n.Get("AddAGame"), Icon = "", Tag = tile.Tag },
         };
 
         private StoreIcon MakeStoreIcon(GameSource source)

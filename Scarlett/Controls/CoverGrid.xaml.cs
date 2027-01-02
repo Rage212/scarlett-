@@ -102,7 +102,10 @@ namespace Scarlett.Controls
         private static SolidColorBrush TileSurface => Palette.SharedPaint(Palette.ArtPlaceholder);
         private static readonly Brush NoSurface = new SolidColorBrush(Palette.Clear);
         /// <summary>The tile's own rectangle, which a shaped tile drops once its art is in.</summary>
-        public Brush Surface => Shaped && _art != null ? NoSurface : TileSurface;
+        internal bool FrostedAction { get; init; }
+        private Brush? _actionSurface;
+        public Brush Surface => Shaped && _art != null ? NoSurface :
+            FrostedAction && LiquidGlass.Enabled ? (_actionSurface ??= LiquidGlass.Frost(TileSurface, header: true)) : TileSurface;
         /// <summary>A name shown for want of a cover stays above the store icons in the corner, which covered its end.</summary>
         public Thickness TitleMargin => new(10, 10, 10, StoreVisibility0 == Visibility.Visible ? 38 : 10);
         public Visibility TitleVisibility => (Shaped || TitleWithoutArtOnly) && _art != null ? Visibility.Collapsed : Visibility.Visible;

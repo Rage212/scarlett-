@@ -4680,6 +4680,11 @@ namespace Scarlett.Surfaces
                 rowItem.Detail = detail;
                 rowItem.Extra = extra;
                 rowItem.Hint = hint;
+                if (LiquidGlass.Enabled && _model.Tab == MenuTab.System)
+                {
+                    el.Background = LiquidGlass.Film(Paint(MenuControl));
+                    rowItem.Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
+                }
                 return el;
             }
             // A row's name, full screen: two lines with "…", all of it on the lit row (the row grows to hold it).

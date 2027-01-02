@@ -33,6 +33,16 @@ namespace Scarlett.Pages
                 band.BorderThickness = new Thickness(1);
                 band.Padding = new Thickness(14, 7, 14, 7);
             }
+            _glassActionEdge = LiquidGlass.Edge(Palette.FocusRingBrush);
+            foreach (var action in new[] { HeaderSettings, HeaderPower })
+            {
+                action.Width = action.Height = 44;
+                action.VerticalAlignment = VerticalAlignment.Center;
+                action.CornerRadius = new CornerRadius(22);
+                action.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
+                action.BorderBrush = _glassActionEdge;
+                action.BorderThickness = new Thickness(1);
+            }
             foreach (var button in new[] { OptionsButton, PresetButton, LibRailIndicator, StoreSearchFrame, HeroSourcePill, DownloadIndicator, GpBack })
                 if (button.Background != null) button.Background = LiquidGlass.Film(button.Background, true);
         }
