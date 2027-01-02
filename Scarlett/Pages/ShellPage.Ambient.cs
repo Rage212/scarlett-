@@ -1,4 +1,5 @@
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Scarlett.Surfaces;
 using Scarlett.Models;
 using Scarlett.Services;
@@ -15,39 +16,66 @@ namespace Scarlett.Pages
         {
             AmbientBackdrop.OpacityTransition = new ScalarTransition { Duration = Motion.Slow };
             if (!LiquidGlass.Enabled) return;
-            const double headerHeight = 44;
-            HeaderProfile.Width = headerHeight;
-            DownloadIndicator.Height = headerHeight;
-            DownloadIndicator.CornerRadius = new CornerRadius(headerHeight / 2);
-            foreach (var band in new[] { HeaderTabs, HeaderProfile, BatteryPanel })
+            foreach (var button in new[] { OptionsButton, PresetButton, LibRailIndicator, StoreSearchFrame, HeroSourcePill, DownloadIndicator, GpBack })
+                if (button.Background != null) button.Background = LiquidGlass.Film(button.Background, true);
+        }
+
+        private void StyleGlassHeader()
+        {
+            if (!LiquidGlass.Enabled) return;
+            const double height = 44;
+            void Capsule(StackPanel band, Thickness padding)
             {
                 band.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
-                band.Height = headerHeight;
+                band.Height = height;
                 band.VerticalAlignment = VerticalAlignment.Center;
-                band.SizeChanged += (_, e) =>
-                {
-                    var size = e.NewSize;
-                    double radius = Math.Min(size.Width, size.Height) * .5;
-                    if (radius > 0 && band.CornerRadius.TopLeft != radius)
-                        band.CornerRadius = new CornerRadius(radius);
-                };
-                band.CornerRadius = new CornerRadius(headerHeight / 2);
+                band.CornerRadius = new CornerRadius(height / 2);
                 band.BorderBrush = LiquidGlass.Edge(Palette.FocusRingBrush);
                 band.BorderThickness = new Thickness(1);
-                band.Padding = band == HeaderProfile ? new Thickness(5) : new Thickness(14, 5, 14, 5);
+                band.Padding = padding;
             }
-            _glassActionEdge = LiquidGlass.Edge(Palette.FocusRingBrush);
+
+            HeaderProfile.Width = height;
+            Capsule(HeaderProfile, new Thickness(5));
+            Capsule(HeaderTabs, new Thickness(14, 5, 14, 5));
+            // Decorate the rendered stack in place so the layout keeps its own navigation and tap targets.
+            // Custom frames can put the clock and actions in unrelated regions.
+            var group = BatteryPanel.Parent as StackPanel;
+            bool joined = group != null && group.Orientation == Orientation.Horizontal &&
+                ClockText.Parent == group && HeaderSettings.Parent == group && HeaderPower.Parent == group &&
+                group.Children.Count == (DownloadIndicator.Parent == group ? 5 : 4);
+            bool inlineDownloads = joined && DownloadIndicator.Parent == group;
+            DownloadIndicator.Height = inlineDownloads ? 34 : height;
+            DownloadIndicator.CornerRadius = new CornerRadius(DownloadIndicator.Height / 2);
+            BatteryPanel.Spacing = joined ? 8 : 16;
+            if (joined && group != null)
+            {
+                Capsule(group, new Thickness(13, 0, 3, 0));
+                group.Spacing = 4;
+                BatteryPanel.Background = null;
+                BatteryPanel.BorderThickness = new Thickness(0);
+                BatteryPanel.Padding = new Thickness(0, 0, 6, 0);
+                BatteryPanel.Height = 40;
+                BatteryPanel.VerticalAlignment = VerticalAlignment.Center;
+                ClockText.Margin = new Thickness(0, 0, 5, 0);
+                group.Children.Insert(group.Children.IndexOf(HeaderSettings), new Border
+                {
+                    Width = 1, Height = 18, VerticalAlignment = VerticalAlignment.Center,
+                    Background = Palette.PaintAlpha(Palette.Text, 60), IsHitTestVisible = false
+                });
+            }
+            else Capsule(BatteryPanel, new Thickness(14, 5, 14, 5));
+
+            _glassActionEdge = joined ? NoRing : LiquidGlass.Edge(Palette.FocusRingBrush);
             foreach (var action in new[] { HeaderSettings, HeaderPower })
             {
-                action.Width = action.Height = headerHeight;
+                action.Width = action.Height = joined ? 40 : height;
                 action.VerticalAlignment = VerticalAlignment.Center;
-                action.CornerRadius = new CornerRadius(headerHeight / 2);
-                action.Background = LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
+                action.CornerRadius = new CornerRadius(action.Height / 2);
+                action.Background = joined ? NoRing : LiquidGlass.Frost(Palette.Paint(Palette.Surface), header: true);
                 action.BorderBrush = _glassActionEdge;
                 action.BorderThickness = new Thickness(1);
             }
-            foreach (var button in new[] { OptionsButton, PresetButton, LibRailIndicator, StoreSearchFrame, HeroSourcePill, DownloadIndicator, GpBack })
-                if (button.Background != null) button.Background = LiquidGlass.Film(button.Background, true);
         }
 
         private Game? _glassGame;

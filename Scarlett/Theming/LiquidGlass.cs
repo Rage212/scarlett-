@@ -56,7 +56,68 @@ namespace Scarlett.Theming
 
         internal static Brush Panel(Brush original) => Enabled ? new LensBrush() : original;
         internal static Brush Film(Brush original, bool lit = false) => Enabled ? (lit ? Gradient(99, 46, 64) : Gradient(52, 13, 25)) : original;
-        internal static Brush Edge(Brush original) => Enabled ? Gradient(185, 30, 104) : original;
+        internal static Brush Edge(Brush original) => Enabled ? Rim() : original;
+
+        // Only the rim catches moving light. Share one brush across the window's edges
+        // so adding rows does not cost another pair of continuous animations per row.
+        [ThreadStatic] private static WeakReference<ReflectionBrush>? _rim;
+        private static ReflectionBrush Rim()
+        {
+            if (_rim != null && _rim.TryGetTarget(out var existing)) return existing;
+            var brush = new ReflectionBrush();
+            _rim = new WeakReference<ReflectionBrush>(brush);
+            return brush;
+        }
+
+        private sealed class ReflectionBrush : XamlCompositionBrushBase
+        {
+            internal ReflectionBrush() { FallbackColor = Color.FromArgb(110, 242, 248, 255); }
+
+            protected override void OnConnected()
+            {
+                if (CompositionBrush != null) return;
+                try
+                {
+                    var c = CompositionTarget.GetCompositorForCurrentThread();
+                    var light = c.CreateLinearGradientBrush();
+                    void Stop(float position, byte alpha, byte red, byte green, byte blue) =>
+                        light.ColorStops.Add(c.CreateColorGradientStop(position, Color.FromArgb(alpha, red, green, blue)));
+                    Stop(0, 88, 190, 220, 255);
+                    Stop(.15f, 218, 255, 255, 255);
+                    Stop(.24f, 128, 227, 249, 255);
+                    Stop(.44f, 58, 187, 213, 242);
+                    Stop(.60f, 94, 230, 225, 255);
+                    Stop(.78f, 189, 255, 250, 242);
+                    Stop(.86f, 141, 255, 255, 255);
+                    Stop(1, 65, 196, 224, 255);
+                    light.StartPoint = new Vector2(.05f, .12f);
+                    light.EndPoint = new Vector2(.95f, .88f);
+                    CompositionBrush = light;
+                    if (Motion.Reduced) return;
+                    void Drift(string property, Vector2 from, Vector2 to)
+                    {
+                        var animation = c.CreateVector2KeyFrameAnimation();
+                        animation.InsertKeyFrame(0, from);
+                        animation.InsertKeyFrame(.5f, to);
+                        animation.InsertKeyFrame(1, from);
+                        animation.Duration = TimeSpan.FromSeconds(14);
+                        animation.IterationBehavior = AnimationIterationBehavior.Forever;
+                        light.StartAnimation(property, animation);
+                    }
+                    Drift("StartPoint", light.StartPoint, new Vector2(.33f, -.12f));
+                    Drift("EndPoint", light.EndPoint, new Vector2(.67f, 1.12f));
+                }
+                catch (Exception ex) { DebugLogger.Log("[Glass] Rim fallback: " + ex.Message); }
+            }
+
+            protected override void OnDisconnected()
+            {
+                var old = CompositionBrush;
+                CompositionBrush = null;
+                old?.Dispose();
+            }
+        }
+
         private static LinearGradientBrush Gradient(byte top, byte middle, byte bottom) => new()
         {
             StartPoint = new Windows.Foundation.Point(0.22, 0),
@@ -64,7 +125,8 @@ namespace Scarlett.Theming
             GradientStops =
             {
                 new GradientStop { Offset = 0, Color = Color.FromArgb(top,255,255,255) },
-                new GradientStop { Offset = 0.34, Color = Color.FromArgb(middle,233,241,255) },
+                new GradientStop { Offset = 0.12, Color = Color.FromArgb((byte)((top + middle)/2),236,250,255) },
+                new GradientStop { Offset = 0.40, Color = Color.FromArgb(middle,233,241,255) },
                 new GradientStop { Offset = 0.76, Color = Color.FromArgb((byte)(middle/2),200,209,228) },
                 new GradientStop { Offset = 1, Color = Color.FromArgb(bottom,255,255,255) },
             }

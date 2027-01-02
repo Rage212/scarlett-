@@ -33,6 +33,7 @@ namespace Scarlett.Pages
         /// </summary>
         private void FrameDrawn(RenderedLayout? frame)
         {
+            StyleGlassHeader();
             OrderTabs(frame?.Plan);
             HangTabDot(frame?.Plan);
             _bladesFrame = frame?.Plan is { } plan && ShellLayout.HasBlades(plan);
