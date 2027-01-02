@@ -170,6 +170,21 @@ namespace Scarlett.Surfaces
                         Host.ShowToast(why, NoticeKind.Error);
                     }
                 } },
+            new() { Label = "Glass transparency", Glyph = "\uE790", Indent = true,
+                Detail = "Higher values show more of the blurred background in Settings, Quick access and the game menu. 50% restores the original tint.",
+                Blocked = () => SettingsStore.Data.LiquidGlass ? null : "Turn on Liquid Glass first",
+                Value = () => $"{SettingsStore.Data.GlassTransparency}%",
+                Fraction = () => SettingsStore.Data.GlassTransparency / 100.0,
+                Adjust = dir =>
+                {
+                    var d = SettingsStore.Data;
+                    if (!d.LiquidGlass) return;
+                    int next = GlassTint.Step(d.GlassTransparency, dir);
+                    if (next == d.GlassTransparency) return;
+                    d.GlassTransparency = next;
+                    LiquidGlass.RefreshTint();
+                    Saved(nameof(d.GlassTransparency));
+                } },
         ];
 
         private PadRow[] MotionRows() =>

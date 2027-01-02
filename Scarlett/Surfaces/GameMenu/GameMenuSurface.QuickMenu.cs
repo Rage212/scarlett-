@@ -830,12 +830,16 @@ namespace Scarlett.Surfaces
         {
             try
             {
+                int tint = LiquidGlass.Tint(105);
+                int light = 255 - tint;
+                var baseColour = Palette.SurfaceSunken;
+                int[] wash = { baseColour.B * tint, baseColour.G * tint, baseColour.R * tint };
                 await Task.Run(() =>
                 {
                     frame.Blur(15);
                     var px = frame.Pixels;
                     for (int i=0; i<px.Length; i+=4)
-                        for (int c=0; c<3; c++) px[i+c] = (byte)(10 + px[i+c]*59/100);
+                        for (int c=0; c<3; c++) px[i+c] = (byte)((wash[c] + px[i+c]*light + 127)/255);
                 });
                 if (generation != _quickGeneration || !QuickOpen || pane != _menuSidebar) return;
                 var bitmap = new WriteableBitmap(frame.Width,frame.Height);

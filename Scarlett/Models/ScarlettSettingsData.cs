@@ -32,6 +32,12 @@ namespace Scarlett.Models
         /// </summary>
         public bool ReduceMotion { get; set; }
         public bool LiquidGlass { get; set; }
+        private int _glassTransparency = Scarlett.Theming.GlassTint.Default;
+        public int GlassTransparency
+        {
+            get => _glassTransparency;
+            set => _glassTransparency = Scarlett.Theming.GlassTint.Clamp(value);
+        }
         /// <summary>
         /// The accent color (Settings → Appearance → Colors), one pick for every theme: "windows" follows the accent picked
         /// in Windows; otherwise an id from Theming.Palette.AccentSwatches, or "theme" (Theming.ThemeColorChoice.Id), the

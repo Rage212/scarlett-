@@ -536,6 +536,7 @@
     <Compile Include="../Scarlett/Layout/ThemeTokens.cs" Link="Layout/ThemeTokens.cs" />
     <Compile Include="../Scarlett/Theming/WidgetTheme.cs" Link="Theming/WidgetTheme.cs" />
     <Compile Include="../Scarlett/Layout/TokenTable.cs" Link="Layout/TokenTable.cs" />
+    <Compile Include="../Scarlett/Theming/GlassTint.cs" Link="Theming/GlassTint.cs" />
     <Compile Include="../Scarlett/Theming/SharedTokens.cs" Link="Theming/SharedTokens.cs" />
     <Compile Include="../Scarlett/Layout/SurfaceLayout.cs" Link="Layout/SurfaceLayout.cs" />
     <Compile Include="../Scarlett/Layout/HomeRegions.cs" Link="Layout/HomeRegions.cs" />

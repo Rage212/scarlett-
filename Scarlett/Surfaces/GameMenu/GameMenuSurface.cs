@@ -2814,7 +2814,7 @@ namespace Scarlett.Surfaces
             if (LiquidGlass.Enabled)
             {
                 // Keep lettering behind the menu subdued even if capture is blocked.
-                darken.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, keep == null ? 208 : 100));
+                darken.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, keep == null ? 208 : LiquidGlass.Tint(100)));
                 backdrop.Tag = darken;
             }
             visuals.Children.Add(darken);
@@ -3117,7 +3117,7 @@ namespace Scarlett.Surfaces
                 await Task.Run(() => frame.Blur(radius));
                 if (!ReferenceEquals(target, _menuBackdrop)) return; // closed (or rebuilt) meanwhile
                 target.Source = FrameBitmap(frame);
-                if (target.Tag is Border frost) frost.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, 100));
+                if (target.Tag is Border frost) frost.Background = Paint(Palette.Alpha(Palette.SurfaceSunken, LiquidGlass.Tint(100)));
                 target.Opacity = 1;
                 DebugLogger.Log($"[GameMenu] backdrop {frame.Width}x{frame.Height}, blur {radius}, ready in {started.ElapsedMilliseconds} ms, {MenuElapsed}");
             }

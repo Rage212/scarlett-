@@ -16,13 +16,43 @@ namespace Scarlett.Theming
     {
         internal static bool Enabled => SettingsStore.Data?.LiquidGlass == true;
         // The in-app acrylic samples the XAML scene and supplies an opaque fallback if transparency is disabled.
-        internal static Brush Frost(Brush original, bool header = false) => !Enabled ? original : new AcrylicBrush
+        internal static int Transparency => SettingsStore.Data.GlassTransparency;
+        internal static int Tint(int original) => Enabled ? GlassTint.Alpha(Transparency, original) : original;
+
+        // Re-tint open panes while dragging without rebuilding Settings or retaining closed windows.
+        [ThreadStatic] private static System.Collections.Generic.List<(WeakReference<AcrylicBrush> Brush, bool Header)>? _panes;
+
+        private static void ApplyTint(AcrylicBrush pane, bool header)
         {
-            TintColor = Palette.SurfaceSunken,
-            TintOpacity = header ? .23 : .43,
-            TintLuminosityOpacity = header ? .26 : .48,
-            FallbackColor = Palette.Alpha(Palette.SurfaceSunken, 255),
-        };
+            pane.TintOpacity = GlassTint.Opacity(Transparency, header ? .23 : .43);
+            pane.TintLuminosityOpacity = GlassTint.Opacity(Transparency, header ? .26 : .48);
+        }
+
+        internal static void RefreshTint()
+        {
+            if (_panes == null) return;
+            for (int i = _panes.Count - 1; i >= 0; --i)
+            {
+                var item = _panes[i];
+                if (item.Brush.TryGetTarget(out var pane)) ApplyTint(pane, item.Header);
+                else _panes.RemoveAt(i);
+            }
+        }
+
+        internal static Brush Frost(Brush original, bool header = false)
+        {
+            if (!Enabled) return original;
+            var pane = new AcrylicBrush
+            {
+                TintColor = Palette.SurfaceSunken,
+                FallbackColor = Palette.Alpha(Palette.SurfaceSunken, 255),
+            };
+            ApplyTint(pane, header);
+            _panes ??= new();
+            if (_panes.Count >= 32) _panes.RemoveAll(item => !item.Brush.TryGetTarget(out _));
+            _panes.Add((new WeakReference<AcrylicBrush>(pane),header));
+            return pane;
+        }
 
         internal static Brush Panel(Brush original) => Enabled ? new LensBrush() : original;
         internal static Brush Film(Brush original, bool lit = false) => Enabled ? (lit ? Gradient(99, 46, 64) : Gradient(52, 13, 25)) : original;
@@ -76,7 +106,7 @@ namespace Scarlett.Theming
                     var brush = Factories.GetValue(c, key => new Factory(key)).Effect.CreateBrush();
                     _sample = c.CreateBackdropBrush();
                     brush.SetSourceParameter("Scene", _sample);
-                    brush.Properties.InsertColor("Tint.Color", Palette.Alpha(Palette.SurfaceSunken, 152));
+                    brush.Properties.InsertColor("Tint.Color", Palette.Alpha(Palette.SurfaceSunken, Tint(152)));
                     CompositionBrush = brush;
                     if (!Motion.Reduced)
                     {
