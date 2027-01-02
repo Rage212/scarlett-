@@ -245,7 +245,7 @@ namespace Scarlett.Controls
             foreach (var text in new[] { _previewPage, _previewLabel, _previewDetail, _previewNote, _previewValue }) _preview.Children.Add(text);
             _previewPane = new Border
             {
-                Background = Surface,
+                Background = LiquidGlass.Film(Surface),
                 Padding = new Thickness(20),
                 CornerRadius = Shape.CornerLarge,
                 Child = new ScrollViewer

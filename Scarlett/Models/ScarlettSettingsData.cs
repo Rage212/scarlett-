@@ -31,6 +31,7 @@ namespace Scarlett.Models
         /// (Theming.Motion.Reduced). Off by default, whatever Windows' "Animation effects" says.
         /// </summary>
         public bool ReduceMotion { get; set; }
+        public bool LiquidGlass { get; set; }
         /// <summary>
         /// The accent color (Settings → Appearance → Colors), one pick for every theme: "windows" follows the accent picked
         /// in Windows; otherwise an id from Theming.Palette.AccentSwatches, or "theme" (Theming.ThemeColorChoice.Id), the

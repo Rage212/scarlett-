@@ -383,6 +383,7 @@ namespace Scarlett.Surfaces
                         string press = PressLabel;
                         if (!_grid.Handle(b)) _host.Leave(b);
                         else if (press != PressLabel) _host.UpdateFooter();
+                        if (Scarlett.Theming.LiquidGlass.Enabled) _host.UpdateAmbient();
                     }
                     break;
             }

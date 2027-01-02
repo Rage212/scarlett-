@@ -835,6 +835,12 @@ namespace Scarlett.Pages
         private void RefreshPresentation(ISurface? from, ISurface? to)
         {
             bool launcher = LauncherIsActive;
+            if (LiquidGlass.Enabled && AmbientBackdrop.PresentGlass(launcher))
+            {
+                _glassGame = null;
+                ++_glassGeneration;
+                if (launcher) UpdateAmbient();
+            }
             if (launcher && !_clock.IsEnabled) { UpdateStatus(); _clock.Start(); }
             else if (!launcher) _clock.Stop();
             if (launcher) ResumeWarmingTabs(); // stopped itself while Scarlett wasn't in front
@@ -1195,6 +1201,7 @@ namespace Scarlett.Pages
 
         private void UpdateFooter()
         {
+            if (LiquidGlass.Enabled && LauncherIsActive) UpdateAmbient();
             long t = FrameProbe.Stamp();
             UpdateFooterHints();
             FrameProbe.AddWorkSince("footer", t);

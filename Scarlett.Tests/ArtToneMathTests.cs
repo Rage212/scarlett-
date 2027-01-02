@@ -6,6 +6,21 @@ namespace Scarlett.Tests
 {
     public sealed class ArtToneMathTests
     {
+        [Fact]
+        public void LiquidRefractionPreservesFlatColoursAndBendsGradientsWithoutChangingTheCache()
+        {
+            byte[] art=Solid(Width,Height,245,91,27);
+            Assert.Equal(art,ArtToneMath.Refract(art,Width,Height));
+            Assert.Empty(ArtToneMath.Refract(art,Width+1,Height));
+            Assert.Equal(new byte[]{7,6,5,255},ArtToneMath.Refract(new byte[]{7,6,5,255},1,1));
+            for(int i=0;i<Width*Height;i++) art[i*4]=(byte)(i%Width);
+            var before=(byte[])art.Clone();
+            var result=ArtToneMath.Refract(art,Width,Height);
+            Assert.Equal(before,art);
+            Assert.False(result.AsSpan().SequenceEqual(before));
+            for(int i=0;i<Width*Height;i++) Assert.Equal(255,(int)result[4*i+3]);
+        }
+
         private const int Width = 96, Height = 54;
 
         private static byte[] Solid(int width, int height, byte r, byte g, byte b, byte a = 255)

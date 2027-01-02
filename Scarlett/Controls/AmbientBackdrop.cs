@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media.Animation;
 using Microsoft.UI.Xaml.Shapes;
 using Scarlett.Services;
 using Scarlett.Theming;
@@ -58,13 +59,61 @@ namespace Scarlett.Controls
             Unloaded += (_, _) =>
             {
                 Palette.Changed -= PaintScrim;
+                _drift?.Stop();
+                _drift = null;
+                _active = false;
                 _timer?.Stop();
             };
+        }
+
+        private Storyboard? _drift;
+        private bool _active;
+
+        internal bool PresentGlass(bool active)
+        {
+            if (active == _active) return false;
+            _active = active;
+            if (!active) { _drift?.Pause(); return true; }
+            if (_drift != null) { _drift.Resume(); return true; }
+            if (Motion.Reduced) return true;
+            _drift = new Storyboard();
+            void Float(Image image, double sign)
+            {
+                var pose = new CompositeTransform { ScaleX = 1.32, ScaleY = 1.32 };
+                image.RenderTransformOrigin = new Windows.Foundation.Point(.5, .5);
+                image.RenderTransform = pose;
+                void Animate(string property, double range, double seconds)
+                {
+                    var animation = new DoubleAnimation
+                    {
+                        From = -range, To = range, AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
+                        Duration = new Duration(TimeSpan.FromSeconds(seconds)),
+                        EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+                    };
+                    Storyboard.SetTarget(animation, pose);
+                    Storyboard.SetTargetProperty(animation, property);
+                    _drift.Children.Add(animation);
+                }
+                Animate("TranslateX", 55 * sign, 11);
+                Animate("TranslateY", -32 * sign, 8);
+                Animate("Rotation", 4 * sign, 15);
+            }
+            Float(_a, 1);
+            Float(_b, -1);
+            _drift.Begin();
+            return true;
         }
 
         private void PaintScrim()
         {
             var wash = Palette.ArtWash;
+            if (LiquidGlass.Enabled)
+            {
+                _top.Color = ColorHelper.FromArgb(64, wash.R, wash.G, wash.B);
+                _mid.Color = ColorHelper.FromArgb(92, wash.R, wash.G, wash.B);
+                _bottom.Color = ColorHelper.FromArgb(158, wash.R, wash.G, wash.B);
+                return;
+            }
             _top.Color = ColorHelper.FromArgb(ScrimTop, wash.R, wash.G, wash.B);
             _mid.Color = ColorHelper.FromArgb(ScrimMid, wash.R, wash.G, wash.B);
             _bottom.Color = ColorHelper.FromArgb(ScrimBottom, wash.R, wash.G, wash.B);
@@ -76,7 +125,7 @@ namespace Scarlett.Controls
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
             Opacity = 0,
-            OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(CrossfadeMs) },
+            OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(LiquidGlass.Enabled && Motion.Reduced ? 1 : CrossfadeMs) },
         };
 
         /// <summary>Show this art file's wash. Null keeps what is showing. Rapid calls settle on the last one.</summary>
@@ -105,9 +154,10 @@ namespace Scarlett.Controls
             _pendingPath = null;
             if (art == null || path == _shownPath) return;
 
+            var pixels = LiquidGlass.Enabled ? ArtToneMath.Refract(art.Pixels,art.Width,art.Height) : art.Pixels;
             var bitmap = new WriteableBitmap(art.Width, art.Height);
             using (var stream = bitmap.PixelBuffer.AsStream())
-                stream.Write(art.Pixels, 0, Math.Min(art.Pixels.Length, art.Width * art.Height * 4));
+                stream.Write(pixels, 0, Math.Min(pixels.Length, art.Width * art.Height * 4));
             bitmap.Invalidate();
 
             var front = _onA ? _b : _a;

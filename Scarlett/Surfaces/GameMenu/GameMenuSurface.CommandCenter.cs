@@ -266,7 +266,7 @@ namespace Scarlett.Surfaces
             item.Grab = spec.Grab != null;
             item.Grabbed = view.Held;
             item.Commit = spec.Commit;
-            item.Idle = Paint(MenuTileEdge);
+            item.Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
             item.Fit(view.Name);
             if (_tourMenuShowing)
             {
@@ -442,7 +442,7 @@ namespace Scarlett.Surfaces
             item.Tile = true;
             item.Grab = true;
             item.Grabbed = view.Held;
-            item.Idle = Paint(MenuTileEdge);
+            item.Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
             AddWayControl(item, head);
             if (_tourMenuShowing)
             {
@@ -509,7 +509,7 @@ namespace Scarlett.Surfaces
         {
             var item = AddItem(el, 0, 0, MenuToggleGamePreset, null, draw).Fit(words);
             item.Tile = true;
-            item.Idle = Paint(MenuTileEdge);
+            item.Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
             item.Title = L10n.Get("GamePreset");
             item.Detail = L10n.Format("GamePresetDescription0", MenuPresetGameName(_menuState));
         }
@@ -540,7 +540,7 @@ namespace Scarlett.Surfaces
             var el = new Border { CornerRadius = Shape.CornerXL, Padding = new Thickness(14, 10, 14, 10), Background = TileFill, Child = g };
             var item = AddItem(el, 0, 0, UpdatePowerHelper).Fit(name, action);
             item.Tile = true;
-            item.Idle = Paint(MenuTileEdge);
+            item.Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
             item.Title = L10n.Get("LimitsDontBoostYet");
             item.Detail = L10n.Get("LimitsDontBoostYetDescription");
             return el;

@@ -109,11 +109,11 @@ namespace Scarlett.Theming
     /// <summary>XAML forms of the radii and ring widths in SharedTokens.cs.</summary>
     public static partial class Shape
     {
-        public static CornerRadius CornerSmall => new(RadiusSmall);
-        public static CornerRadius CornerMedium => new(RadiusMedium);
-        public static CornerRadius CornerLarge => new(RadiusLarge);
-        public static CornerRadius CornerXL => new(RadiusXL);
-        public static CornerRadius CornerXXL => new(RadiusXXL);
+        public static CornerRadius CornerSmall => new(LiquidGlass.Enabled ? Math.Max(9, RadiusSmall) : RadiusSmall);
+        public static CornerRadius CornerMedium => new(LiquidGlass.Enabled ? Math.Max(15, RadiusMedium) : RadiusMedium);
+        public static CornerRadius CornerLarge => new(LiquidGlass.Enabled ? Math.Max(19, RadiusLarge) : RadiusLarge);
+        public static CornerRadius CornerXL => new(LiquidGlass.Enabled ? Math.Max(23, RadiusXL) : RadiusXL);
+        public static CornerRadius CornerXXL => new(LiquidGlass.Enabled ? Math.Max(30, RadiusXXL) : RadiusXXL);
         public static CornerRadius CornerFocusRing => new(FocusRingRadius);
 
         /// <summary>Fully rounded ends for an element of this height (or a circle of this diameter).</summary>

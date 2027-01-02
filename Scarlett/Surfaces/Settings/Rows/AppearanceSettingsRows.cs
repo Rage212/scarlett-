@@ -26,6 +26,7 @@ namespace Scarlett.Surfaces
         {
             AddCategory(SettingsViewModel.AppearanceId, rail: 25, hub: 25, () => new(L10n.Get("Appearance"), "", AppearanceSummary));
             // appearance.theme (0) is the themes' group, ExtensionsSettingsRows.
+            AddRows("appearance.glass", SettingsViewModel.AppearanceId, 50, GlassRows);
             AddRows("appearance.colors", SettingsViewModel.AppearanceId, 100, ColorRows);
             AddRows("appearance.home", SettingsViewModel.AppearanceId, 200, HomeRows);
             AddRows("appearance.layout", SettingsViewModel.AppearanceId, 300, LayoutRows);
@@ -148,6 +149,29 @@ namespace Scarlett.Surfaces
         /// says. Timings are read as screens are built, so a choice builds the shell again, as the background does: a
         /// choice list, like that row.
         /// </summary>
+        private PadRow[] GlassRows() =>
+        [
+            new() { Label = "Liquid Glass", Glyph = "\uE790",
+                Detail = "Refract the backdrop through translucent panels and float blurred cover colours behind Scarlett. Keeps your theme and layout. Reduce motion stops the drift.",
+                IsOn = () => SettingsStore.Data.LiquidGlass,
+                Adjust = _ =>
+                {
+                    bool previous = SettingsStore.Data.LiquidGlass;
+                    string? why = Host.ApplyTheme(ActiveTheme.InUseId, () =>
+                    {
+                        SettingsStore.Data.LiquidGlass = !previous;
+                        SettingsStore.Save();
+                        return null;
+                    });
+                    if (why != null)
+                    {
+                        SettingsStore.Data.LiquidGlass = previous;
+                        SettingsStore.Save();
+                        Host.ShowToast(why, NoticeKind.Error);
+                    }
+                } },
+        ];
+
         private PadRow[] MotionRows() =>
         [
             PadRow.Section(L10n.Get("Motion")),

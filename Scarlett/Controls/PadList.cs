@@ -204,7 +204,7 @@ namespace Scarlett.Controls
         private readonly Border _highlight = new()
         {
             CornerRadius = Shape.CornerMedium,
-            Background = new SolidColorBrush(Palette.FocusFill),
+            Background = LiquidGlass.Film(new SolidColorBrush(Palette.FocusFill), true),
             BorderBrush = Palette.FocusRingBrush,
             BorderThickness = Shape.FocusRingThickness,
             VerticalAlignment = VerticalAlignment.Top,
@@ -302,7 +302,7 @@ namespace Scarlett.Controls
             public FrameworkElement? NoteLine;
             public TextBlock? NoteText;
             public TextBlock? SwitchText;
-            public Border? Track, Knob;
+            public Border? Track, Knob, Glow;
             public (Border Box, TextBlock Text)[]? Segments;
             public ProgressRing? Ring;
 
@@ -986,7 +986,9 @@ namespace Scarlett.Controls
                 {
                     Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(Colors.Transparent),
-                    Children = { parts.SwitchText, parts.Track },
+                    Children = { parts.SwitchText, LiquidGlass.Enabled
+                        ? (FrameworkElement)new Grid { Width=44, Height=24, Children={ parts.Glow = GlassLight.Halo(), parts.Track } }
+                        : parts.Track },
                 };
                 OnControlTap(right, index, () =>
                 {
@@ -1084,7 +1086,9 @@ namespace Scarlett.Controls
 
             var card = new Border
             {
-                Background = r.Fact ? null : new SolidColorBrush(Palette.Surface),
+                Background = r.Fact ? null : LiquidGlass.Film(new SolidColorBrush(Palette.Surface)),
+                BorderBrush = LiquidGlass.Enabled && !r.Fact ? LiquidGlass.Edge(Palette.FocusRingBrush) : null,
+                BorderThickness = new Thickness(LiquidGlass.Enabled && !r.Fact ? 1 : 0),
                 CornerRadius = Shape.CornerMedium,
                 Child = grid,
             };
@@ -1377,6 +1381,7 @@ namespace Scarlett.Controls
                 {
                     parts.SwitchDrawn = look;
                     parts.SwitchText!.Text = L10n.Get(on ? "On" : "Off");
+                    if (parts.Glow != null) parts.Glow.Opacity = on ? .85 : .08;
                     parts.Track.Background = on ? Palette.AccentBrush : Palette.SharedPaint(Colors.Transparent);
                     parts.Track.BorderBrush = on ? Palette.AccentBrush : Palette.SharedPaint(look.Line);
                     parts.Knob!.Background = Palette.SharedPaint(look.Knob);

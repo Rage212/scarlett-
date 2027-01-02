@@ -395,7 +395,7 @@ namespace Scarlett.Surfaces
                 new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { KeyGlyph("B"), new TextBlock { Text = L10n.Get("Cancel"), FontSize = TypeRamp.Body, Foreground = Paint(Palette.TextTertiary), VerticalAlignment = VerticalAlignment.Center } } } } });
             var box = new Border
             {
-                Background = Paint(Palette.SurfaceRaised), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(1),
+                Background = LiquidGlass.Panel(Paint(Palette.SurfaceRaised)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(1),
                 CornerRadius = Shape.CornerXXL, Padding = _menuSidebar != null ? new Thickness(20, 18, 20, 16) : new Thickness(26, 22, 26, 20),
                 VerticalAlignment = VerticalAlignment.Center, Child = panel,
             };
@@ -1581,7 +1581,7 @@ namespace Scarlett.Surfaces
             panel.Children.Add(buttons);
             _menuDialog = new Border
             {
-                Background = Paint(Palette.SurfaceRaised), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(1),
+                Background = LiquidGlass.Panel(Paint(Palette.SurfaceRaised)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(1),
                 CornerRadius = Shape.CornerXXL, Padding = _menuSidebar != null ? new Thickness(22, 20, 22, 20) : new Thickness(30, 26, 30, 26),
                 VerticalAlignment = VerticalAlignment.Center, Child = panel,
             };
@@ -1634,7 +1634,7 @@ namespace Scarlett.Surfaces
             panel.Children.Add(buttons);
             var box = new Border
             {
-                Background = Paint(Palette.SurfaceRaised), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(1),
+                Background = LiquidGlass.Panel(Paint(Palette.SurfaceRaised)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Hairline)), BorderThickness = new Thickness(1),
                 CornerRadius = Shape.CornerXXL, Padding = _menuSidebar != null ? new Thickness(22, 20, 22, 20) : new Thickness(30, 26, 30, 26),
                 VerticalAlignment = VerticalAlignment.Center, Child = panel,
             };
@@ -2779,7 +2779,7 @@ namespace Scarlett.Surfaces
             var bar = new Grid { Height = TopBarHeight };
 
             // A dark band behind the bar, as the side rail has, so the tabs, the status and the time read over any game.
-            bar.Children.Add(new Border { Background = Paint(MenuBand), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(0, 0, 0, 1) });
+            bar.Children.Add(new Border { Background = LiquidGlass.Panel(Paint(MenuBand)), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(0, 0, 0, 1) });
             var top = new Grid { Padding = new Thickness(MenuPad, 0, MenuPad, 0) };
             top.ColumnDefinitions.Add(new ColumnDefinition());
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -2916,7 +2916,7 @@ namespace Scarlett.Surfaces
             railGrid.Children.Add(_menuStatus);
             layout.Children.Add(new Border
             {
-                Background = Paint(MenuBand), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Fill)), BorderThickness = new Thickness(0, 0, 1, 0),
+                Background = LiquidGlass.Panel(Paint(MenuBand)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Fill)), BorderThickness = new Thickness(0, 0, 1, 0),
                 Child = railGrid,
             });
             // The sliders' column, beside the rail and on the same band.
@@ -2993,7 +2993,7 @@ namespace Scarlett.Surfaces
             {
                 Margin = new Thickness(0, 0, MenuPad - 14, 10), Padding = new Thickness(14, 0, 16, 0), Height = 40, CornerRadius = Shape.PillCorner(40),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
-                Background = Paint(MenuSurface), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(1),
+                Background = LiquidGlass.Film(Paint(MenuSurface)), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(1),
                 Child = new Grid { Children = { _menuHintsNormal, grab, level } },
             };
         }
@@ -3192,7 +3192,7 @@ namespace Scarlett.Surfaces
             _menuSidebar = new Border
             {
                 Width = CardWidth, HorizontalAlignment = SidebarAlignment,
-                Background = Paint(Palette.Alpha(Palette.Surface, SidebarQuickAlpha)), BorderBrush = Paint(Palette.LightAt(Theming.Opacity.Subtle)),
+                Background = LiquidGlass.Panel(Paint(Palette.Alpha(Palette.Surface, SidebarQuickAlpha))), BorderBrush = LiquidGlass.Edge(Paint(Palette.LightAt(Theming.Opacity.Subtle))),
                 BorderThickness = new Thickness(1), Margin = new Thickness(QuickCardMargin), CornerRadius = Shape.CornerXXL,
                 Child = card,
             };
@@ -3736,7 +3736,7 @@ namespace Scarlett.Surfaces
                 Grid.SetRow(tile, 1);
                 Grid.SetColumn(tile, i);
                 actions.Children.Add(tile);
-                ByPress(AddItem(tile, 1, i, d.Act)).Fit(label).Idle = Paint(MenuTileEdge);
+                ByPress(AddItem(tile, 1, i, d.Act)).Fit(label).Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
             }
             Grid.SetRow(actions, 1);
             main.Children.Add(actions);
@@ -3821,7 +3821,7 @@ namespace Scarlett.Surfaces
         private static double QuickTileHeight => (ResumeHeight + ActionTileHeight) / 2;
         private const int QuickTileColumns = 4;
         /// <summary>The tiles' fill: the Game tab's quick tiles and action tiles (MenuSurface).</summary>
-        private static SolidColorBrush TileFill => Paint(MenuSurface);
+        private static Brush TileFill => LiquidGlass.Film(Paint(MenuSurface));
         /// <summary>A quick tile's padding inside its edge.</summary>
         private static Thickness QuickTilePadding => new(14, 7, 14, 9);
 
@@ -4079,7 +4079,7 @@ namespace Scarlett.Surfaces
                     value.Text=!PowerService.ScarlettControl?"MSI Center M":ClawExBridge.Endurance?"Endurance":
                         MenuWay(st)!=PowerWays.ManualId?MenuModeLabel(st):MenuWatts(st)>0?$"{MenuWatts(st)} W":L10n.Get("NotSet"));
                 tile.Tile=true;
-                tile.Idle=Paint(MenuTileEdge);
+                tile.Idle=LiquidGlass.Edge(Paint(MenuTileEdge));
                 return tile;
             }
             var head = PowerTileHead();
@@ -4131,7 +4131,7 @@ namespace Scarlett.Surfaces
             item.Tile = true;
             item.Grab = true;
             item.Grabbed = view.Held;
-            item.Idle = Paint(MenuTileEdge);
+            item.Idle = LiquidGlass.Edge(Paint(MenuTileEdge));
             AddWayControl(item, head);
             if (_tourMenuShowing)
             {
@@ -4308,7 +4308,7 @@ namespace Scarlett.Surfaces
             inner.Children.Add(new Border
             {
                 VerticalAlignment = VerticalAlignment.Bottom, CornerRadius = new CornerRadius(0, 0, Shape.RadiusMedium, Shape.RadiusMedium), Padding = new Thickness(12, 6, 12, 8),
-                Background = Paint(MenuSurface),
+                Background = LiquidGlass.Film(Paint(MenuSurface)),
                 Child = new StackPanel { Spacing = 1, Children = { title, line } },
             });
             words = new[] { title, line };
@@ -4341,7 +4341,7 @@ namespace Scarlett.Surfaces
         private static double SettingsDetailHeight => Metrics.GameMenu.SettingsDetailHeight;     // the description along the foot: a title line and two lines, on its panel
         private static double SettingsTopPad => Metrics.GameMenu.SettingsTopPad;
         /// <summary>A control's own fill inside its card (rows, the segments' bar, the action tiles).</summary>
-        private static SolidColorBrush ControlFill => Paint(MenuControl);
+        private static Brush ControlFill => LiquidGlass.Film(Paint(MenuControl));
         private static TimeSpan ControlMotion => Motion.Fast;
 
         /// <summary>
@@ -4361,11 +4361,14 @@ namespace Scarlett.Surfaces
                 Width = 46, Height = 26, CornerRadius = Shape.PillCorner(26), Background = Paint(Palette.LightAt(Theming.Opacity.FocusDim)),
                 BackgroundTransition = new BrushTransition { Duration = ControlMotion }, Child = new Grid { Children = { knob } },
             };
+            var halo = LiquidGlass.Enabled ? GlassLight.Halo() : null;
+            if (halo != null) ((Grid)track.Child).Children.Insert(0, halo);
             bool? shown = null;
             set = now =>
             {
                 if (shown == now) return;
                 shown = now;
+                if (halo != null) halo.Opacity = now ? .85 : .08;
                 track.Background = now ? Palette.AccentBrush : Paint(Palette.LightAt(Theming.Opacity.FocusDim));
                 knob.Background = now ? Paint(Palette.TextOnLight) : Paint(Palette.Selection);
                 knob.Translation = new System.Numerics.Vector3(now ? 20 : 0, 0, 0);
@@ -4464,7 +4467,7 @@ namespace Scarlett.Surfaces
                 var card = new Border
                 {
                     Width = cardWidth, CornerRadius = Shape.CornerXL, Padding = new Thickness(CardPadX, CardPadY - 2, CardPadX, CardPadY),
-                    Background = Paint(MenuSurface), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top,
+                    Background = LiquidGlass.Film(Paint(MenuSurface)), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top,
                     Child = new StackPanel
                     {
                         Spacing = 10,
@@ -5425,7 +5428,7 @@ namespace Scarlett.Surfaces
             _menuDetailPanel = new Border
             {
                 Margin = new Thickness(BoardPadLeft, 2, MenuPad, 2), Padding = new Thickness(14, 6, 14, 6), VerticalAlignment = VerticalAlignment.Top,
-                CornerRadius = Shape.CornerXL, Background = Paint(MenuSurface), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(1),
+                CornerRadius = Shape.CornerXL, Background = LiquidGlass.Film(Paint(MenuSurface)), BorderBrush = Paint(MenuEdge), BorderThickness = new Thickness(1),
                 Opacity = 0, OpacityTransition = new ScalarTransition { Duration = MenuDetailFade },
                 Child = _menuDetailContent,
             };

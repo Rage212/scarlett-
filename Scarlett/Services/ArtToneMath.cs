@@ -8,6 +8,33 @@ namespace Scarlett.Services
     /// </summary>
     internal static class ArtToneMath
     {
+        // Bend the small, already blurred colour field before it drifts. Never resample the text,
+        // artwork tiles or controllers. Preserve the shared image and premultiplied alpha.
+        internal static byte[] Refract(ReadOnlySpan<byte> pixels, int width, int height)
+        {
+            if (width < 1 || height < 1 || (long)width * height > pixels.Length / 4) return Array.Empty<byte>();
+            var result = new byte[width * height * 4];
+            for (int y=0; y<height; y++)
+            for (int x=0; x<width; x++)
+            {
+                double u = (x+.5)/width, v = (y+.5)/height;
+                double dx = u-.44, dy = v-.52;
+                double bend = .32 * Math.Exp(-8*(dx*dx+dy*dy));
+                double sx = Math.Clamp(x + width*(dy*bend+.054*Math.Sin(v*7+u*3)),0,width-1);
+                double sy = Math.Clamp(y + height*(-dx*bend+.065*Math.Cos(u*6-v*2)),0,height-1);
+                int x0=(int)sx, y0=(int)sy;
+                int a=(y0*width+x0)*4, b=a+(x0+1<width?4:0), step=y0+1<height?width*4:0;
+                double fx=sx-x0, fy=sy-y0;
+                for(int c=0;c<4;c++)
+                {
+                    double top=pixels[a+c]*(1-fx)+pixels[b+c]*fx;
+                    double bottom=pixels[a+step+c]*(1-fx)+pixels[b+step+c]*fx;
+                    result[(y*width+x)*4+c]=(byte)Math.Round(top*(1-fy)+bottom*fy);
+                }
+            }
+            return result;
+        }
+
         // Glow sent back when the art has no real colour: a cool light grey that sits quietly on the dark page.
         private const byte NeutralR = 0xB4, NeutralG = 0xBC, NeutralB = 0xC6;
 

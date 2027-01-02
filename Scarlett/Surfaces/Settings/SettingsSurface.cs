@@ -89,11 +89,12 @@ namespace Scarlett.Surfaces
             _nextStart = null;
             var panel = new PadPanel(PanelSide.Full, "", L10n.Get("Settings"))
             {
-                Background = new SolidColorBrush(Palette.SurfaceSunken),
+                Background = LiquidGlass.Panel(new SolidColorBrush(Palette.SurfaceSunken)),
                 Padding = new Thickness(30, 24, 30, 20),
             };
             // SettingsView draws its own head ("Settings", the layout switch, the hub's device and page heads).
             panel.HideHead();
+            GlassLight.AddWash(panel);
             ShowView(panel, start);
             return panel;
         }

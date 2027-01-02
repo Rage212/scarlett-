@@ -1176,6 +1176,7 @@ namespace Scarlett.Surfaces
             // aside while the button shows), the one place that decides the pill on a move.
             UpdatePresetButton(statsFollow: true);
             ShowHeroStats(g);
+            if (LiquidGlass.Enabled && _host.IsShowing(this)) _host.UpdateAmbient();
         }
 
         /// <summary>
@@ -1854,7 +1855,7 @@ namespace Scarlett.Surfaces
                 CornerRadius = new CornerRadius(Shape.CornerLarge.TopLeft * tileScale, Shape.CornerLarge.TopRight * tileScale,
                     Shape.CornerLarge.BottomRight * tileScale, Shape.CornerLarge.BottomLeft * tileScale),
                 Padding = new Thickness(6 * tileScale, 3 * tileScale, 6 * tileScale, 3 * tileScale),
-                Background = new SolidColorBrush(Palette.Alpha(Palette.SurfaceSunken, 0xDF)),
+                Background = LiquidGlass.Panel(new SolidColorBrush(Palette.Alpha(Palette.SurfaceSunken, 0xDF))),
                 Child = new Grid
                 {
                     ColumnSpacing = 5 * tileScale,
@@ -2084,7 +2085,7 @@ namespace Scarlett.Surfaces
                 {
                     // Panel cards use the row's look: rounded like its tiles, the same white ring when selected.
                     CornerRadius = Shape.CornerXL, Padding = dock ? new Thickness(4) : new Thickness(4, 4, 14, 4), BorderThickness = Shape.FocusRingThicknessLarge, BorderBrush = RestBorder(state),
-                    Background = new SolidColorBrush(Palette.LightAt(dock ? Theming.Opacity.Subtle : Theming.Opacity.Fill)),
+                    Background = LiquidGlass.Film(new SolidColorBrush(Palette.LightAt(dock ? Theming.Opacity.Subtle : Theming.Opacity.Fill))),
                     Child = new StackPanel
                     {
                         Orientation = Orientation.Horizontal, Spacing = 10,
