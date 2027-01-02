@@ -841,6 +841,22 @@ namespace Scarlett.Surfaces
                     chip.BorderBrush = new SolidColorBrush(Palette.LightAt(Theming.Opacity.Strong));
                     chip.BorderThickness = new Thickness(1);
                 }
+                if (LiquidGlass.Enabled)
+                {
+                    // The label sets the width. Only the measured height should determine the end caps.
+                    chip.VerticalAlignment = VerticalAlignment.Center;
+                    chip.MinHeight = 32;
+                    chip.CornerRadius = Theming.Shape.PillCorner(32);
+                    if (chip.Child is TextBlock label) label.VerticalAlignment = VerticalAlignment.Center;
+                    chip.SizeChanged += static (sender, args) =>
+                    {
+                        var border = (Border)sender;
+                        var size = args.NewSize;
+                        double diameter = Math.Min(size.Width, size.Height);
+                        if (diameter > 0 && border.CornerRadius.TopLeft != diameter / 2)
+                            border.CornerRadius = Theming.Shape.PillCorner(diameter);
+                    };
+                }
                 chip.Tapped += (_, _) => { if (_model.Run(FriendsViewModel.FilterSet, filter)) Filtered(); };
                 chips.Children.Add(chip);
             }

@@ -161,8 +161,8 @@ jobs:
         run: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 -Platform x64
       - uses: actions/upload-artifact@v4
         with:
-          name: Scarlett-Claw-EX-0.3.0.15-experimental-x64
-          path: dist/ScarlettSetup-0.3.0.15-x64.exe
+          name: Scarlett-Claw-EX-0.3.0.16-experimental-x64
+          path: dist/ScarlettSetup-0.3.0.16-x64.exe
           if-no-files-found: error
           retention-days: 14
       - name: Publish fork Experimental update
@@ -171,12 +171,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag='v0.3.0.15'
-          asset='dist/ScarlettSetup-0.3.0.15-x64.exe'
+          tag='v0.3.0.16'
+          asset='dist/ScarlettSetup-0.3.0.16-x64.exe'
           test -s "$asset"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists; use a new version for changed binaries" >&2
             exit 1
           fi
-          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.15 Experimental' --notes 'Liquid Glass full game overlay: prepare the blurred game frame before transferring focus, then keep it visible while returning to the game. Includes the Ctrl+Shift+M shortcut.'
+          gh release create "$tag" "$asset" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title 'Scarlett Claw EX 0.3.0.16 Experimental' --notes 'Liquid Glass: Friends filters use the displayed button height for round ends and straight top and bottom edges, including All, Steam, GOG, Epic and Xbox.'
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isPrerelease,assets,tagName,url
