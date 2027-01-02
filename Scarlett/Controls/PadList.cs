@@ -987,7 +987,7 @@ namespace Scarlett.Controls
                     Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center,
                     Background = new SolidColorBrush(Colors.Transparent),
                     Children = { parts.SwitchText, LiquidGlass.Enabled
-                        ? (FrameworkElement)new Grid { Width=44, Height=24, Children={ parts.Glow = GlassLight.Halo(), parts.Track } }
+                        ? (FrameworkElement)new Grid { Width=44, Height=24, Children={ (parts.Glow = GlassLight.Halo()), parts.Track } }
                         : parts.Track },
                 };
                 OnControlTap(right, index, () =>

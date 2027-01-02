@@ -16,7 +16,7 @@ namespace Scarlett.Theming
     {
         internal static bool Enabled => SettingsStore.Data?.LiquidGlass == true;
         internal static Brush Panel(Brush original) => Enabled ? new LensBrush() : original;
-        internal static Brush Film(Brush original, bool lit = false) => Enabled ? Gradient(lit ? 99 : 52, lit ? 46 : 13, lit ? 64 : 25) : original;
+        internal static Brush Film(Brush original, bool lit = false) => Enabled ? (lit ? Gradient(99, 46, 64) : Gradient(52, 13, 25)) : original;
         internal static Brush Edge(Brush original) => Enabled ? Gradient(185, 30, 104) : original;
         private static LinearGradientBrush Gradient(byte top, byte middle, byte bottom) => new()
         {

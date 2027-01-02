@@ -3188,6 +3188,7 @@ namespace Scarlett.Surfaces
             card.Children.Add(_levelHost);
             Grid.SetColumn(layout, 1 - sliderColumn);
             card.Children.Add(layout);
+            if (window && LiquidGlass.Enabled) GlassLight.AddWash(card);
 
             _menuSidebar = new Border
             {
